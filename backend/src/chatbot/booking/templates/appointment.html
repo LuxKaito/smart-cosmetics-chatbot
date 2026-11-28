@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>{{ subject }}</title>
+<style>
+  /* Tiêu đề tiếng Việt dùng Times New Roman: một số font serif thiếu glyph chữ có hai dấu (ấ, ề…) nên trình duyệt vẽ dấu rời. */
+  /* Chỉ là phần nâng cấp cho màn hình hẹp: mọi kiểu dáng cốt lõi đều viết inline vì nhiều trình đọc thư bỏ khối <style>. */
+  @media only screen and (max-width: 620px) {
+    .container { width: 100% !important; }
+    .px { padding-left: 18px !important; padding-right: 18px !important; }
+    .h1 { font-size: 26px !important; line-height: 34px !important; }
+    .chip { display: block !important; width: 100% !important; padding: 0 0 10px 0 !important; }
+    .btn { display: block !important; }
+    .lbl { width: 78px !important; }
+  }
+</style>
+</head>
+<body style="margin:0; padding:0; background-color:#FDEEF3; -webkit-text-size-adjust:100%; -ms-text-size-adjust:100%;">
+<!-- preheader: dòng xem trước trong hộp thư, ẩn trong nội dung -->
+<div style="display:none; max-height:0; overflow:hidden; mso-hide:all; font-size:1px; line-height:1px; color:#FDEEF3;">{{ preheader }}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#FDEEF3;">
+<tr><td align="center" style="padding:28px 12px;">
+
+  <table role="presentation" class="container" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px; max-width:600px; background-color:#FFFFFF; border:1px solid #F8D7E3; border-radius:20px;">
+
+    <!-- logo -->
+    <tr><td class="px" align="center" style="padding:32px 40px 0 40px;">
+      <img src="{{ logo_src }}" width="{{ logo_w }}" height="{{ logo_h }}" alt="LuxBerry Beauty" style="display:block; width:{{ logo_w }}px; max-width:100%; height:auto; border:0; outline:none; text-decoration:none; font-family:'Times New Roman', Times, serif; font-size:24px; color:#E0457B;">
+    </td></tr>
+
+    <!-- trạng thái -->
+    <tr><td class="px" align="center" style="padding:22px 40px 0 40px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="background-color:{{ pill_bg }}; border-radius:999px;">
+        <tr>
+          <td style="padding:7px 8px 7px 8px;">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" valign="middle" width="26" height="26" style="width:26px; height:26px; background-color:{{ dot_bg }}; border-radius:13px; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:26px; font-weight:bold; color:#FFFFFF;">{{ dot|safe }}</td></tr></table>
+          </td>
+          <td style="padding:7px 20px 7px 0; font-family:Arial, Helvetica, sans-serif; font-size:15px; line-height:22px; color:{{ pill_fg }};">{{ status_label }}</td>
+        </tr>
+      </table>
+    </td></tr>
+
+    <!-- tiêu đề + lời chào -->
+    <tr><td class="px" align="center" style="padding:20px 40px 0 40px;">
+      <h1 class="h1" style="margin:0; font-family:'Times New Roman', Times, serif; font-size:34px; line-height:42px; font-weight:bold; color:#E0457B; text-align:center;">{{ headline|e|replace('|', '<br>'|safe) }}</h1>
+      <p style="margin:14px 0 0 0; font-family:Arial, Helvetica, sans-serif; font-size:15px; line-height:24px; color:#3A2A33; text-align:center;">{{ greeting }}</p>
+    </td></tr>
+
+    <!-- thẻ thông tin lịch hẹn -->
+    <tr><td class="px" style="padding:24px 40px 0 40px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#FFFFFF; border:1px solid #F8D7E3; border-radius:14px;">
+        <tr><td style="padding:14px 20px; background-color:#FDE9F0; border-radius:14px 14px 0 0; font-family:'Times New Roman', Times, serif; font-size:22px; line-height:30px; color:#E0457B;">
+          <span style="font-family:Arial, Helvetica, sans-serif; font-size:18px; color:#E0457B;">&#9638;</span>&nbsp; Thông tin lịch hẹn
+        </td></tr>
+        <tr><td style="padding:6px 20px 8px 20px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+            {% for label, value, icon in rows %}
+            <tr>
+              <td width="48" valign="middle" style="width:48px; padding:10px 0; {% if not loop.first %}border-top:1px solid #F8E3EA;{% endif %}">
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" valign="middle" width="34" height="34" style="width:34px; height:34px; background-color:#FDE9F0; border-radius:17px; font-family:Arial, Helvetica, sans-serif; font-size:15px; line-height:34px; color:#E0457B;">{{ icon|safe }}</td></tr></table>
+              </td>
+              <td class="lbl" width="92" valign="middle" style="width:92px; padding:10px 8px 10px 0; {% if not loop.first %}border-top:1px solid #F8E3EA;{% endif %} font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:20px; color:#8C7480;">{{ label }}</td>
+              <td valign="middle" style="padding:10px 0; {% if not loop.first %}border-top:1px solid #F8E3EA;{% endif %} font-family:Arial, Helvetica, sans-serif; font-size:15px; line-height:22px; color:#2A1820;{% if kind == 'cancelled' and label in ('Ngày', 'Giờ') %} text-decoration:line-through; color:#8C7480;{% endif %}{% if label == 'Lịch cũ' %} color:#8C7480; text-decoration:line-through;{% endif %}">{{ value }}</td>
+            </tr>
+            {% endfor %}
+          </table>
+        </td></tr>
+      </table>
+    </td></tr>
+
+    <!-- nút chính: bảng + nền màu, không dùng ảnh nên vẫn hiện khi trình đọc thư chặn ảnh -->
+    <tr><td class="px" align="center" style="padding:26px 40px 0 40px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="width:100%; max-width:340px;">
+        <tr><td align="center" bgcolor="#E8558A" style="background-color:#E8558A; background-image:linear-gradient(#F26B9B, #DD4880); border-radius:999px;">
+          <a class="btn" href="{{ detail_url }}" target="_blank" style="display:block; padding:16px 24px; font-family:'Times New Roman', Times, serif; font-size:21px; line-height:26px; font-weight:bold; color:#FFFFFF; text-decoration:none; text-align:center; border-radius:999px;">Xem chi tiết lịch hẹn &#8594;</a>
+        </td></tr>
+      </table>
+      {% if kind != 'cancelled' %}
+      <p style="margin:14px 0 0 0; font-family:Arial, Helvetica, sans-serif; font-size:13px; line-height:20px; color:#8C7480; text-align:center;"><a href="{{ gcal_url }}" target="_blank" style="color:#E0457B; text-decoration:underline;">Thêm vào Google Calendar</a> &nbsp;·&nbsp; <a href="{{ maps_url }}" target="_blank" style="color:#E0457B; text-decoration:underline;">Chỉ đường</a></p>
+      {% endif %}
+    </td></tr>
+
+    {% if kind != 'cancelled' %}
+    <!-- hai gợi ý -->
+    <tr><td class="px" style="padding:22px 40px 0 40px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+        <tr>
+          <td class="chip" width="50%" valign="top" style="width:50%; padding:0 6px 0 0;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#FDF0F5; border-radius:12px;"><tr>
+              <td width="30" style="padding:12px 0 12px 12px; width:30px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" valign="middle" width="28" height="28" style="width:28px; height:28px; background-color:#FDE1EB; border-radius:14px; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:28px; color:#E0457B;">&#9719;</td></tr></table></td>
+              <td style="padding:12px 12px 12px 10px; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:20px; color:#3A2A33;">Đến sớm 5–10 phút</td>
+            </tr></table>
+          </td>
+          <td class="chip" width="50%" valign="top" style="width:50%; padding:0 0 0 6px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#FDF0F5; border-radius:12px;"><tr>
+              <td width="30" style="padding:12px 0 12px 12px; width:30px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" valign="middle" width="28" height="28" style="width:28px; height:28px; background-color:#FDE1EB; border-radius:14px; font-family:Arial, Helvetica, sans-serif; font-size:15px; line-height:28px; color:#E0457B;">&#8634;</td></tr></table></td>
+              <td style="padding:12px 12px 12px 10px; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:20px; color:#3A2A33;">Có thể đổi lịch nếu cần</td>
+            </tr></table>
+          </td>
+        </tr>
+      </table>
+    </td></tr>
+    {% endif %}
+
+    <!-- hỗ trợ -->
+    <tr><td class="px" style="padding:12px 40px 0 40px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#FDF0F5; border-radius:12px;">
+        <tr><td align="center" style="padding:14px 16px; font-family:Arial, Helvetica, sans-serif; font-size:13px; line-height:20px; color:#5A4750; text-align:center;"><span style="color:#E0457B; font-size:16px;">&#9742;</span>&nbsp; {{ support }}</td></tr>
+      </table>
+    </td></tr>
+
+    <!-- chân thư -->
+    <tr><td class="px" align="center" style="padding:26px 40px 28px 40px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid #F8D7E3;">
+        <tr><td align="center" style="padding:18px 0 0 0;">
+          <div style="font-family:'Times New Roman', Times, serif; font-size:20px; line-height:26px; color:#E0457B;">{{ shop_name }} — Chăm sóc làn da bằng sự thấu hiểu.</div>
+          <div style="font-family:Arial, Helvetica, sans-serif; font-size:12px; line-height:18px; color:#8C7480; padding-top:6px;">{{ shop_address }}</div>
+          <div style="font-family:Arial, Helvetica, sans-serif; font-size:12px; line-height:18px; color:#8C7480; padding-top:8px;">{{ reason }}</div>
+          <div style="font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:20px; color:#F2A0BD; padding-top:10px;">&#9829;</div>
+        </td></tr>
+      </table>
+    </td></tr>
+
+  </table>
+
+</td></tr>
+</table>
+</body>
+</html>
