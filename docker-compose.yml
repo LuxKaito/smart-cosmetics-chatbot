@@ -1,4 +1,4 @@
-# Chạy chatbot:       docker compose up -d --build     (khách chat trong frontend_v2 của cửa hàng qua BFF)
+# Chạy chatbot:       docker compose up -d --build     (khách chat trong frontend của cửa hàng qua BFF)
 # Dừng:               docker compose down               (dữ liệu nằm trong volume, không mất)
 # Mật khẩu và khoá API đọc từ file .env cạnh file này (mẫu: .env.example).
 name: cosmetics-chatbot

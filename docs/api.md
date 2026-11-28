@@ -48,7 +48,7 @@ Validation: `message` 1..2000 chars; `thread_id` (body and path) must match `^[A
 
 ### Auth flow
 
-1. The customer logs in on the shop (frontend_v2); the BFF signs an HS256 JWT with `JWT_SECRET` and forwards every chatbot call with it.
+1. The customer logs in on the shop (smart-cosmetics-frontend); the BFF signs an HS256 JWT with `JWT_SECRET` and forwards every chatbot call with it.
 2. `GET /auth/me` tells who the token belongs to. When a request returns 401 (`TOKEN_EXPIRED` / `INVALID_TOKEN`) the BFF signs a new token.
 
 The token's `sub` is the customer id (`KH0169`) or `guest:<random>` for a guest (see the token contract below). Guests can chat (the advisor invites them to log in for personal data and booking) but get 401 `LOGIN_REQUIRED` on `/appointments`.

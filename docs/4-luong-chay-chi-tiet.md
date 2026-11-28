@@ -14,7 +14,7 @@ Nguyên tắc xuyên suốt: **AI không được tự nhớ ra tên hay giá s�
 
 | Công nghệ | Làm gì trong hệ thống này |
 |---|---|
-| frontend_v2 + BFF của cửa hàng (repo riêng) | giao diện web: trang chat, Phân tích da, lịch hẹn. Trình duyệt chỉ nói chuyện với BFF; BFF chuyển tiếp sang máy chủ chatbot |
+| frontend + BFF của cửa hàng (repo riêng) | giao diện web: trang chat, Phân tích da, lịch hẹn. Trình duyệt chỉ nói chuyện với BFF; BFF chuyển tiếp sang máy chủ chatbot |
 | FastAPI, SSE | máy chủ API viết bằng Python: xác thực, chạy trợ lý. SSE (Server-Sent Events) là cách máy chủ gửi dần từng sự kiện về trình duyệt: "đang gọi công cụ", "đây là câu trả lời"… |
 | JWT | "vé" đăng nhập có chữ ký. Máy chủ đọc mã khách từ vé này, không tin mã khách do ai đó gõ vào |
 | LangChain, LangGraph | khung dựng **agent** (AI biết tự chọn và gọi công cụ): vòng lặp gọi công cụ, **middleware** (các lớp kiểm tra bọc quanh AI), **checkpointer** (lưu hội thoại), **interrupt** (dừng lại chờ khách xác nhận) |

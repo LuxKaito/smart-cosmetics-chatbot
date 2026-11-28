@@ -76,7 +76,7 @@ Thư xác nhận, đổi lịch, huỷ lịch do **dịch vụ `mail` của cử
 
 <p style="text-align:center"><img src="images/bao-cao/04-the-xac-nhan.png" style="width:80%"></p>
 
-*Hình 3. Thẻ xác nhận đặt lịch. Tab "Luồng xử lý" ghi "Chờ bạn xác nhận — Chưa ghi gì cho tới khi bạn đồng ý". Hình chụp từ giao diện thử cũ (đã gỡ; khách nay chat trong frontend_v2 của cửa hàng), khi thư còn đòi email đã xác minh riêng. Địa chỉ cửa hàng đã làm mờ. Sau khi chụp hình này thẻ được từ chối; không có lịch hẹn nào được tạo.*
+*Hình 3. Thẻ xác nhận đặt lịch. Tab "Luồng xử lý" ghi "Chờ bạn xác nhận — Chưa ghi gì cho tới khi bạn đồng ý". Hình chụp từ giao diện thử cũ (đã gỡ; khách nay chat trong frontend của cửa hàng), khi thư còn đòi email đã xác minh riêng. Địa chỉ cửa hàng đã làm mờ. Sau khi chụp hình này thẻ được từ chối; không có lịch hẹn nào được tạo.*
 
 ### 2.3 Ghi nhớ của bạn
 
@@ -97,7 +97,7 @@ Sau khi ảnh được đo, hệ thống hỏi ba câu mà ảnh không trả l�
 
 **Ảnh chỉ được lưu khi khách đồng ý.** Ở bước câu hỏi có ô "Lưu ảnh để so sánh các lần sau", mặc định không chọn (Hình 5). Không chọn thì ảnh bị xoá ngay khi có kết quả, hệ thống chỉ giữ số liệu.
 
-*Hình 5 (ảnh chụp giao diện thử cũ) đã gỡ cùng giao diện thử; bước này nay nằm trong frontend_v2 của cửa hàng.*
+*Hình 5 (ảnh chụp giao diện thử cũ) đã gỡ cùng giao diện thử; bước này nay nằm trong frontend của cửa hàng.*
 
 <p style="text-align:center"><img src="images/bao-cao/07-ket-qua-phan-tich-da.png" style="width:80%"></p>
 
@@ -124,7 +124,7 @@ Khách gửi ảnh một sản phẩm trong khung chat. Hệ thống đưa ra n�
 | Khoá và bộ nhớ tạm | Redis 8 | mỗi hội thoại chỉ chạy một lượt tại một thời điểm; lưu tạm 24 giờ đoạn nhận xét Hành trình da |
 | MCP | SDK `mcp` 2.2.0; MCP Toolbox của Google 1.12.0; MCP server đặt lịch tự viết | công cụ đơn hàng chỉ chạy câu SQL cố định; công cụ đặt lịch tách khỏi agent |
 | API | FastAPI 0.142 (SSE), PyJWT 2.15, pydantic-settings, structlog | đường dẫn HTTP, luồng sự kiện, xác thực, cấu hình, log JSON |
-| Giao diện | frontend_v2 của cửa hàng (repo riêng), gọi chatbot qua BFF | trang chat, Phân tích da, lịch hẹn |
+| Giao diện | frontend của cửa hàng (repo riêng), gọi chatbot qua BFF | trang chat, Phân tích da, lịch hẹn |
 | Phân tích ảnh | MediaPipe Face Landmarker 1.2 (trong trình duyệt); ONNX Runtime 1.31 (máy chủ, CPU); DINOv2-small và CLIP ViT-B/32 (PyTorch) | điểm mốc khuôn mặt; mô hình mụn, nếp nhăn, lọc ảnh nhạy cảm; tìm sản phẩm bằng ảnh, phân biệt ảnh sản phẩm / ảnh da |
 | Huấn luyện | Ultralytics YOLO11n, segmentation_models_pytorch (U-Net ResNet34), OpenCV | hai mô hình da tự huấn luyện (chương 9) |
 | Thư và lịch | `notification_outbox` → ai-bridge → Kafka → dịch vụ `mail` của cửa hàng; Google Calendar API (OAuth) | thư lịch hẹn, lịch của cửa hàng |
@@ -201,7 +201,7 @@ Kiểu phối hợp là **Generator–Evaluator** (một trợ lý sinh, một t
 
 Kể theo hành trình của câu "Da mình hay bong tróc, nên dùng gì?":
 
-1. **Khách gửi câu hỏi.** Trình duyệt gửi câu hỏi kèm mã hội thoại tới BFF của cửa hàng (frontend_v2), rồi đọc luồng sự kiện trả về.
+1. **Khách gửi câu hỏi.** Trình duyệt gửi câu hỏi kèm mã hội thoại tới BFF của cửa hàng (smart-cosmetics-frontend), rồi đọc luồng sự kiện trả về.
 2. **BFF gắn phiên đăng nhập.** Phiên đăng nhập nằm trong một cookie mà mã chạy trên trang không đọc được. BFF của cửa hàng đọc phiên đó, ký một vé (JWT) gắn vào yêu cầu và chuyển cho máy chủ chatbot.
 3. **Máy chủ xác thực, khoá hội thoại.** FastAPI kiểm chữ ký và hạn của vé, đọc ra mã khách. Rồi giữ một khoá ở Redis cho hội thoại này: bấm gửi hai lần liền thì lượt thứ hai bị từ chối (`THREAD_BUSY`), không chạy song song. Khoá thật của một hội thoại là `<chủ thể trong vé>:<mã hội thoại>`, nên người khác đoán đúng mã cũng không mở được.
 4. **Lớp luật chặn câu xấu, trả lời câu quen.** Hai tầng kiểm tra bằng luật cố định, không gọi AI (mục 5.3). Câu "bong tróc" không dính tầng nào nên đi tiếp, kèm lời nhắc cho AI: tên khách, khách đã có lịch sử mua chưa, và nguyên văn các ghi nhớ còn hiệu lực của khách (dị ứng đứng đầu).
@@ -849,7 +849,7 @@ Mọi đường dẫn nằm dưới `/api/v1`. Tài liệu tương tác (Swagger
 
 `POST /chat/stream` trả một luồng sự kiện SSE (mục 5.1). `POST /skin/analyses/{id}/answers` nhận ba câu trả lời và cờ `keep_photos` (mặc định `false`).
 
-Giao diện là frontend_v2 của cửa hàng (repo riêng); trình duyệt chỉ gọi BFF, BFF chuyển tiếp tới máy chủ chatbot kèm vé do BFF ký.
+Giao diện là frontend của cửa hàng (repo riêng); trình duyệt chỉ gọi BFF, BFF chuyển tiếp tới máy chủ chatbot kèm vé do BFF ký.
 
 ---
 

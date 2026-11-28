@@ -2,7 +2,7 @@
 
 > Hướng dẫn từng bước: chuẩn bị, khởi động bằng Docker, nạp dữ liệu, kiểm tra hệ thống đang chạy đúng, kết nối Google và xử lý sự cố.
 > Khung đỏ đánh số trong ảnh ứng với các bước trong phần chữ ngay bên dưới ảnh. Mọi lệnh chạy trên PowerShell, từ thư mục gốc của repo.
-> Khách chat trong frontend_v2 của cửa hàng (chatbot không có giao diện riêng); công nghệ và luồng chạy xem tài liệu 3.
+> Khách chat trong frontend của cửa hàng (chatbot không có giao diện riêng); công nghệ và luồng chạy xem tài liệu 3.
 
 ---
 
@@ -92,7 +92,7 @@ curl.exe http://localhost:8000/api/v1/ready
 1. Dòng `API sẵn sàng` xuất hiện khi backend đã nạp xong model embedding, các model ảnh và gọi thử MCP server đặt lịch (MCP Toolbox cho đơn hàng được khởi động ở lần gọi tool đơn hàng đầu tiên). Lần khởi động đầu tiên có thể mất vài phút. Ảnh chụp từ bản cũ: dòng `[booking]` nay ghi "thư chỉ gửi tới email khách đã xác minh".
 2. `/api/v1/ready` trả bốn mục `true`: PostgreSQL, Neo4j, Redis và nơi lưu hội thoại. Mục nào `false` là kho đó chưa sẵn sàng.
 
-Xong bước này thì chat trong frontend_v2 của cửa hàng (http://localhost:3000, đăng nhập tài khoản cửa hàng).
+Xong bước này thì chat trong frontend của cửa hàng (http://localhost:3000, đăng nhập tài khoản cửa hàng).
 
 ---
 

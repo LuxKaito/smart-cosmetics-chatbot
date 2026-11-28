@@ -33,7 +33,7 @@
 | Khoá, bộ nhớ tạm | Redis 8 | mỗi hội thoại chỉ chạy một lượt tại một thời điểm, kể cả khi backend chạy nhiều bản sao; lưu tạm 24 giờ đoạn nhận xét Hành trình da |
 | MCP | SDK MCP chính thức (`mcp` 2.2, `mcp.Client`); MCP Toolbox của Google 1.12; MCP server đặt lịch tự viết | tool đơn hàng chỉ chạy câu SQL cố định; tool đặt lịch tách khỏi agent |
 | API | FastAPI 0.142 (SSE có sẵn), PyJWT, pydantic-settings, structlog | đường dẫn HTTP, luồng sự kiện, xác thực, cấu hình, log JSON |
-| Giao diện | frontend_v2 của cửa hàng (repo riêng), gọi chatbot qua BFF | chatbot không có giao diện riêng |
+| Giao diện | frontend của cửa hàng (repo riêng), gọi chatbot qua BFF | chatbot không có giao diện riêng |
 | Thư và lịch | bảng `notification_outbox` (transactional outbox) → ai-bridge → Kafka → dịch vụ `mail` của cửa hàng; Google Calendar API (OAuth: lịch do ứng dụng tạo, xem giờ bận) | thư lịch hẹn, lịch của cửa hàng |
 | Cài đặt cửa hàng | `GET {SHOP_API_URL}/shop` của BFF, giữ 5 phút (`core/shop_settings.py`) | tên, địa chỉ, hotline, giờ nhận lịch do admin sửa ở trang Cài đặt |
 | Ảnh | MediaPipe Face Landmarker (trình duyệt), ONNX Runtime (mụn, nếp nhăn, lọc ảnh nhạy cảm), DINOv2-small, CLIP ViT-B/32; Cloudflare R2 | Phân tích da, tìm sản phẩm bằng ảnh, kho ảnh riêng tư (mục 5.7) |
@@ -103,7 +103,7 @@ Hình vẽ tay (ở đây và ở mục 5.7) được vẽ bằng `docs/images/s
 
 | Bước | Ở đâu | Việc |
 |---|---|---|
-| 1. Gửi | frontend_v2 của cửa hàng | gửi `{message, thread_id}` tới BFF `/api/v1/ai/chat/stream`; đọc luồng trả về bằng `fetch` + `ReadableStream` |
+| 1. Gửi | frontend của cửa hàng | gửi `{message, thread_id}` tới BFF `/api/v1/ai/chat/stream`; đọc luồng trả về bằng `fetch` + `ReadableStream` |
 | 2. Chuyển tiếp | BFF của cửa hàng | ký token (cùng `JWT_SECRET`) từ phiên đăng nhập, gọi backend chatbot, trả nguyên luồng về trình duyệt |
 | 3. Xác thực | `backend/src/chatbot/api/deps.py` | kiểm chữ ký và hạn của JWT; mã khách chỉ lấy từ token, không đường dẫn nào nhận mã khách từ nội dung request |
 | 4. Khoá hội thoại | `backend/src/chatbot/chat/locks.py` | giữ khoá ở Redis; lượt thứ hai tới trong lúc lượt đầu còn chạy nhận lỗi `THREAD_BUSY` (tránh đặt trùng lịch khi bấm hai lần) |

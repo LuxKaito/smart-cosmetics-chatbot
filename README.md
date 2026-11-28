@@ -2,7 +2,7 @@
 
 Chatbot tư vấn sản phẩm cá nhân hoá trên knowledge graph, tra đơn hàng, đặt lịch tư vấn tại cửa hàng và **soi da cùng AI**
 (chụp ảnh -> bản đồ vùng da, dấu hiệu mụn, loại da -> routine sáng / tối từ sản phẩm còn hàng -> hành trình da qua các lần soi).
-Backend FastAPI + LangChain / LangGraph (Gemini), dữ liệu trên Neo4j và PostgreSQL. Khách chat trong frontend_v2 của cửa hàng
+Backend FastAPI + LangChain / LangGraph (Gemini), dữ liệu trên Neo4j và PostgreSQL. Khách chat trong frontend của cửa hàng
 qua BFF; chatbot không có giao diện riêng. Toàn bộ chạy trong Docker.
 
 ## Chạy nhanh
@@ -13,7 +13,7 @@ docker compose up -d --build       # lần đầu mất 15–40 phút (PyTorch +
 docker compose logs -f api         # chờ dòng "API sẵn sàng"
 ```
 
-Khách chat trong frontend_v2 của cửa hàng (http://localhost:3000, tài khoản cửa hàng thật); chatbot chạy phía sau BFF. Swagger của backend: http://localhost:8000/docs.
+Khách chat trong frontend của cửa hàng (http://localhost:3000, tài khoản cửa hàng thật); chatbot chạy phía sau BFF. Swagger của backend: http://localhost:8000/docs.
 
 Tên, địa chỉ, hotline, giờ nhận lịch tư vấn của cửa hàng do admin sửa ở trang **Cài đặt** của cửa hàng; chatbot đọc qua BFF
 (`GET {SHOP_API_URL}/shop`, mặc định `http://bff:3300/api/v1`, giữ 5 phút). Chưa đọc được thì chatbot nói "chưa có thông tin" và
