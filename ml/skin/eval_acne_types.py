@@ -5,7 +5,7 @@ NMS), rồi chấm mức độ theo QĐ 75/QĐ-BYT (`chatbot.skin.classify.byt_l
 - Khớp theo tâm: một khung dự đoán đúng khi tâm nằm trong một khung nhãn CÙNG loại chưa được ghép.
 - Ngưỡng tin cậy chọn trên VAL: mức QĐ 75 đúng nhiều nhất trong các ngưỡng KHÔNG chấm nhẹ hơn bác sĩ (hoặc chấm nhẹ ít nhất)
   — bỏ sót mụn cần điều trị nguy hại hơn báo dư; TEST chỉ để báo cáo.
-Chạy (từ gốc repo): uv run --project backend python ml/skin/eval_acne_types.py <tệp onnx>
+Chạy (từ gốc repo): uv run python ml/skin/eval_acne_types.py <tệp onnx>
 """
 from __future__ import annotations
 

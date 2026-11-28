@@ -8,7 +8,7 @@ không, và sản phẩm KHÔNG có trong kho thì độ giống cao tới đâu
    Ảnh thử sinh ra từ chính ảnh trong kho nên con số "có trong kho" lạc quan hơn ảnh chụp thật.
 2. Ảnh nguồn khác (nếu có `data/seed_hasaki/products.xlsx`): ảnh Hasaki của sản phẩm cùng hãng, tên gần trùng (>= 0,8) với
    sản phẩm trong kho, và ảnh của sản phẩm thuộc hãng kho không bán. Ghép theo tên nên có cặp lệch dung tích / phiên bản.
-Chạy (từ gốc repo, sau `chatbot build-image-index`): uv run --project backend python ml/vision/eval_image_search.py [số ảnh, 300]
+Chạy (từ gốc repo, sau `chatbot build-image-index`): uv run python ml/vision/eval_image_search.py [số ảnh, 300]
 """
 from __future__ import annotations
 

@@ -7,7 +7,7 @@
   • phân bố độ đỏ theo vùng ở vài giá trị DELTA -> chọn DELTA và điểm cắt mức theo mặt bằng chung;
   • ba điểm neo căn mặt lấy từ MediaPipe lệch bao nhiêu so với điểm mốc gốc của FFHQ (dlib).
 
-Chạy:  uv run --project backend python ml/skin/pipeline_on_ffhq.py
+Chạy:  uv run python ml/skin/pipeline_on_ffhq.py
 """
 from __future__ import annotations
 

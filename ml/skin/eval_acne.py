@@ -12,7 +12,7 @@ Cách chấm (không phụ thuộc cách vẽ ô của từng mô hình):
   • tách theo mức độ nặng của ảnh (0–3) kèm số ảnh.
 
 Chạy (từ thư mục gốc repo):
-  uv run --project backend python ml/skin/eval_acne.py --name moi --model ml/skin/runs/.../best.onnx --split test
+  uv run python ml/skin/eval_acne.py --name moi --model ml/skin/runs/.../best.onnx --split test
 """
 from __future__ import annotations
 

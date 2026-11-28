@@ -10,7 +10,7 @@ Ra `data/acne_yolo/`:
 Chia tập: TEST = phần v2 nằm trong `NNEW_test_0.txt` (cách chia chính thức số 0 của tác giả ACNE04, để so được với bài báo);
 phần còn lại chia train / val = 85 / 15 phân tầng theo mức độ nặng, hạt giống 42. Test không dùng khi chọn mô hình.
 
-Chạy (từ thư mục gốc repo):  uv run --project backend python ml/skin/prepare_acne.py
+Chạy (từ thư mục gốc repo):  uv run python ml/skin/prepare_acne.py
 """
 from __future__ import annotations
 

@@ -206,7 +206,7 @@ Cả hai mô hình được xuất sang định dạng ONNX và chạy bằng ON
 - **Thao tác ghi phải được khách đồng ý.** Đặt, đổi, huỷ lịch đều dừng ở thẻ xác nhận. Khi thẻ đang chờ, chỉ câu đồng ý ngắn và rõ ("xác nhận", "đồng ý") mới được tính; mọi câu khác coi như chưa đồng ý.
 - **Mô hình lỗi.** Một khoá hết hạn mức thì đổi khoá khác; nhà cung cấp quá tải hoặc khoá không dùng được thì Advisor chuyển lần lượt sang các mô hình dự phòng đã khai báo; mọi mô hình cùng hỏng thì khách nhận thông báo lỗi, trang không bị treo.
 - **Phần phụ lỗi thì bỏ qua.** Evaluator, Memory-writer, lời giải thích kết quả da bị lỗi thì khách vẫn nhận câu trả lời. MCP server không trả lời thì trợ lý xin lỗi, không bịa kết quả. Thư gửi lỗi thì lịch hẹn vẫn có hiệu lực, thư được gửi bù bằng lệnh `chatbot notify-retry`.
-- **Kiểm thử.** 799 test tự động (không gọi Gemini) và bộ đánh giá 200 câu chạy trên model thật, đáp án lấy từ cơ sở dữ liệu, kiểm từng giá / tên / tiêu chí, đo cả tốc độ và chi phí (`backend/evals/README.md`; kết quả ở `backend/evals/runs/README.md`).
+- **Kiểm thử.** 799 test tự động (không gọi Gemini) và bộ đánh giá 200 câu chạy trên model thật, đáp án lấy từ cơ sở dữ liệu, kiểm từng giá / tên / tiêu chí, đo cả tốc độ và chi phí (`evals/README.md`; kết quả ở `evals/runs/README.md`).
 
 ## 8. Giới hạn đã biết
 

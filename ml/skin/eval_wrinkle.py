@@ -9,7 +9,7 @@ Quy trình (mọi lựa chọn làm trên train / val, test chỉ để báo cá
      tỉ lệ nhầm ít <-> nhiều; lặp lại với ảnh bị làm xấu giống ảnh điện thoại (thu còn 60 % rồi phóng lại, JPEG 85) và với
      ảnh đi qua hàm căn mặt `align()` của API.
 
-Chạy:  uv run --project backend python ml/skin/eval_wrinkle.py --name wrinkle_unet_r34 --model ml/skin/runs/wrinkle_unet_r34/weights/best.onnx
+Chạy:  uv run python ml/skin/eval_wrinkle.py --name wrinkle_unet_r34 --model ml/skin/runs/wrinkle_unet_r34/weights/best.onnx
 """
 from __future__ import annotations
 

@@ -115,18 +115,17 @@ docker compose restart api
 `data/seed/` đã được chuẩn bị sẵn. Chỉ khi đổi file nguồn `data/LamThao_Data.json` mới cần chạy lại bước chuẩn bị, trên máy (image Docker chỉ chứa `data/seed/`), rồi `docker compose up -d --build api` để image nhận file mới trước khi `seed`:
 
 ```powershell
-cd backend; uv run chatbot prepare-data                 # thêm --fetch-images để hỏi web ảnh của biến thể còn thiếu (có cache)
+uv run chatbot prepare-data                             # thêm --fetch-images để hỏi web ảnh của biến thể còn thiếu (có cache)
 ```
 
 Lệnh này làm sạch catalog, bổ sung dữ liệu suy ra từ chính văn bản nguồn (loại sản phẩm, loại da nêu trong tên, xuất xứ theo thương hiệu khi nguồn ghi cùng một xuất xứ cho từ hai sản phẩm của thương hiệu đó, hoạt chất và các nhóm thành phần hay bị tránh trong bảng thành phần, nhãn công dụng chuẩn — 34 nhãn — kèm mô tả công dụng đầy đủ của nguồn, dung tích) và ánh xạ các dòng hàng của 1.429 đơn mẫu sang sản phẩm Lâm Thảo cùng loại. Khung đơn hàng và khách gốc lấy từ `data/seed_hasaki/`. Lưu ý: lệnh ghi lại cả `data/seed/customers.json` từ dữ liệu gốc; nếu đã sửa tay file này thì sao lưu trước. **Rating, số đánh giá, số hỏi đáp là số giả lập** (nguồn Lâm Thảo không có), sinh tất định từ lượng bán thật.
 **Hệ đang chạy đã có ghi nhớ của khách hoặc kết quả phân tích da** thì không dựng lại đồ thị (`build-kg` xoá sạch đồ thị). Khi chỉ đổi nhãn công dụng, mô tả công dụng, nhóm thành phần hay xuất xứ của sản phẩm, áp thay đổi tại chỗ:
 
 ```powershell
-cd backend
-Copy-Item ..\data\seed\customers.json ..\data\customers.keep.json     # prepare-data ghi đè file này
+Copy-Item data\seed\customers.json data\customers.keep.json     # prepare-data ghi đè file này
 uv run chatbot prepare-data
-Move-Item ..\data\customers.keep.json ..\data\seed\customers.json -Force
-uv run python ..\data\apply_catalog_changes.py                          # PostgreSQL + Neo4j + Product.text + nhúng lại, có kiểm chứng
+Move-Item data\customers.keep.json data\seed\customers.json -Force
+uv run python data\apply_catalog_changes.py                     # PostgreSQL + Neo4j + Product.text + nhúng lại, có kiểm chứng
 ```
 
 Dừng container `api` trước khi chạy và dựng lại sau đó (`docker compose up -d --build api`), vì API dùng cùng bộ quy tắc gắn nhãn.
@@ -135,7 +134,7 @@ Dừng container `api` trước khi chạy và dựng lại sau đó (`docker co
 
 Ảnh trên chụp khi bảng đã có sẵn, nên `migrate` chỉ báo "đã ở phiên bản mới nhất". Chạy lại cả ba lệnh đều an toàn: `seed` không nhân đôi dữ liệu (thay catalog, ghi đè khách và đơn theo mã).
 
-Chức năng **Phân tích da** dùng ba model ONNX đã đóng kèm mã nguồn ở `backend/models/skin/` (mụn 11 MB, nếp nhăn 98 MB, lọc ảnh nhạy cảm 89 MB — không phải tải) và bảng `skin_analyses` (do `migrate` tạo). Lệnh sau chỉ kiểm các file model và in đường dẫn, kích thước:
+Chức năng **Phân tích da** dùng ba model ONNX đã đóng kèm mã nguồn ở `models/skin/` (mụn 11 MB, nếp nhăn 98 MB, lọc ảnh nhạy cảm 89 MB — không phải tải) và bảng `skin_analyses` (do `migrate` tạo). Lệnh sau chỉ kiểm các file model và in đường dẫn, kích thước:
 
 ```powershell
 docker compose exec api chatbot skin-models
@@ -174,26 +173,25 @@ Cloudflare). Trang Phân tích da chỉ dùng camera; ảnh có sẵn thì gửi
 
 ## 7. Chạy trực tiếp trên máy để lập trình
 
-Khi đang sửa mã, chạy backend ngoài Docker thì thấy thay đổi ngay. Ba kho dữ liệu vẫn chạy trong Docker; BFF của cửa hàng chạy trên máy để chatbot đọc cài đặt cửa hàng (`SHOP_API_URL=http://localhost:3300/api/v1` trong `.env`). Cần thêm `uv` và file chạy MCP Toolbox `backend/mcp-toolbox/toolbox.exe`:
+Khi đang sửa mã, chạy backend ngoài Docker thì thấy thay đổi ngay. Ba kho dữ liệu vẫn chạy trong Docker; BFF của cửa hàng chạy trên máy để chatbot đọc cài đặt cửa hàng (`SHOP_API_URL=http://localhost:3300/api/v1` trong `.env`). Cần thêm `uv` và file chạy MCP Toolbox `mcp-toolbox/toolbox.exe` (mọi lệnh dưới đây chạy từ gốc repo):
 
 ```powershell
-curl.exe -L -o backend/mcp-toolbox/toolbox.exe https://storage.googleapis.com/mcp-toolbox-for-databases/v1.12.0/windows/amd64/toolbox.exe
+curl.exe -L -o mcp-toolbox/toolbox.exe https://storage.googleapis.com/mcp-toolbox-for-databases/v1.12.0/windows/amd64/toolbox.exe
 ```
 
 ```powershell
 docker compose up -d neo4j postgres redis      # chỉ ba kho dữ liệu
 docker compose stop api                        # nếu đang chạy: nhường cổng 8000
-cd backend; uv sync; uv run fastapi dev        # http://localhost:8000
+uv sync; uv run fastapi dev                    # http://localhost:8000
 ```
 
 ---
 
 ## 8. Kiểm tra tự động
 
-Chạy trên máy thật, khi ba kho dữ liệu đang chạy.
+Chạy trên máy thật từ gốc repo, khi ba kho dữ liệu đang chạy.
 
 ```powershell
-cd backend
 uv run pytest -q                  # test tự động, không gọi Gemini
 uv run ruff check src tests evals # kiểm tra cú pháp và quy ước
 uv run chatbot mcp-check          # bắt tay và gọi thử bốn MCP server
@@ -205,7 +203,7 @@ uv run chatbot check-keys         # thử từng khoá Gemini (thêm --prune đ�
 1. `pytest`: mọi test phải đạt (`passed`); ngày 24/11/2026 là 799 test (ảnh chụp từ bản cũ ghi 436). Bộ test tạo rồi xoá lịch hẹn thật của các khách thử KH0001–KH0015, nên nó từ chối chạy nếu `.env` trỏ tới cơ sở dữ liệu không nằm trên máy này.
 2. `mcp-check`: bốn dòng ✅ cho bốn MCP server.
 
-Các bài đo chất lượng có gọi Gemini (tốn hạn mức) nằm ở `backend/evals/`; cách chạy và chi phí xem tài liệu 3, mục 6.
+Các bài đo chất lượng có gọi Gemini (tốn hạn mức) nằm ở `evals/`; cách chạy và chi phí xem tài liệu 3, mục 6.
 
 ---
 
@@ -219,7 +217,7 @@ nhận và khách xem lại trong trang Lịch hẹn. Trạng thái thư trên m
 
 **Google Calendar** của shop: mỗi lịch hẹn được ghi lên một lịch phụ để nhân viên xem (`calendar_status`: pending, synced, failed,
 skipped). Chưa kết nối Google thì đặt lịch vẫn chạy, chỉ không có sự kiện trên lịch (`skipped`). Chatbot **không dùng mật khẩu Google**;
-thay vào đó là hai file JSON trong `backend/secrets/google/`:
+thay vào đó là hai file JSON trong `secrets/google/`:
 
 | File | Là gì | Lấy ở đâu |
 |---|---|---|
@@ -233,11 +231,10 @@ Các bước, làm một lần:
 3. **Google Auth Platform → Get started**: điền tên ứng dụng, email hỗ trợ; Audience chọn **External**.
 4. **Google Auth Platform → Audience**: giữ **Testing**; ở **Test users** thêm tài khoản shop.
 5. **Google Auth Platform → Data Access**: thêm bốn quyền `calendar.app.created`, `calendar.freebusy`, `userinfo.email`, `openid`.
-6. **Google Auth Platform → Clients → Create client → Desktop app**: tải file JSON về, lưu thành `backend/secrets/google/client_secret.json`.
+6. **Google Auth Platform → Clients → Create client → Desktop app**: tải file JSON về, lưu thành `secrets/google/client_secret.json`.
 7. Chạy trên máy thật (lệnh mở trình duyệt để đăng nhập nên không chạy trong container được; BFF phải đang chạy để lệnh đọc email cửa hàng), rồi khởi động lại backend:
 
 ```powershell
-cd backend
 uv run chatbot google-auth
 docker compose restart api
 ```
@@ -280,6 +277,6 @@ Muốn khỏi đăng nhập lại Google mỗi 7 ngày: **Google Auth Platform �
 | Trợ lý nói chưa có thông tin cửa hàng, không đặt được lịch (`SETTINGS_UNAVAILABLE`) | chatbot chưa đọc được `GET {SHOP_API_URL}/shop` của BFF | bật BFF; kiểm tra `SHOP_API_URL` và mạng `cosmetics-chatbot-link` |
 | Gemini báo lỗi 402 / 403 với một khoá | khoá hết tiền trả trước hoặc project bị từ chối | kiểm tra khoá trong AI Studio; chatbot tự bỏ qua khoá lỗi và dùng khoá khác |
 | `/api/v1/ready` trả 503 | một kho dữ liệu chưa sẵn sàng; thân trả về ghi rõ kho nào `false` | `docker compose ps`, khởi động lại kho đó |
-| "Chức năng phân tích da đang bảo trì" | thiếu file model trong `backend/models/skin/` | `chatbot skin-models` để xem file nào thiếu |
+| "Chức năng phân tích da đang bảo trì" | thiếu file model trong `models/skin/` | `chatbot skin-models` để xem file nào thiếu |
 | "Tìm sản phẩm bằng ảnh đang bảo trì" | chưa dựng chỉ mục ảnh | `chatbot build-image-index` |
 | Ảnh phân tích da đã lưu biến mất sau khi dựng lại container | chưa cấu hình R2 nên ảnh nằm trong container | điền bốn biến `R2_*` trong `.env` |

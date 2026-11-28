@@ -7,7 +7,7 @@ Thước đo chung giữa hai loại ảnh: BÁN KÍNH TRUNG VỊ CỦA NỐT M�
 lượng từ bề rộng khuôn mặt (xem README). Mỗi tỉ lệ: thu nhỏ ảnh (LANCZOS), chạy ĐÚNG `AcneDetector.detect()` của API, khớp
 nốt bằng `eval_acne.match` (toạ độ nhãn nhân theo tỉ lệ), ở ngưỡng đang dùng.
 
-Chạy:  uv run --project backend python ml/skin/acne_resolution.py [--limit 120]
+Chạy:  uv run python ml/skin/acne_resolution.py [--limit 120]
 Kết quả: ml/skin/runs/acne_resolution.json
 """
 from __future__ import annotations

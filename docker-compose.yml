@@ -79,7 +79,7 @@ services:
     restart: unless-stopped
     build:
       context: .
-      dockerfile: backend/Dockerfile
+      dockerfile: Dockerfile
     env_file: .env
     environment:        # trong Docker các kho dữ liệu được gọi bằng tên service, không phải địa chỉ ghi trong .env
       NEO4J_URI: bolt://neo4j:7687
@@ -97,7 +97,7 @@ services:
       - "127.0.0.1:8000:8000"
     volumes:
       - hf_cache:/models                            # model embedding (~2,2 GB), tải một lần
-      - ./backend/secrets:/app/backend/secrets      # token Google để đồng bộ lịch hẹn lên Google Calendar
+      - ./secrets:/app/secrets                      # token Google để đồng bộ lịch hẹn lên Google Calendar
     gpus: all                                       # máy không có GPU NVIDIA thì xoá dòng này
     depends_on:
       neo4j:

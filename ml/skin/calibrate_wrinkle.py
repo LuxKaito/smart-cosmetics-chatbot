@@ -8,7 +8,7 @@ vùng dùng chung một luật, chỉ tính trên train / val:
 Đường chạy sản phẩm: 478 điểm MediaPipe -> `anchors_from_mesh` -> `align` -> mô hình -> mật độ theo vùng, so với mật độ vẽ tay
 tính trên chính ảnh FFHQ gốc.
 
-Chạy:  uv run --project backend python ml/skin/calibrate_wrinkle.py --name wrinkle_unet_r34 --model ml/skin/runs/wrinkle_unet_r34/weights/best.onnx
+Chạy:  uv run python ml/skin/calibrate_wrinkle.py --name wrinkle_unet_r34 --model ml/skin/runs/wrinkle_unet_r34/weights/best.onnx
 """
 from __future__ import annotations
 

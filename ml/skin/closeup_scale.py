@@ -4,7 +4,7 @@ Dựng ảnh cận từ ảnh AcneSCU có nhãn bác sĩ (cắt má trái, má p
 như ảnh gốc và làm mịn như ảnh điện thoại. So cách đang dùng (một lượt) với cách phóng x2 (mô hình xem thêm bốn ô ở tỉ lệ lớn
 hơn): precision / recall theo từng loại (khớp theo tâm như `eval_acne_types.py`) và mức QĐ 75 so với mức tính từ nhãn.
 
-Chạy (từ gốc repo):  uv run --project backend python ml/skin/closeup_scale.py val
+Chạy (từ gốc repo):  uv run python ml/skin/closeup_scale.py val
 """
 from __future__ import annotations
 

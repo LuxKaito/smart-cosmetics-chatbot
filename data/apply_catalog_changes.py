@@ -2,9 +2,9 @@
 KHÔNG dựng lại đồ thị — đồ thị có ghi nhớ của khách và kết quả phân tích da nên không chạy `chatbot build-kg`.
 
 Nguồn: data/seed/products.xlsx do `chatbot prepare-data` sinh ra (sau lệnh đó phải chép lại data/seed/customers.json từ bản sao
-lưu, vì lệnh ghi đè file này). Cập nhật PostgreSQL, Neo4j, `Product.text`, rồi nhúng lại; mỗi bước có kiểm chứng. Chạy từ backend/:
+lưu, vì lệnh ghi đè file này). Cập nhật PostgreSQL, Neo4j, `Product.text`, rồi nhúng lại; mỗi bước có kiểm chứng. Chạy từ gốc repo:
 
-    uv run python ../data/apply_catalog_changes.py
+    uv run python data/apply_catalog_changes.py
 """
 import sys
 
@@ -18,7 +18,7 @@ from chatbot.knowledge.client import get_graph  # noqa: E402
 from chatbot.knowledge.graph_build import split_benefits  # noqa: E402
 from chatbot.seeding.enrich import BENEFIT_TAGS  # noqa: E402
 
-seed = pd.read_excel("../data/seed/products.xlsx")
+seed = pd.read_excel("data/seed/products.xlsx")
 seed = seed.astype(object).where(seed.notna(), None)      # ô trống -> None (để nguyên NaN thì PostgreSQL ghi thành chữ "NaN")
 wanted = {r["product_name_vn"]: (r["benefits"], r["highlights"], r["contains"], r["full_ingredients"] is not None)
           for r in seed.to_dict("records")}

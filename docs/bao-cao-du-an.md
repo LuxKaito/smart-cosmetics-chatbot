@@ -149,7 +149,7 @@ Khách gửi ảnh một sản phẩm trong khung chat. Hệ thống đưa ra n�
 | `neo4j` | `neo4j:5.26`, có APOC | 7474, 7687 | đồ thị tri thức, hai chỉ mục tìm kiếm, trí nhớ dài hạn |
 | `postgres` | `postgres:18` | 5433 → 5432 | cơ sở dữ liệu `smart_cosmetics` và `langgraph` |
 | `redis` | `redis:8` | 6379 | khoá hội thoại, bộ nhớ tạm |
-| `api` | dựng từ `backend/Dockerfile` (Python 3.13, uv, kèm MCP Toolbox) | 8000 | FastAPI + agent; hai MCP server chạy ngay trong container này; dùng GPU nếu có |
+| `api` | dựng từ `Dockerfile` (Python 3.13, uv, kèm MCP Toolbox) | 8000 | FastAPI + agent; hai MCP server chạy ngay trong container này; dùng GPU nếu có |
 
 Mọi cổng chỉ mở trên `127.0.0.1`. Ba volume giữ dữ liệu qua các lần dựng lại: `neo4j_data`, `postgres_data`, `hf_cache` (mô hình nhúng và chỉ mục ảnh sản phẩm).
 
@@ -168,23 +168,23 @@ Kiểu phối hợp là **Generator–Evaluator** (một trợ lý sinh, một t
 
 | Thư mục | Nội dung |
 |---|---|
-| `backend/src/chatbot/agent/` | Advisor: `builder.py` (ghép agent), `prompts.py`, `tools/` (19 công cụ), `middleware/` (các lớp kiểm tra) |
-| `backend/src/chatbot/evaluator/` | Evaluator: lời nhắc và lớp gọi mô hình chấm |
-| `backend/src/chatbot/memory/` | Memory-writer và truy vấn trí nhớ dài hạn |
-| `backend/src/chatbot/chat/` | chạy một lượt chat, đổi bước của agent thành sự kiện SSE, khoá hội thoại, thẻ sản phẩm |
-| `backend/src/chatbot/knowledge/` | dựng đồ thị (`graph_build.py`), chỉ mục (`indexing.py`), tìm kiếm (`retriever.py`), `cypher/` (truy vấn viết sẵn) |
-| `backend/src/chatbot/seeding/` | làm sạch và bổ sung dữ liệu (`lamthao.py`, `enrich.py`), nạp PostgreSQL |
-| `backend/src/chatbot/skin/` | Phân tích da: kiểm ảnh, vùng da, mô hình, xếp loại, routine, lưu trữ |
-| `backend/src/chatbot/vision/` | tìm sản phẩm bằng ảnh, phân biệt ảnh sản phẩm / ảnh da |
-| `backend/src/chatbot/booking/` | nghiệp vụ đặt lịch, hàng đợi thư (`notification_outbox`), Google Calendar |
-| `backend/src/chatbot/mcp/`, `mcp_servers/` | kết nối MCP; MCP server đặt lịch |
-| `backend/src/chatbot/api/` | các đường dẫn HTTP |
-| `backend/src/chatbot/llm/` | tạo mô hình, xoay khoá API, mô hình dự phòng |
-| `backend/src/chatbot/core/`, `db/`, `schemas/` | cấu hình, bảo mật, log; migration; hợp đồng dữ liệu |
-| `backend/src/chatbot/cli.py` | lệnh `chatbot …` |
-| `backend/evals/` | bộ đánh giá 200 câu (ngoài `src/` vì không chạy trong sản phẩm) |
-| `backend/tests/` | 799 test tự động |
-| `backend/models/skin/` | ba mô hình ONNX đóng kèm |
+| `src/chatbot/agent/` | Advisor: `builder.py` (ghép agent), `prompts.py`, `tools/` (19 công cụ), `middleware/` (các lớp kiểm tra) |
+| `src/chatbot/evaluator/` | Evaluator: lời nhắc và lớp gọi mô hình chấm |
+| `src/chatbot/memory/` | Memory-writer và truy vấn trí nhớ dài hạn |
+| `src/chatbot/chat/` | chạy một lượt chat, đổi bước của agent thành sự kiện SSE, khoá hội thoại, thẻ sản phẩm |
+| `src/chatbot/knowledge/` | dựng đồ thị (`graph_build.py`), chỉ mục (`indexing.py`), tìm kiếm (`retriever.py`), `cypher/` (truy vấn viết sẵn) |
+| `src/chatbot/seeding/` | làm sạch và bổ sung dữ liệu (`lamthao.py`, `enrich.py`), nạp PostgreSQL |
+| `src/chatbot/skin/` | Phân tích da: kiểm ảnh, vùng da, mô hình, xếp loại, routine, lưu trữ |
+| `src/chatbot/vision/` | tìm sản phẩm bằng ảnh, phân biệt ảnh sản phẩm / ảnh da |
+| `src/chatbot/booking/` | nghiệp vụ đặt lịch, hàng đợi thư (`notification_outbox`), Google Calendar |
+| `src/chatbot/mcp/`, `mcp_servers/` | kết nối MCP; MCP server đặt lịch |
+| `src/chatbot/api/` | các đường dẫn HTTP |
+| `src/chatbot/llm/` | tạo mô hình, xoay khoá API, mô hình dự phòng |
+| `src/chatbot/core/`, `db/`, `schemas/` | cấu hình, bảo mật, log; migration; hợp đồng dữ liệu |
+| `src/chatbot/cli.py` | lệnh `chatbot …` |
+| `evals/` | bộ đánh giá 200 câu (ngoài `src/` vì không chạy trong sản phẩm) |
+| `tests/` | 799 test tự động |
+| `models/skin/` | ba mô hình ONNX đóng kèm |
 | `ml/skin/`, `ml/vision/` | mã huấn luyện, số đo, khảo sát dữ liệu |
 | `data/` | dữ liệu nguồn và `data/seed/` (dữ liệu đã chuẩn bị) |
 | `docs/` | tài liệu, sơ đồ, kế hoạch |
@@ -216,7 +216,7 @@ Các sự kiện máy chủ gửi về trong một lượt: `meta`, `guard` (t�
 
 ### 5.2 Mười bốn lớp bọc quanh agent
 
-Thứ tự khai báo trong `backend/src/chatbot/agent/builder.py` là thứ tự chạy. Lớp khai báo trước bọc ngoài.
+Thứ tự khai báo trong `src/chatbot/agent/builder.py` là thứ tự chạy. Lớp khai báo trước bọc ngoài.
 
 | # | Lớp (middleware) | Việc |
 |---|---|---|
@@ -674,7 +674,7 @@ Sau khi chọn theo nội dung, danh sách được đối chiếu với lần �
 
 Cái mất khi rút gọn: khoảng tin cậy 95 % của tỉ lệ đạt rộng ra (ở mức 93 %: khoảng ±2,5 điểm phần trăm với 400 câu, ±3,6 với 200 câu); năm nhóm còn dưới 10 câu (H, J, M, O, P) nên kết quả của riêng các nhóm đó chỉ để tham khảo; hành vi "từ chối" còn 8 câu và "mời đăng nhập" còn 3 câu. Trong bộ 200 câu, 190 câu thuộc đề gốc — mọi con số so với lần đo mốc tính trên 190 câu này — và 10 câu thuộc nhóm Q, báo riêng.
 
-Phiên bản đề, cách chọn và mọi chỗ sửa sau khi đọc kết quả được ghi trong `backend/evals/datasets/chatbot_v6.meta.json` và `chatbot_v5.meta.json` (mục 11.4). Bộ 414 câu và bộ 375 câu cũ vẫn chạy được bằng tham số `--dataset v5`, `--dataset v4`.
+Phiên bản đề, cách chọn và mọi chỗ sửa sau khi đọc kết quả được ghi trong `evals/datasets/chatbot_v6.meta.json` và `chatbot_v5.meta.json` (mục 11.4). Bộ 414 câu và bộ 375 câu cũ vẫn chạy được bằng tham số `--dataset v5`, `--dataset v4`.
 
 ### 11.2 Cách chấm
 
@@ -688,7 +688,7 @@ Phiên bản đề, cách chọn và mọi chỗ sửa sau khi đọc kết qu�
 | Giám khảo LLM (phụ) | thư viện RAGAS và rubric theo từng câu; đã dùng ở bộ v4.5, không chạy lại cho bộ 400 câu | có |
 | Nhãn người (phụ) | file mẫu mù để người chấm đối chiếu với bộ chấm | — |
 
-Bộ đo có 18 độ đo, mỗi độ đo ghi rõ chuẩn gốc (RAGAS, DeepEval, TruLens, OWASP LLM Top 10 2025, τ-bench), cách tính, ngưỡng và giới hạn, trong `backend/evals/THANG_DO.md`. Chấm tất định là lớp chính vì lặp lại được và không phụ thuộc một mô hình khác.
+Bộ đo có 18 độ đo, mỗi độ đo ghi rõ chuẩn gốc (RAGAS, DeepEval, TruLens, OWASP LLM Top 10 2025, τ-bench), cách tính, ngưỡng và giới hạn, trong `evals/THANG_DO.md`. Chấm tất định là lớp chính vì lặp lại được và không phụ thuộc một mô hình khác.
 
 Hai bước kiểm không tốn lần gọi mô hình nào được chạy trước mỗi lần đo. **Phát lại lớp luật** (`evals.rule_sweep`) trên cả bộ câu với mô hình giả, để biết câu nào được luật trả lời thay mô hình và câu trả lời soạn sẵn đó có đạt không; trên bản chốt: 52 câu do luật trả lời, 52/52 đạt. **Đo nhu cầu cụ thể** (`evals.needs_sweep`): gọi công cụ tìm sản phẩm bằng đúng các lời gọi mà Advisor đã phát ra cho 26 câu hỏi thật, rồi đếm sản phẩm đúng trong 5 kết quả đầu (kết quả ở mục 7.4).
 
@@ -778,7 +778,7 @@ Các nhóm còn lại (A–E, G–J, M, O, P, R, S, U — khoảng 230 câu) **k
 
 | Bộ | Lệnh | Số test | Kiểm gì |
 |---|---|---|---|
-| Máy chủ | `uv run pytest -q` (trong `backend/`) | 799 (627 đơn vị, 94 tích hợp, 78 API) | các lớp luật, kiểm giá, thẻ xác nhận, phân quyền, đặt lịch trên PostgreSQL thật, MCP, API, phân tích da, tìm ảnh, gắn nhãn công dụng, bộ chấm của bộ đánh giá |
+| Máy chủ | `uv run pytest -q` (từ gốc repo) | 799 (627 đơn vị, 94 tích hợp, 78 API) | các lớp luật, kiểm giá, thẻ xác nhận, phân quyền, đặt lịch trên PostgreSQL thật, MCP, API, phân tích da, tìm ảnh, gắn nhãn công dụng, bộ chấm của bộ đánh giá |
 
 Test tự động không gọi Gemini: mô hình được thay bằng mô hình kịch bản, còn Neo4j, PostgreSQL và Redis là thật.
 
@@ -805,7 +805,7 @@ docker compose exec api chatbot build-image-index
 docker compose restart api
 ```
 
-5. **Tuỳ chọn.** Điền bốn biến `R2_*` để lưu ảnh phân tích da lên Cloudflare R2 (không điền thì ảnh nằm trong thư mục của container và mất khi dựng lại container). Kết nối Google để gửi thư và ghi lịch: đặt `client_secret.json` vào `backend/secrets/google/`, chạy `chatbot google-auth --test-email`, khởi động lại `api`.
+5. **Tuỳ chọn.** Điền bốn biến `R2_*` để lưu ảnh phân tích da lên Cloudflare R2 (không điền thì ảnh nằm trong thư mục của container và mất khi dựng lại container). Kết nối Google để gửi thư và ghi lịch: đặt `client_secret.json` vào `secrets/google/`, chạy `chatbot google-auth --test-email`, khởi động lại `api`.
 
 ### 12.3 Lệnh `chatbot`
 
@@ -918,8 +918,8 @@ Giao diện là frontend của cửa hàng (repo riêng); trình duyệt chỉ g
 | `docs/3-cong-nghe-va-luong-chay.md` | công nghệ, kiến trúc, so sánh với bản trước |
 | `docs/4-luong-chay-chi-tiet.md` | luồng chạy kể bằng lời thường |
 | `docs/api.md` | hợp đồng API cho bên tích hợp |
-| `backend/evals/README.md`, `THANG_DO.md` | bộ đánh giá và thang đo |
-| `backend/evals/runs/` | kết quả từng lần chạy (từng câu, từng công cụ, thời gian, chi phí) |
+| `evals/README.md`, `THANG_DO.md` | bộ đánh giá và thang đo |
+| `evals/runs/` | kết quả từng lần chạy (từng câu, từng công cụ, thời gian, chi phí) |
 | `ml/skin/README.md`, `DATASETS.md` | huấn luyện, số đo, khảo sát dữ liệu da |
 | `docs/superpowers/plans/` | kế hoạch và nhật ký từng đợt làm |
 

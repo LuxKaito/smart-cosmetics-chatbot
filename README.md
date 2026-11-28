@@ -34,7 +34,7 @@ Dữ liệu sản phẩm là catalog **Lâm Thảo** (`data/LamThao_Data.json`, 
 là **số giả lập** vì nguồn không có; tồn kho, lượng đã bán, biến thể (màu / dung tích) là dữ liệu thật của cửa hàng.
 Bản Hasaki cũ giữ ở `data/seed_hasaki/`.
 
-Phân tích da: các model ONNX tự huấn luyện đi kèm mã nguồn (`backend/models/skin/`), không cần tải (`chatbot skin-models` chỉ
+Phân tích da: các model ONNX tự huấn luyện đi kèm mã nguồn (`models/skin/`), không cần tải (`chatbot skin-models` chỉ
 kiểm tra). Ảnh phân tích da lưu trong bucket Cloudflare R2 riêng tư khi `.env` có đủ `R2_*` (xem `.env.example`); không có R2 thì
 lưu ở `SKIN_PHOTO_DIR` — chỉ nên dùng khi chạy ngoài Docker, vì container không gắn thư mục ảnh.
 Tìm sản phẩm bằng ảnh trong chat cần chỉ mục ảnh: `docker compose exec api chatbot build-image-index` (tải ~7.000 ảnh sản phẩm
@@ -50,17 +50,21 @@ Camera chỉ mở được trên `https://` hoặc `localhost`.
 | [3. Công nghệ và luồng chạy](docs/3-cong-nghe-va-luong-chay.pdf) | công nghệ, cấu trúc thư mục, kiến trúc agent, luồng chạy chi tiết, kiểm thử, chi phí, so sánh với bản trước |
 | [4. Hệ thống chạy như thế nào](docs/4-luong-chay-chi-tiet.pdf) | bản ngắn, đọc 15 phút: một tin nhắn đi qua những đâu, 19 công cụ lấy dữ liệu ở đâu, MCP, Phân tích da và cách huấn luyện hai mô hình; có ảnh chụp từ hệ thống đang chạy |
 | [docs/api.md](docs/api.md) | đường dẫn HTTP, sự kiện stream, hợp đồng tích hợp với backend CRM (NestJS) |
-| [backend/evals/README.md](backend/evals/README.md) | bộ đánh giá 200 câu theo ý định của khách: chất lượng, đúng dữ liệu, tốc độ, chi phí; kết quả ở `backend/evals/runs/` |
+| [evals/README.md](evals/README.md) | bộ đánh giá 200 câu theo ý định của khách: chất lượng, đúng dữ liệu, tốc độ, chi phí; kết quả ở `evals/runs/` |
 
 ## Cấu trúc
 
 ```
 docker-compose.yml     bốn service: neo4j · postgres · redis · api
-backend/               Dockerfile · src/chatbot/ (api · chat · agent · evaluator · memory · knowledge · booking · mcp · seeding · db)
-backend/mcp-toolbox/   các câu SQL cố định của tool đơn hàng (tools.yaml)
-backend/tests/         test tự động (không gọi Gemini)
-backend/evals/         đo chất lượng (có gọi Gemini)
+pyproject.toml         dự án Python (uv); Dockerfile, alembic.ini, uv.lock cùng nằm ở gốc repo
+src/chatbot/           mã nguồn: api · chat · agent · evaluator · memory · knowledge · booking · mcp · seeding · db
+mcp-toolbox/           các câu SQL cố định của tool đơn hàng (tools.yaml)
+models/skin/           ba model ONNX của Phân tích da (Git LFS)
+tests/                 test tự động (không gọi Gemini)
+evals/                 đo chất lượng (có gọi Gemini)
 data/seed/             dữ liệu gốc
+ml/                    mã huấn luyện model ảnh (không chạy trong sản phẩm)
+secrets/, var/         token Google và dữ liệu cục bộ (không đưa lên git)
 docs/                  tài liệu PDF (nguồn .md); `uv run docs/build.py` dựng lại ảnh sơ đồ và PDF
 ```
 
@@ -71,11 +75,10 @@ Chạy backend ngoài Docker khi đang sửa mã (cần `uv`; chi tiết ở tà
 
 ```powershell
 docker compose up -d neo4j postgres redis
-cd backend;  uv sync;  uv run fastapi dev        # http://localhost:8000
+uv sync;  uv run fastapi dev        # http://localhost:8000 (mọi lệnh chạy từ gốc repo)
 ```
 
 ```powershell
-cd backend
 uv run pytest -q                 # test tự động
 uv run ruff check src tests      # lint
 uv run chatbot mcp-check         # bốn MCP server

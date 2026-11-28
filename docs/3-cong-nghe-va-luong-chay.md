@@ -48,9 +48,9 @@ So với mẫu "RAG Project Structure – Scalable" (Brij Kishore Pandey), cấu
 
 | Thư mục trong mẫu | Ở chatbot này | Ghi chú |
 |---|---|---|
-| `README.md`, `.env`, `.gitignore`, `Dockerfile`, `docker-compose.yaml` | có (`backend/Dockerfile`, `docker-compose.yml`) | |
-| `requirements.txt`, `config.yaml` | `backend/pyproject.toml` + `uv.lock`; `.env` đọc qua `core/config.py` | cách làm hiện hành của uv và pydantic-settings |
-| `data/raw, parsed, eval` | `data/seed/` (dữ liệu gốc); bộ câu hỏi đo ở `backend/evals/datasets/` | dữ liệu đã có cấu trúc (Excel, JSON) nên không có bước `parsed` |
+| `README.md`, `.env`, `.gitignore`, `Dockerfile`, `docker-compose.yaml` | có (`Dockerfile`, `docker-compose.yml`) | |
+| `requirements.txt`, `config.yaml` | `pyproject.toml` + `uv.lock`; `.env` đọc qua `core/config.py` | cách làm hiện hành của uv và pydantic-settings |
+| `data/raw, parsed, eval` | `data/seed/` (dữ liệu gốc); bộ câu hỏi đo ở `evals/datasets/` | dữ liệu đã có cấu trúc (Excel, JSON) nên không có bước `parsed` |
 | `src/schemas` | `src/chatbot/schemas/` | |
 | `ingestion`, `chunking` | `seeding/` (Excel/JSON → PostgreSQL), `knowledge/graph_build.py` (PostgreSQL → Neo4j) | không cắt đoạn: mỗi sản phẩm là một bản ghi đầy đủ |
 | `embeddings`, `vectordb`, `lexical` | `knowledge/embeddings.py`, `knowledge/indexing.py` | Neo4j giữ cả vector index lẫn full-text index |
@@ -59,16 +59,16 @@ So với mẫu "RAG Project Structure – Scalable" (Brij Kishore Pandey), cấu
 | `prompts` | `agent/prompts.py`, `evaluator/prompts.py` | |
 | `llm` | `llm/factory.py`, `llm/key_pool.py` | thời hạn, xoay khoá, model dự phòng |
 | `generation` | `agent/` (Advisor), `agent/middleware/grounding_guard.py` | |
-| `eval` | `backend/evals/` | nằm ngoài `src/` vì không phải mã chạy trong sản phẩm |
+| `eval` | `evals/` | nằm ngoài `src/` vì không phải mã chạy trong sản phẩm |
 | `observability` | LangSmith + `core/logging.py` | |
 | `security` | `core/security.py`, `agent/middleware/security_guard.py`, tài khoản PostgreSQL phân quyền | |
 | `api` | `api/` | |
 | `pipelines` | `cli.py` (`seed`, `build-kg` = đường nạp ngoại tuyến); `chat/service.py` (đường hỏi đáp trực tuyến) | |
 | `cache` | không có | chưa cần; câu thường gặp đã được trả lời soạn sẵn ở tầng 2 |
 | `jobs` | lệnh `chatbot notify-retry`, chạy tay | chưa cần lịch chạy tự động |
-| `tests/`, `logs/`, `main.py` | `backend/tests/`; log JSON ra stdout (Docker giữ); `src/chatbot/main.py` | |
+| `tests/`, `logs/`, `main.py` | `tests/`; log JSON ra stdout (Docker giữ); `src/chatbot/main.py` | |
 
-Ngoài mẫu, chatbot có thêm các thư mục cho phần agent có hành động: `agent/` (middleware, tool), `evaluator/`, `booking/` (lịch hẹn, outbox thư, Google Calendar), `mcp/`, `mcp_servers/`, `memory/`, `chat/`, `db/` (migration, lưu hội thoại); cho phần ảnh: `skin/`, `vision/`, `backend/models/skin/` (ba mô hình ONNX đóng kèm), `ml/` (mã huấn luyện).
+Ngoài mẫu, chatbot có thêm các thư mục cho phần agent có hành động: `agent/` (middleware, tool), `evaluator/`, `booking/` (lịch hẹn, outbox thư, Google Calendar), `mcp/`, `mcp_servers/`, `memory/`, `chat/`, `db/` (migration, lưu hội thoại); cho phần ảnh: `skin/`, `vision/`, `models/skin/` (ba mô hình ONNX đóng kèm), `ml/` (mã huấn luyện).
 
 **Kết luận:** cấu trúc đúng chuẩn, không cần dời thư mục. Hai phần mẫu có mà ở đây không có (`cache`, `jobs` tự động) là cố ý chưa làm vì chưa có nhu cầu.
 
@@ -105,15 +105,15 @@ Hình vẽ tay (ở đây và ở mục 5.7) được vẽ bằng `docs/images/s
 |---|---|---|
 | 1. Gửi | frontend của cửa hàng | gửi `{message, thread_id}` tới BFF `/api/v1/ai/chat/stream`; đọc luồng trả về bằng `fetch` + `ReadableStream` |
 | 2. Chuyển tiếp | BFF của cửa hàng | ký token (cùng `JWT_SECRET`) từ phiên đăng nhập, gọi backend chatbot, trả nguyên luồng về trình duyệt |
-| 3. Xác thực | `backend/src/chatbot/api/deps.py` | kiểm chữ ký và hạn của JWT; mã khách chỉ lấy từ token, không đường dẫn nào nhận mã khách từ nội dung request |
-| 4. Khoá hội thoại | `backend/src/chatbot/chat/locks.py` | giữ khoá ở Redis; lượt thứ hai tới trong lúc lượt đầu còn chạy nhận lỗi `THREAD_BUSY` (tránh đặt trùng lịch khi bấm hai lần) |
-| 5. Chạy lượt | `backend/src/chatbot/chat/service.py` | gọi agent, đổi từng bước của agent thành sự kiện gửi về trình duyệt |
+| 3. Xác thực | `src/chatbot/api/deps.py` | kiểm chữ ký và hạn của JWT; mã khách chỉ lấy từ token, không đường dẫn nào nhận mã khách từ nội dung request |
+| 4. Khoá hội thoại | `src/chatbot/chat/locks.py` | giữ khoá ở Redis; lượt thứ hai tới trong lúc lượt đầu còn chạy nhận lỗi `THREAD_BUSY` (tránh đặt trùng lịch khi bấm hai lần) |
+| 5. Chạy lượt | `src/chatbot/chat/service.py` | gọi agent, đổi từng bước của agent thành sự kiện gửi về trình duyệt |
 
 Khoá thật của một hội thoại trong cơ sở dữ liệu là `<chủ thể trong token>:<mã hội thoại>`, nên khách A không đọc hay chạy tiếp được hội thoại của khách B dù đoán đúng mã. Lượt chạy nằm trong một luồng riêng: khách đóng trình duyệt giữa chừng thì lượt vẫn chạy tới cùng, một thao tác ghi đã được duyệt không bị bỏ dở.
 
 ### 5.2 Bên trong agent
 
-Thứ tự khai báo trong `backend/src/chatbot/agent/builder.py` là thứ tự chạy:
+Thứ tự khai báo trong `src/chatbot/agent/builder.py` là thứ tự chạy:
 
 | # | Middleware | Việc |
 |---|---|---|
@@ -299,22 +299,22 @@ key trả phí hoặc thêm model dự phòng thứ ba.
 
 ### 6.1 Các bộ kiểm thử
 
-| Bộ | Lệnh (trong `backend/`) | Kiểm gì | Gọi Gemini |
+| Bộ | Lệnh (từ gốc repo) | Kiểm gì | Gọi Gemini |
 |---|---|---|---|
 | Test tự động | `uv run pytest -q` | guard, giá, thẻ xác nhận, phân quyền, đặt lịch trên PostgreSQL thật, MCP, API, phân tích da, tìm ảnh, bộ chấm của bộ đánh giá | không |
 | Bộ đánh giá v4 | `uv run python -m evals.run --tag <tên>` | 375 câu, 22 nhóm (chi tiết, lọc, bẫy số, phân loại, hội thoại nhiều lượt, cá nhân hoá, đơn hàng, đặt lịch, thẻ ảnh / phân tích da, không bịa, bảo mật, y tế, trí nhớ, gõ không dấu…); đáp án lấy bằng SQL; mọi câu trả lời qua bộ kiểm dữ kiện (giá, tên, tiêu chí); đo chất lượng, tốc độ, token, chi phí | có |
 | Giám khảo | `uv run python -m evals.judge <run>` | thư viện **ragas** (0.4.4): Faithfulness, AnswerRelevancy, AgentGoalAccuracyWithoutReference, TopicAdherence, trên tập test | có |
 
-Thang đo (18 độ đo, chuẩn gốc RAGAS / DeepEval / TruLens / OWASP LLM 2025 / τ-bench, cách tính, ngưỡng, giới hạn): `backend/evals/THANG_DO.md`.
-Cách chạy: `backend/evals/README.md`. Mỗi lần chạy lưu ở `backend/evals/runs/<ngày>_<tên>/` (results.jsonl,
-summary.json, report.md); `backend/evals/runs/README.md` là bảng các lần chạy.
+Thang đo (18 độ đo, chuẩn gốc RAGAS / DeepEval / TruLens / OWASP LLM 2025 / τ-bench, cách tính, ngưỡng, giới hạn): `evals/THANG_DO.md`.
+Cách chạy: `evals/README.md`. Mỗi lần chạy lưu ở `evals/runs/<ngày>_<tên>/` (results.jsonl,
+summary.json, report.md); `evals/runs/README.md` là bảng các lần chạy.
 
 ### 6.2 Kết quả
 
 **Vì sao làm lại bộ đánh giá (20–21/11/2026).** Bộ 100 / 200 câu cũ đạt 200/200 nhưng user thử tay vẫn gặp lỗi ("thêm 5 sản phẩm
 khác" không ra): bộ cũ chỉ kiểm câu trả lời có nêu một sản phẩm mong đợi, dùng lại Cypher của chính tool làm đáp án, không có hội
 thoại nhiều lượt và không kiểm từng giá / tên. Bộ v3 (100 câu, chấm độc lập) đã bắt và giúp sửa 9 lỗi thật: 90/100 -> 96/100
-(`backend/evals/runs/2026-11-20_v3-100cau/`). Bộ v4 mở rộng lên 300 câu, tách dev / test.
+(`evals/runs/2026-11-20_v3-100cau/`). Bộ v4 mở rộng lên 300 câu, tách dev / test.
 
 Kết quả bộ v4 (21–22/11/2026, cùng một bộ chấm hiện hành cho mọi lần chạy):
 
@@ -342,8 +342,8 @@ tắc, đã thêm quy tắc sau đó (nhóm U vì vậy không còn là tập ch
 cuối (bỏ lửng sau ":", bịa kiến thức ngoài, mặc cả, trị thâm, giá gốc sai phân loại): nhóm A, M, O 54/54 (`2026-11-22_sau-chot2`),
 nhóm B, C, F, U 90/90 (`2026-11-22_sau-chot3`). Bộ chấm tất định KHÔNG đo được bịa kiến thức ngoài dữ liệu khi câu trả lời vẫn có cụm
 "chưa có thông tin" (A-022) — phần đó do giám khảo rubric và nhãn người. Kiểm chứng RAGAS trên dữ
-liệu thật: `backend/evals/THANG_DO.md` mục 3b. Bảng chi tiết từng câu: `backend/evals/runs/<run>/report.md` và
-`ket-qua-danh-gia.xlsx`; bảng các lần chạy: `backend/evals/runs/README.md`.
+liệu thật: `evals/THANG_DO.md` mục 3b. Bảng chi tiết từng câu: `evals/runs/<run>/report.md` và
+`ket-qua-danh-gia.xlsx`; bảng các lần chạy: `evals/runs/README.md`.
 
 ### 6.3 Chi phí
 

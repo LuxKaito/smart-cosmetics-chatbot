@@ -29,10 +29,10 @@
     },
     "postgres": {
       "type": "stdio",
-      "command": "backend/mcp-toolbox/toolbox.exe",
+      "command": "mcp-toolbox/toolbox.exe",
       "args": [
         "--config",
-        "backend/mcp-toolbox/tools.yaml",
+        "mcp-toolbox/tools.yaml",
         "--stdio"
       ]
     },
@@ -41,8 +41,6 @@
       "command": "uv",
       "args": [
         "run",
-        "--directory",
-        "backend",
         "python",
         "-m",
         "chatbot.mcp_servers.booking.server"

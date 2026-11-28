@@ -26,7 +26,7 @@ Giữ 7 lớp: nhân mụn đóng / mở (`closed_comedo`, `open_comedo`), sẩn
   545 sẹo lồi.
 
 ### Huấn luyện (`train_acne.py`)
-Máy: RTX 3050 Laptop 4 GB. Môi trường riêng `ml/skin/.venv` (ultralytics chỉ cần lúc huấn luyện, không nằm trong backend):
+Máy: RTX 3050 Laptop 4 GB. Môi trường riêng `ml/skin/.venv` (ultralytics chỉ cần lúc huấn luyện, không nằm trong dependency của chatbot):
 ```
 uv venv ml/skin/.venv --python 3.13
 uv pip install --python ml/skin/.venv/Scripts/python.exe ultralytics onnx onnxruntime onnxslim
@@ -34,7 +34,7 @@ ml/skin/.venv/Scripts/python.exe ml/skin/train_acne.py --model yolo11n.pt --batc
 ```
 - YOLO11n, đầu vào 1280 px, 1.326 ô train. Máy bị treo hai lần khi huấn luyện (màn hình xanh VIDEO_TDR_ERROR, sau đó lỗi cuDNN
   EXECUTION_FAILED ở vòng ~110) — GPU laptop quá nóng. Đã chạy tiếp với batch nhỏ hơn rồi dừng; dùng bản tốt nhất trên val
-  (vòng 77). Tệp: `backend/models/skin/acne_types_luxberry_y11n_1280.onnx`.
+  (vòng 77). Tệp: `models/skin/acne_types_luxberry_y11n_1280.onnx`.
 - Ultralytics theo giấy phép AGPL-3.0.
 
 ### Kết quả trên 27 ảnh test cả mặt (`eval_acne_types.py`, qua đúng lớp `AcneDetector` của API)
@@ -178,8 +178,8 @@ batch 4, AMP, GPU dùng 2,2 GB, khoảng 3,3 phút / vòng.
   dùng tới). Tốt nhất ở vòng 26: **val F1 0,649**, JSI 0,481; trên ảnh val bị làm xấu F1 0,647.
 ```
 ml/skin/.venv/Scripts/python.exe ml/skin/train_wrinkle.py --name wrinkle_unet_r34 --epochs 30 --resume <tệp .pt>
-uv run --project backend python ml/skin/eval_wrinkle.py --name wrinkle_unet_r34 --model ml/skin/runs/wrinkle_unet_r34/weights/best.onnx
-uv run --project backend python ml/skin/calibrate_wrinkle.py --name wrinkle_unet_r34 --model ml/skin/runs/wrinkle_unet_r34/weights/best.onnx
+uv run python ml/skin/eval_wrinkle.py --name wrinkle_unet_r34 --model ml/skin/runs/wrinkle_unet_r34/weights/best.onnx
+uv run python ml/skin/calibrate_wrinkle.py --name wrinkle_unet_r34 --model ml/skin/runs/wrinkle_unet_r34/weights/best.onnx
 ```
 
 ### Kết quả trên 100 ảnh test của tác giả (ngưỡng 0,3 chọn trên val) — qua lớp `WrinkleSegmenter` của API
@@ -210,8 +210,8 @@ trên test (nhưng trước khi thấy kết quả theo luật mới).
 Các số trên đo qua ĐÚNG đường chạy của sản phẩm: điểm neo căn mặt lấy từ MediaPipe (lệch trung vị 9 px so với điểm mốc gốc
 của FFHQ), không dùng điểm mốc của bộ dữ liệu. Với điểm mốc gốc: 91 % / 75 % / 68 %.
 
-**Quyết định: đưa cả ba vùng vào sản phẩm** (đạt cả bốn điều kiện). Tệp: `backend/models/skin/wrinkle_luxberry_unet_r34_1024.onnx`,
-hằng số trong `backend/src/chatbot/skin/wrinkles.py`. Chỉ nêu "Nếp nhăn" thành vấn đề khi TỪ HAI VÙNG trở lên ở mức "nhiều":
+**Quyết định: đưa cả ba vùng vào sản phẩm** (đạt cả bốn điều kiện). Tệp: `models/skin/wrinkle_luxberry_unet_r34_1024.onnx`,
+hằng số trong `src/chatbot/skin/wrinkles.py`. Chỉ nêu "Nếp nhăn" thành vấn đề khi TỪ HAI VÙNG trở lên ở mức "nhiều":
 trên test luật này gắn nhãn cho khoảng 30 % khuôn mặt, báo nhầm 4 %, bỏ sót 25 % (luật "một vùng": 60 % khuôn mặt, báo nhầm 17 %).
 
 ### Giới hạn đã biết

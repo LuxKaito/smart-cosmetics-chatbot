@@ -5,7 +5,7 @@ thương trên CẢ ảnh (kể cả tóc / nền / môi, nên là cận trên c
 FFHQ KHÔNG có nhãn mụn; mốc tham chiếu duy nhất: Quattrini et al. 2022 cho một bác sĩ da liễu chấm 2.307 ảnh FFHQ, khoảng
 88 % là "không mụn". Tỉ lệ ảnh bị chấm "vừa" / "nặng" (mức khuyên gặp bác sĩ) là con số cần nhỏ.
 
-Chạy:  uv run --project backend python ml/skin/acne_on_ffhq.py
+Chạy:  uv run python ml/skin/acne_on_ffhq.py
 """
 from __future__ import annotations
 

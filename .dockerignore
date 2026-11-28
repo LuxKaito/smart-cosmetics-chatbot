@@ -1,13 +1,15 @@
-# Dùng khi dựng image backend từ gốc repo (backend/Dockerfile): chỉ gửi cho Docker những gì image cần.
+# Dùng khi dựng image chatbot từ gốc repo (Dockerfile): chỉ gửi cho Docker những gì image cần.
+# Danh sách cho phép: mọi thứ còn lại (.env, secrets/, var/, .venv/, tests/, evals/, ml/, docs/) không vào image.
 *
-!backend/
+!pyproject.toml
+!uv.lock
+!.python-version
+!alembic.ini
+!src/
+!models/
+!mcp-toolbox/
 !data/seed/
-backend/.venv/
-backend/mcp-toolbox/toolbox.exe
-backend/secrets/
-backend/var/
-backend/tests/
-backend/evals/
+mcp-toolbox/toolbox.exe
 **/__pycache__/
 **/.pytest_cache/
 **/.ruff_cache/

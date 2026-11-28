@@ -269,7 +269,7 @@ Any bearer token works, **guests included** (a guest's analyses belong to the to
 JPEGs (no EXIF): a photo with one face carries its 478 landmarks, a skin close-up without a whole face carries `landmarks: null`.
 The server sorts face photos by head yaw (straight up to 18, otherwise left / right); a close-up must pass a skin-colour gate
 (YCrCb skin pixels >= 25 % of the photo, largest patch >= 15 %) or it is refused as `QUALITY_NOT_SKIN`. Every photo first goes
-through an on-server safety classifier (AdamCodd/vit-base-nsfw-detector, int8 ONNX bundled in `backend/models/skin/`, blocks at
+through an on-server safety classifier (AdamCodd/vit-base-nsfw-detector, int8 ONNX bundled in `models/skin/`, blocks at
 p >= 0.8; on 62 ACNE04 photos, 62 cheek crops and 200 FFHQ faces the highest score was 0.51): an unsafe photo stops the whole
 analysis with `422 UNSAFE_IMAGE`. Images are never forwarded to a third-party AI service. **Photos are kept only with the customer's consent** (`keep_photos: true` on `/answers`; default `false`). A draft keeps its photos temporarily; when the result is produced without consent the photos and the face outline are deleted and only the numbers remain (`has_photo: false`, `photos` still lists the captured angles). Kept photos are re-encoded, stored per owner in the private Cloudflare R2 bucket set by `R2_*` (without R2 in `SKIN_PHOTO_DIR`) and deleted with the analysis; drafts and guest records older than 24 h are purged when the next analysis starts; a refused request
 stores nothing. **Only three things stop an analysis:** a photo with no visible skin (`422 QUALITY_NOT_SKIN`), an unsafe

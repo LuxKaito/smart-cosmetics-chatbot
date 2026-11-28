@@ -11,7 +11,7 @@ Làm:
   3. Lấy ba điểm mốc mỗi ảnh (tâm mắt trái, tâm mắt phải, tâm miệng) để chia vùng trán / quanh mắt / quanh miệng.
   4. Ghi `split.json`.
 
-Chạy (từ thư mục gốc repo):  backend/.venv/Scripts/python.exe ml/skin/prepare_wrinkle.py
+Chạy (từ thư mục gốc repo):  .venv/Scripts/python.exe ml/skin/prepare_wrinkle.py
 """
 from __future__ import annotations
 

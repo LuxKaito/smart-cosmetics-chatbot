@@ -1,0 +1,135 @@
+# Google MCP Toolbox for Databases (bản 1.12.0) — tool PostgreSQL chỉ đọc của chatbot Smart Cosmetics.
+# File chạy không nằm trong repo: tải về mcp-toolbox/ theo docs/1-cai-dat-va-van-hanh.md, mục 7.
+# Chạy (từ gốc repo):
+#   mcp-toolbox/toolbox.exe --config mcp-toolbox/tools.yaml --stdio        (stdio, cho agent / IDE)
+#   mcp-toolbox/toolbox.exe --config mcp-toolbox/tools.yaml --port 5000    (HTTP: http://127.0.0.1:5000/mcp)
+# Nguyên tắc: mỗi tool có CÂU LỆNH SQL CỐ ĐỊNH + tham số (kind postgres-sql), LLM không sinh SQL tự do.
+# Kết nối bằng role chatbot_ro (chỉ đọc, không thấy phone/email/address) — role do migration 0001 tạo.
+#
+# Thông tin kết nối đọc từ biến môi trường TOOLBOX_PG_*: backend đặt chúng từ POSTGRES_RO_URI trong .env khi khởi chạy
+# Toolbox. Giá trị sau dấu hai chấm là MẶC ĐỊNH CHO MÁY DEV (stack docker-compose.yml), dùng khi IDE chạy Toolbox trực tiếp
+# qua .mcp.json mà không có các biến đó.
+
+kind: source
+name: smart-cosmetics-pg
+type: postgres
+host: ${TOOLBOX_PG_HOST:127.0.0.1}
+port: ${TOOLBOX_PG_PORT:5433}
+database: ${TOOLBOX_PG_DATABASE:smart_cosmetics}
+user: ${TOOLBOX_PG_USER:chatbot_ro}
+password: ${TOOLBOX_PG_PASSWORD:chatbot_ro_12345678}
+queryParams:
+  sslmode: disable
+---
+kind: tool
+name: get_my_orders
+type: postgres-sql
+source: smart-cosmetics-pg
+description: >
+  Danh sách đơn hàng gần nhất của MỘT khách hàng (mã khách do hệ thống cung cấp, không hỏi khách):
+  mã đơn, ngày đặt, trạng thái, kênh, phương thức thanh toán, tổng tiền, số món; total_orders = tổng số đơn của khách
+  (mọi thời gian, kể cả đơn ngoài danh sách).
+parameters:
+  - name: customer_id
+    type: string
+    description: Mã khách hàng, ví dụ KH0169.
+  - name: limit
+    type: integer
+    description: Số đơn tối đa (1-20).
+    default: 5
+statement: |
+  SELECT order_id, order_date, status, channel, payment_method, total, item_count, voucher_code,
+         COUNT(*) OVER () AS total_orders  -- tính trước LIMIT
+  FROM orders
+  WHERE customer_id = $1
+  ORDER BY order_date DESC, order_id DESC
+  LIMIT LEAST(GREATEST($2, 1), 20);
+---
+kind: tool
+name: get_order_detail
+type: postgres-sql
+source: smart-cosmetics-pg
+description: >
+  Chi tiết một đơn hàng của chính khách (kèm từng sản phẩm, số lượng, đơn giá). Trả rỗng nếu đơn không thuộc khách.
+parameters:
+  - name: order_id
+    type: string
+    description: Mã đơn, ví dụ DH000123.
+  - name: customer_id
+    type: string
+    description: Mã khách hàng đang đăng nhập.
+statement: |
+  SELECT o.order_id, o.order_date, o.status, o.shipping_address, o.subtotal, o.discount, o.shipping_fee, o.total,
+         oi.product_id, oi.product_name, oi.quantity, oi.unit_price, oi.line_total
+  FROM orders o
+  JOIN order_items oi ON oi.order_id = o.order_id
+  WHERE o.order_id = $1 AND o.customer_id = $2
+  ORDER BY oi.id;
+---
+kind: tool
+name: get_product_full_info
+type: postgres-sql
+source: smart-cosmetics-pg
+description: >
+  Thông tin đầy đủ của một sản phẩm chỉ có ở SQL: mô tả dài, bảng thành phần đầy đủ, ảnh, tồn kho,
+  giá hiện hành, còn kinh doanh hay không. Dùng khi khách hỏi sâu về một sản phẩm cụ thể.
+parameters:
+  - name: product_id
+    type: string
+    description: Mã sản phẩm dạng SP000123.
+statement: |
+  SELECT product_id, product_name_vn, product_name_en, brand, origin, category, volume,
+         original_price, sale_price, rating, review_count, stock_quantity, is_active, discontinued_at,
+         description, full_ingredients, usage_instructions, image_url, updated_at
+  FROM products
+  WHERE product_id = $1;
+---
+kind: tool
+name: search_products_by_name
+type: postgres-sql
+source: smart-cosmetics-pg
+description: Tìm sản phẩm còn kinh doanh theo một phần tên (không phân biệt hoa thường), trả tối đa 10 kết quả.
+parameters:
+  - name: name
+    type: string
+    description: Một phần tên sản phẩm hoặc thương hiệu.
+statement: |
+  SELECT product_id, product_name_vn, brand, category, sale_price, rating, stock_quantity
+  FROM products
+  WHERE is_active AND (product_name_vn ILIKE '%' || $1 || '%' OR brand ILIKE '%' || $1 || '%')
+  ORDER BY rating DESC NULLS LAST, review_count DESC NULLS LAST
+  LIMIT 10;
+---
+kind: tool
+name: get_my_profile_sql
+type: postgres-sql
+source: smart-cosmetics-pg
+description: Hồ sơ mua sắm của chính khách (hạng thành viên, tổng chi tiêu, số đơn, ngày mua gần nhất). Không có thông tin liên hệ.
+parameters:
+  - name: customer_id
+    type: string
+    description: Mã khách hàng đang đăng nhập.
+statement: |
+  SELECT customer_id, full_name, gender, city, joined_at, membership_tier, total_spent, order_count, last_order_date
+  FROM customers
+  WHERE customer_id = $1;
+---
+kind: tool
+name: list_tables
+type: postgres-list-tables
+source: smart-cosmetics-pg
+description: Liệt kê bảng và cột trong schema (dùng cho dev / debug, không dùng cho khách).
+---
+kind: toolset
+name: chatbot
+tools:
+  - get_my_orders
+  - get_order_detail
+  - get_product_full_info
+  - search_products_by_name
+  - get_my_profile_sql
+---
+kind: toolset
+name: dev
+tools:
+  - list_tables

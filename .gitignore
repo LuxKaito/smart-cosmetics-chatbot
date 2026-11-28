@@ -1,14 +1,14 @@
 # bí mật và dữ liệu cục bộ
 .env
-backend/secrets/
-backend/var/
+/secrets/
+/var/
 # công cụ / bản dựng
 __pycache__/
 *.pyc
 .venv/
 .pytest_cache/
 .ruff_cache/
-backend/mcp-toolbox/toolbox.exe
+/mcp-toolbox/toolbox.exe
 .superpowers/
 .playwright-mcp/
 

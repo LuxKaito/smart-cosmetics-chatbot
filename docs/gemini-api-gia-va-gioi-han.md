@@ -261,4 +261,4 @@ Lưu ý trước khi nạp:
 - Nhật ký phát hành: <https://ai.google.dev/gemini-api/docs/changelog>
 - Về "suy nghĩ" của model: <https://ai.google.dev/gemini-api/docs/thinking>
 - Số tham khảo về giới hạn theo bậc (ngoài Google): <https://www.aifreeapi.com/en/posts/gemini-advanced-rate-limit>, <https://www.scriptbyai.com/gemini-api-rate-limits/>
-- Số token và thời gian: các lần đo trong `backend/evals/runs/` của dự án; bảng giá dùng để tính nằm ở `backend/src/chatbot/chat/usage.py`.
+- Số token và thời gian: các lần đo trong `evals/runs/` của dự án; bảng giá dùng để tính nằm ở `src/chatbot/chat/usage.py`.

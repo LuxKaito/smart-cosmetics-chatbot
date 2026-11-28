@@ -4,7 +4,7 @@ Cấu hình nhắm tới đường chạy thật: khung hình tối đa 1600 px 
 (AcneDetector chỉ chia ô khi ảnh rộng hơn cạnh đầu vào x 1,4). Nốt mụn chỉ khoảng 20 px ở cỡ này nên giữ ảnh vào lớn và
 giảm các phép biến đổi màu (màu đỏ của nốt là tín hiệu chính).
 
-Chạy (từ thư mục gốc repo; ultralytics chỉ cần lúc huấn luyện nên không nằm trong dependency của backend):
+Chạy (từ thư mục gốc repo; ultralytics chỉ cần lúc huấn luyện nên không nằm trong dependency của chatbot ở pyproject.toml):
   ml/skin/.venv/Scripts/python.exe ml/skin/train_acne.py --model yolo11n.pt --batch 4 --name acne_types_y11n_1280
   ml/skin/.venv/Scripts/python.exe ml/skin/train_acne.py --name acne_types_y11n_1280 --resume --batch 2   # chạy tiếp
 Ultralytics (AGPL-3.0) và trọng số khởi đầu huấn luyện sẵn trên COCO được tải khi chạy lần đầu.
