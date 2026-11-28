@@ -2,7 +2,7 @@
 
 > Hướng dẫn từng bước: chuẩn bị, khởi động bằng Docker, nạp dữ liệu, kiểm tra hệ thống đang chạy đúng, kết nối Google và xử lý sự cố.
 > Khung đỏ đánh số trong ảnh ứng với các bước trong phần chữ ngay bên dưới ảnh. Mọi lệnh chạy trên PowerShell, từ thư mục gốc của repo.
-> Cách dùng giao diện xem tài liệu 2; công nghệ và luồng chạy xem tài liệu 3.
+> Khách chat trong frontend_v2 của cửa hàng (chatbot không có giao diện riêng); công nghệ và luồng chạy xem tài liệu 3.
 
 ---
 
@@ -10,7 +10,7 @@
 
 | Thứ cần có | Dùng để | Kiểm tra |
 |---|---|---|
-| Docker Desktop, đang chạy | chạy năm service của chatbot | `docker --version` |
+| Docker Desktop, đang chạy | chạy bốn service của chatbot | `docker --version` |
 | File `.env` ở gốc repo | khoá Gemini, khoá ký JWT, chế độ chạy | bước 1 bên dưới |
 | GPU NVIDIA (không bắt buộc) | chạy model embedding nhanh hơn | `docker run --rm --gpus all ubuntu nvidia-smi` |
 | Ổ đĩa trống khoảng 15 GB | image backend (~7,4 GB), model embedding (~2,2 GB), dữ liệu | |
@@ -31,7 +31,9 @@ Mở `.env` và điền ba chỗ đánh dấu:
 
 1. **`GOOGLE_API_KEY`** — khoá Gemini lấy ở https://aistudio.google.com/apikey. Có nhiều khoá thì điền thêm `GOOGLE_API_KEYS=khoá1,khoá2,…`: chatbot tự chuyển sang khoá khác khi một khoá hết hạn mức.
 2. **`JWT_SECRET`** — chuỗi ngẫu nhiên dài ít nhất 32 ký tự, dùng để ký phiên đăng nhập. Thiếu thì backend không khởi động. Tạo bằng `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
-3. **`APP_ENV=dev`** — mở trang chọn khách thử (đăng nhập không mật khẩu). Không có dòng này thì backend chạy ở chế độ production và chỉ nhận token do backend CRM cấp.
+3. **`SHOP_API_URL`** — địa chỉ BFF của cửa hàng để đọc cài đặt cửa hàng (tên, địa chỉ, hotline, giờ nhận lịch tư vấn) mà admin sửa ở trang **Cài đặt**. Trong Docker `docker-compose.yml` tự đặt `http://bff:3300/api/v1` (mạng `cosmetics-chatbot-link`); chạy ngoài Docker dùng `http://localhost:3300/api/v1`. Chưa đọc được cài đặt thì chatbot nói "chưa có thông tin" và tạm không nhận đặt lịch; đọc được rồi thì giữ 5 phút, BFF lỗi thì dùng bản gần nhất.
+
+Backend chỉ nhận token do BFF của cửa hàng ký (cùng `JWT_SECRET`); không có trang đăng nhập thử riêng.
 
 Các dòng còn lại đã có giá trị mặc định cho máy dev, không cần sửa. Đổi mật khẩu cơ sở dữ liệu thì đọc mục "Docker" cuối file `.env.example`.
 
@@ -45,10 +47,10 @@ docker compose up -d --build
 
 ![Kết quả docker compose up](images/huong-dan/term-02-compose-up.png)
 
-Lần đầu, Docker dựng hai image `api` (backend) và `web` (giao diện) trước: mất 15–40 phút tuỳ mạng vì image backend có PyTorch và thư viện CUDA. Ảnh trên chụp lúc image đã có sẵn, nên chỉ còn phần khởi động:
+Lần đầu, Docker dựng image `api` (backend) trước: mất 15–40 phút tuỳ mạng vì image có PyTorch và thư viện CUDA. Ảnh trên chụp lúc image đã có sẵn, nên chỉ còn phần khởi động (ảnh chụp từ bản trước, khi repo còn service giao diện thử `web` đã gỡ):
 
 1. Ba kho dữ liệu chạy trước và phải "Healthy".
-2. Sau đó `api` mới khởi động, cuối cùng là `web`.
+2. Sau đó `api` mới khởi động.
 
 Những lần sau, lệnh này chỉ mất chưa tới một phút.
 
@@ -65,15 +67,14 @@ docker compose ps
 ![Trạng thái các container](images/huong-dan/term-03-compose-ps.png)
 
 1. Ba kho dữ liệu phải ở trạng thái `Up … (healthy)`.
-2. `api` và `web` ở trạng thái `Up`.
+2. `api` ở trạng thái `Up` (dòng `web` trong ảnh là service cũ đã gỡ).
 
 Cột `PORTS`: mọi cổng chỉ mở trên `127.0.0.1`, tức chỉ máy này truy cập được. Lệnh `docker compose ps` không kèm `--format` cũng cho cùng kết quả, chỉ thêm vài cột.
 
-![Năm service trong Docker](images/kien-truc-docker.png)
+![Các service trong Docker](images/kien-truc-docker.png)
 
 | Service | Việc | Địa chỉ trên máy |
 |---|---|---|
-| `web` | giao diện thử cũ, chỉ chạy với `--profile standalone` | http://localhost:3000 |
 | `api` | backend FastAPI + agent; hai MCP server của agent chạy bên trong | http://localhost:8000/docs |
 | `neo4j` | knowledge graph + trí nhớ dài hạn | http://localhost:7474 |
 | `postgres` | sản phẩm, khách, đơn hàng, lịch hẹn, hội thoại | `127.0.0.1:5433` |
@@ -91,7 +92,7 @@ curl.exe http://localhost:8000/api/v1/ready
 1. Dòng `API sẵn sàng` xuất hiện khi backend đã nạp xong model embedding, các model ảnh và gọi thử MCP server đặt lịch (MCP Toolbox cho đơn hàng được khởi động ở lần gọi tool đơn hàng đầu tiên). Lần khởi động đầu tiên có thể mất vài phút. Ảnh chụp từ bản cũ: dòng `[booking]` nay ghi "thư chỉ gửi tới email khách đã xác minh".
 2. `/api/v1/ready` trả bốn mục `true`: PostgreSQL, Neo4j, Redis và nơi lưu hội thoại. Mục nào `false` là kho đó chưa sẵn sàng.
 
-Xong bước này thì chat trong frontend_v2 của cửa hàng (http://localhost:3000, đăng nhập tài khoản cửa hàng). Giao diện thử cũ (tài liệu 2) chỉ chạy khi bật `--profile standalone`.
+Xong bước này thì chat trong frontend_v2 của cửa hàng (http://localhost:3000, đăng nhập tài khoản cửa hàng).
 
 ---
 
@@ -173,7 +174,7 @@ Cloudflare). Trang Phân tích da chỉ dùng camera; ảnh có sẵn thì gửi
 
 ## 7. Chạy trực tiếp trên máy để lập trình
 
-Khi đang sửa mã, chạy backend và giao diện ngoài Docker thì thấy thay đổi ngay. Ba kho dữ liệu vẫn chạy trong Docker. Cần thêm `uv`, Node.js 22.6 trở lên, và file chạy MCP Toolbox `backend/mcp-toolbox/toolbox.exe`:
+Khi đang sửa mã, chạy backend ngoài Docker thì thấy thay đổi ngay. Ba kho dữ liệu vẫn chạy trong Docker; BFF của cửa hàng chạy trên máy để chatbot đọc cài đặt cửa hàng (`SHOP_API_URL=http://localhost:3300/api/v1` trong `.env`). Cần thêm `uv` và file chạy MCP Toolbox `backend/mcp-toolbox/toolbox.exe`:
 
 ```powershell
 curl.exe -L -o backend/mcp-toolbox/toolbox.exe https://storage.googleapis.com/mcp-toolbox-for-databases/v1.12.0/windows/amd64/toolbox.exe
@@ -181,14 +182,8 @@ curl.exe -L -o backend/mcp-toolbox/toolbox.exe https://storage.googleapis.com/mc
 
 ```powershell
 docker compose up -d neo4j postgres redis      # chỉ ba kho dữ liệu
-docker compose stop api web                    # nếu đang chạy: nhường cổng 8000 và 3000
+docker compose stop api                        # nếu đang chạy: nhường cổng 8000
 cd backend; uv sync; uv run fastapi dev        # http://localhost:8000
-```
-
-Cửa sổ PowerShell thứ hai:
-
-```powershell
-cd frontend; npm install; npm run dev          # http://localhost:3000
 ```
 
 ---
@@ -203,8 +198,6 @@ uv run pytest -q                  # test tự động, không gọi Gemini
 uv run ruff check src tests evals # kiểm tra cú pháp và quy ước
 uv run chatbot mcp-check          # bắt tay và gọi thử bốn MCP server
 uv run chatbot check-keys         # thử từng khoá Gemini (thêm --prune để bỏ khoá hỏng)
-cd ../frontend
-npm run lint; npm test            # kiểm tra giao diện (18 test)
 ```
 
 ![Kết quả kiểm tra](images/huong-dan/term-06-kiem-tra.png)
@@ -216,36 +209,42 @@ Các bài đo chất lượng có gọi Gemini (tốn hạn mức) nằm ở `ba
 
 ---
 
-## 9. Kết nối Google để gửi thư xác nhận
+## 9. Thư lịch hẹn và Google Calendar
 
-Thư xác nhận lịch hẹn được gửi bằng Gmail API từ hộp thư của shop, và mỗi lịch hẹn được ghi lên Google Calendar của shop. Chưa kết nối thì đặt lịch vẫn chạy, lịch hẹn vẫn lưu vào PostgreSQL, chỉ thư được ghi ra file thay vì gửi đi.
+**Thư lịch hẹn** (xác nhận, đổi giờ, huỷ) do dịch vụ `mail` của cửa hàng gửi, cùng người gửi với mọi thư khác của LuxBerry. Chatbot
+không gửi thư: mỗi lần đặt / đổi / huỷ, chatbot ghi một dòng vào bảng `notification_outbox` CÙNG transaction với lịch hẹn; ai-bridge
+của cửa hàng đọc các dòng đang chờ, phát Kafka `appointment-notification`, rồi `mail` gửi thư tới **email tài khoản cửa hàng** của khách
+(`customers.email`). Khách không có email vẫn đặt lịch được, chỉ không có thư (`email_status = skipped`); trợ lý nói lịch đã được ghi
+nhận và khách xem lại trong trang Lịch hẹn. Trạng thái thư trên mỗi lịch hẹn: `pending` (chờ ai-bridge) → `queued` (đã giao cho `mail`).
 
-Chatbot **không dùng mật khẩu Gmail**. Thay vào đó là hai file JSON trong `backend/secrets/google/`:
+**Google Calendar** của shop: mỗi lịch hẹn được ghi lên một lịch phụ để nhân viên xem (`calendar_status`: pending, synced, failed,
+skipped). Chưa kết nối Google thì đặt lịch vẫn chạy, chỉ không có sự kiện trên lịch (`skipped`). Chatbot **không dùng mật khẩu Google**;
+thay vào đó là hai file JSON trong `backend/secrets/google/`:
 
 | File | Là gì | Lấy ở đâu |
 |---|---|---|
 | `client_secret.json` | danh tính của ứng dụng với Google | tải ở bước 6 dưới đây, dùng mãi |
-| `token.json` | sự đồng ý của tài khoản shop cho ứng dụng **chỉ gửi thư** và ghi lịch | sinh ra ở bước 7 sau khi đăng nhập |
+| `token.json` | sự đồng ý của tài khoản shop cho ứng dụng ghi lịch do ứng dụng tạo và xem giờ bận | sinh ra ở bước 7 sau khi đăng nhập |
 
 Các bước, làm một lần:
 
-1. Vào https://console.cloud.google.com bằng tài khoản Gmail của shop, tạo một project.
-2. **APIs & Services → Library**: bật **Google Calendar API** và **Gmail API**.
+1. Vào https://console.cloud.google.com bằng tài khoản Google của shop (email cửa hàng trong trang Cài đặt), tạo một project.
+2. **APIs & Services → Library**: bật **Google Calendar API**.
 3. **Google Auth Platform → Get started**: điền tên ứng dụng, email hỗ trợ; Audience chọn **External**.
 4. **Google Auth Platform → Audience**: giữ **Testing**; ở **Test users** thêm tài khoản shop.
-5. **Google Auth Platform → Data Access**: thêm năm quyền `calendar.app.created`, `calendar.freebusy`, `gmail.send`, `userinfo.email`, `openid`.
+5. **Google Auth Platform → Data Access**: thêm bốn quyền `calendar.app.created`, `calendar.freebusy`, `userinfo.email`, `openid`.
 6. **Google Auth Platform → Clients → Create client → Desktop app**: tải file JSON về, lưu thành `backend/secrets/google/client_secret.json`.
-7. Chạy trên máy thật (lệnh mở trình duyệt để đăng nhập nên không chạy trong container được), rồi khởi động lại backend:
+7. Chạy trên máy thật (lệnh mở trình duyệt để đăng nhập nên không chạy trong container được; BFF phải đang chạy để lệnh đọc email cửa hàng), rồi khởi động lại backend:
 
 ```powershell
 cd backend
-uv run chatbot google-auth --test-email
+uv run chatbot google-auth
 docker compose restart api
 ```
 
-Ở chế độ Testing, `token.json` hết hạn sau 7 ngày: khi thư ngừng gửi, chạy lại bước 7. Lịch hẹn chưa gửi được thư thì gửi bù bằng `docker compose exec api chatbot notify-retry`.
-
-**Ai nhận được thư.** Chỉ khách đã tự thêm và xác minh email ở trang **Tài khoản** (bấm tên khách ở góc phải): hệ thống gửi một mã 6 số tới email đó, khách nhập đúng mã thì email mới được dùng. Email có sẵn trong dữ liệu mẫu (400 khách, tên miền thật) không bao giờ nhận thư. Khách chưa xác minh vẫn đặt lịch được, chỉ là không có thư (`email_status = skipped`, `notify-retry` không gửi lại). Để hộp thư cửa hàng không bị dùng gửi thư hàng loạt: mã hết hạn sau 10 phút, sai 5 lần phải xin mã mới, mỗi khách đợi 60 giây giữa hai lần gửi và tối đa `BOOKING_VERIFY_PER_CUSTOMER_DAY` thư mã một ngày, cả cửa hàng tối đa `BOOKING_VERIFY_GLOBAL_DAY` thư mã một ngày. Hai biến cũ `BOOKING_EMAIL_OVERRIDE`, `BOOKING_EMAIL_ALLOWLIST` không còn tác dụng.
+Token cũ có thêm quyền `gmail.send` vẫn dùng được (chatbot chỉ xin lại các quyền lịch khi làm mới). Ở chế độ Testing, `token.json` hết hạn
+sau 7 ngày: khi lịch ngừng đồng bộ, chạy lại bước 7. Lịch hẹn chưa đồng bộ được (`calendar_status` pending / failed) thì đồng bộ bù bằng
+`docker compose exec api chatbot notify-retry`.
 
 Muốn khỏi đăng nhập lại Google mỗi 7 ngày: **Google Auth Platform → Audience**, chuyển ứng dụng sang **In production** (Google có thể hiện cảnh báo "ứng dụng chưa được xác minh"; vì chỉ tài khoản cửa hàng đăng nhập nên vẫn bấm tiếp được).
 
@@ -276,7 +275,9 @@ Muốn khỏi đăng nhập lại Google mỗi 7 ngày: **Google Auth Platform �
 | `port is already allocated` ở cổng 3000, 8000, 5433… | chương trình hoặc container khác đang giữ cổng | `docker ps` xem container nào giữ cổng, dừng nó rồi chạy lại |
 | Chatbot trả lời "không tìm thấy sản phẩm" cho mọi câu, `/ready` vẫn 200 | cơ sở dữ liệu trống (máy mới, `down -v`, Docker Desktop bị reset) | làm lại bước 4 |
 | Câu hỏi đơn hàng trả lời "hệ thống đang lỗi" | mật khẩu `POSTGRES_RO_PASSWORD` không khớp tài khoản `chatbot_ro`, hoặc chưa chạy `migrate` | `docker compose logs api`; chạy `chatbot migrate` |
-| Đặt lịch xong nhưng không có thư | khách chưa xác minh email ở trang Tài khoản; hoặc chưa kết nối Google, hoặc `token.json` hết hạn sau 7 ngày (log có `invalid_grant`) | xác minh email ở trang Tài khoản; hoặc làm lại mục 9 bước 7, rồi `chatbot notify-retry` |
+| Đặt lịch xong nhưng không có thư | tài khoản khách không có email (`email_status = skipped`); hoặc ai-bridge / Kafka / `mail` của cửa hàng chưa chạy (dòng `notification_outbox` còn `pending`) | xem `notification_outbox` (`status`, `last_error`) và log ai-bridge, `mail` của cửa hàng |
+| Lịch hẹn không hiện trên Google Calendar | chưa kết nối Google, hoặc `token.json` hết hạn sau 7 ngày (log có `invalid_grant`) | làm lại mục 9 bước 7, rồi `chatbot notify-retry` |
+| Trợ lý nói chưa có thông tin cửa hàng, không đặt được lịch (`SETTINGS_UNAVAILABLE`) | chatbot chưa đọc được `GET {SHOP_API_URL}/shop` của BFF | bật BFF; kiểm tra `SHOP_API_URL` và mạng `cosmetics-chatbot-link` |
 | Gemini báo lỗi 402 / 403 với một khoá | khoá hết tiền trả trước hoặc project bị từ chối | kiểm tra khoá trong AI Studio; chatbot tự bỏ qua khoá lỗi và dùng khoá khác |
 | `/api/v1/ready` trả 503 | một kho dữ liệu chưa sẵn sàng; thân trả về ghi rõ kho nào `false` | `docker compose ps`, khởi động lại kho đó |
 | "Chức năng phân tích da đang bảo trì" | thiếu file model trong `backend/models/skin/` | `chatbot skin-models` để xem file nào thiếu |

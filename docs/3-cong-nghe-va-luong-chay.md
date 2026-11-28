@@ -9,7 +9,7 @@
 
 | | |
 |---|---|
-| Việc chatbot làm | tư vấn mỹ phẩm cá nhân hoá theo lịch sử mua và theo ghi nhớ dài hạn về khách; tra đơn hàng; đặt, đổi, huỷ lịch tư vấn tại cửa hàng (thư xác nhận tới email đã xác minh, lịch Google); Phân tích da từ ảnh; tìm sản phẩm bằng ảnh |
+| Việc chatbot làm | tư vấn mỹ phẩm cá nhân hoá theo lịch sử mua và theo ghi nhớ dài hạn về khách; tra đơn hàng; đặt, đổi, huỷ lịch tư vấn tại cửa hàng (thư xác nhận do dịch vụ mail của cửa hàng gửi tới email tài khoản, lịch Google); Phân tích da từ ảnh; tìm sản phẩm bằng ảnh |
 | Kiến trúc | một agent tư vấn (**Advisor**) + một agent chấm điểm dùng model khác (**Evaluator**) + một agent ghi nhớ chạy nền (**Memory-writer**), bọc bởi các lớp kiểm tra bằng quy tắc cố định |
 | Dữ liệu | PostgreSQL là nguồn gốc; Neo4j là knowledge graph dựng từ PostgreSQL, có tìm kiếm ngữ nghĩa |
 | Bộ đánh giá hiện hành | 375 câu, 22 nhóm, tách dev 231 / test 144; đáp án lấy bằng SQL; chấm tất định từng giá, tên, tiêu chí (mục 6) |
@@ -33,11 +33,12 @@
 | Khoá, bộ nhớ tạm | Redis 8 | mỗi hội thoại chỉ chạy một lượt tại một thời điểm, kể cả khi backend chạy nhiều bản sao; lưu tạm 24 giờ đoạn nhận xét Hành trình da |
 | MCP | SDK MCP chính thức (`mcp` 2.2, `mcp.Client`); MCP Toolbox của Google 1.12; MCP server đặt lịch tự viết | tool đơn hàng chỉ chạy câu SQL cố định; tool đặt lịch tách khỏi agent |
 | API | FastAPI 0.142 (SSE có sẵn), PyJWT, pydantic-settings, structlog | đường dẫn HTTP, luồng sự kiện, xác thực, cấu hình, log JSON |
-| Giao diện | Next.js 16.3, React 19.2, Tailwind CSS 4, shadcn/ui | màn hình thử chatbot |
-| Thư và lịch | Gmail API, Google Calendar API (OAuth: gửi thư, lịch do ứng dụng tạo, xem giờ bận) | thư xác nhận, lịch của cửa hàng |
+| Giao diện | frontend_v2 của cửa hàng (repo riêng), gọi chatbot qua BFF | chatbot không có giao diện riêng |
+| Thư và lịch | bảng `notification_outbox` (transactional outbox) → ai-bridge → Kafka → dịch vụ `mail` của cửa hàng; Google Calendar API (OAuth: lịch do ứng dụng tạo, xem giờ bận) | thư lịch hẹn, lịch của cửa hàng |
+| Cài đặt cửa hàng | `GET {SHOP_API_URL}/shop` của BFF, giữ 5 phút (`core/shop_settings.py`) | tên, địa chỉ, hotline, giờ nhận lịch do admin sửa ở trang Cài đặt |
 | Ảnh | MediaPipe Face Landmarker (trình duyệt), ONNX Runtime (mụn, nếp nhăn, lọc ảnh nhạy cảm), DINOv2-small, CLIP ViT-B/32; Cloudflare R2 | Phân tích da, tìm sản phẩm bằng ảnh, kho ảnh riêng tư (mục 5.7) |
 | Theo dõi | LangSmith | ghi từng bước của mỗi lượt chat |
-| Đóng gói | Docker Compose (5 service), uv, ruff, pytest | chạy, kiểm tra |
+| Đóng gói | Docker Compose (4 service), uv, ruff, pytest | chạy, kiểm tra |
 
 ---
 
@@ -47,7 +48,7 @@ So với mẫu "RAG Project Structure – Scalable" (Brij Kishore Pandey), cấu
 
 | Thư mục trong mẫu | Ở chatbot này | Ghi chú |
 |---|---|---|
-| `README.md`, `.env`, `.gitignore`, `Dockerfile`, `docker-compose.yaml` | có (`backend/Dockerfile`, `frontend/Dockerfile`, `docker-compose.yml`) | |
+| `README.md`, `.env`, `.gitignore`, `Dockerfile`, `docker-compose.yaml` | có (`backend/Dockerfile`, `docker-compose.yml`) | |
 | `requirements.txt`, `config.yaml` | `backend/pyproject.toml` + `uv.lock`; `.env` đọc qua `core/config.py` | cách làm hiện hành của uv và pydantic-settings |
 | `data/raw, parsed, eval` | `data/seed/` (dữ liệu gốc); bộ câu hỏi đo ở `backend/evals/datasets/` | dữ liệu đã có cấu trúc (Excel, JSON) nên không có bước `parsed` |
 | `src/schemas` | `src/chatbot/schemas/` | |
@@ -67,7 +68,7 @@ So với mẫu "RAG Project Structure – Scalable" (Brij Kishore Pandey), cấu
 | `jobs` | lệnh `chatbot notify-retry`, chạy tay | chưa cần lịch chạy tự động |
 | `tests/`, `logs/`, `main.py` | `backend/tests/`; log JSON ra stdout (Docker giữ); `src/chatbot/main.py` | |
 
-Ngoài mẫu, chatbot có thêm các thư mục cho phần agent có hành động: `agent/` (middleware, tool), `evaluator/`, `booking/`, `account/` (xác minh email), `mcp/`, `mcp_servers/`, `memory/`, `chat/`, `db/` (migration, lưu hội thoại); cho phần ảnh: `skin/`, `vision/`, `backend/models/skin/` (ba mô hình ONNX đóng kèm), `ml/` (mã huấn luyện).
+Ngoài mẫu, chatbot có thêm các thư mục cho phần agent có hành động: `agent/` (middleware, tool), `evaluator/`, `booking/` (lịch hẹn, outbox thư, Google Calendar), `mcp/`, `mcp_servers/`, `memory/`, `chat/`, `db/` (migration, lưu hội thoại); cho phần ảnh: `skin/`, `vision/`, `backend/models/skin/` (ba mô hình ONNX đóng kèm), `ml/` (mã huấn luyện).
 
 **Kết luận:** cấu trúc đúng chuẩn, không cần dời thư mục. Hai phần mẫu có mà ở đây không có (`cache`, `jobs` tự động) là cố ý chưa làm vì chưa có nhu cầu.
 
@@ -102,8 +103,8 @@ Hình vẽ tay (ở đây và ở mục 5.7) được vẽ bằng `docs/images/s
 
 | Bước | Ở đâu | Việc |
 |---|---|---|
-| 1. Gửi | `frontend/src/hooks/use-chat-stream.ts` | gửi `{message, thread_id}`; đọc luồng trả về bằng `fetch` + `ReadableStream` |
-| 2. Chuyển tiếp | `frontend/src/app/api/[...path]/route.ts` | gắn token đăng nhập lấy từ cookie httpOnly, gọi backend, trả nguyên luồng về trình duyệt |
+| 1. Gửi | frontend_v2 của cửa hàng | gửi `{message, thread_id}` tới BFF `/api/v1/ai/chat/stream`; đọc luồng trả về bằng `fetch` + `ReadableStream` |
+| 2. Chuyển tiếp | BFF của cửa hàng | ký token (cùng `JWT_SECRET`) từ phiên đăng nhập, gọi backend chatbot, trả nguyên luồng về trình duyệt |
 | 3. Xác thực | `backend/src/chatbot/api/deps.py` | kiểm chữ ký và hạn của JWT; mã khách chỉ lấy từ token, không đường dẫn nào nhận mã khách từ nội dung request |
 | 4. Khoá hội thoại | `backend/src/chatbot/chat/locks.py` | giữ khoá ở Redis; lượt thứ hai tới trong lúc lượt đầu còn chạy nhận lỗi `THREAD_BUSY` (tránh đặt trùng lịch khi bấm hai lần) |
 | 5. Chạy lượt | `backend/src/chatbot/chat/service.py` | gọi agent, đổi từng bước của agent thành sự kiện gửi về trình duyệt |
@@ -141,7 +142,7 @@ Lớp khai báo trước bọc ngoài, nên Evaluator (10) chỉ chấm câu tr�
 | Trí nhớ (1) | `recall_user_facts` | Neo4j |
 | Hồ sơ da (1) | `get_my_skin_profile` (kết quả Phân tích da gần nhất và routine đã lưu) | Neo4j |
 | Đơn hàng (2) | `get_my_orders`, `get_my_order_detail` | PostgreSQL qua MCP Toolbox (SQL cố định, tài khoản chỉ đọc) |
-| Đặt lịch (5) | `find_consultation_slots`, `book_consultation`, `list_my_consultations`, `reschedule_my_consultation`, `cancel_my_consultation` | PostgreSQL, Gmail, Google Calendar qua MCP server đặt lịch |
+| Đặt lịch (5) | `find_consultation_slots`, `book_consultation`, `list_my_consultations`, `reschedule_my_consultation`, `cancel_my_consultation` | PostgreSQL (kèm outbox thư), Google Calendar qua MCP server đặt lịch |
 
 Không tool nào có tham số mã khách: tool tự lấy mã khách từ phiên đăng nhập, nên model không tra được dữ liệu người khác dù bị dụ, và không bao giờ tự viết SQL hay Cypher.
 

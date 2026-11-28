@@ -1,4 +1,4 @@
-# Chạy chatbot:       docker compose up -d --build     (khách chat trong frontend_v2 qua BFF; giao diện thử cũ: --profile standalone)
+# Chạy chatbot:       docker compose up -d --build     (khách chat trong frontend_v2 của cửa hàng qua BFF)
 # Dừng:               docker compose down               (dữ liệu nằm trong volume, không mất)
 # Mật khẩu và khoá API đọc từ file .env cạnh file này (mẫu: .env.example).
 name: cosmetics-chatbot
@@ -88,6 +88,8 @@ services:
       BOOKING_PG_URI: postgresql://booking_rw:${BOOKING_PG_PASSWORD:-booking_12345678}@postgres:5432/smart_cosmetics
       LANGGRAPH_PG_URI: postgresql://admin:${POSTGRES_PASSWORD:-12345678}@postgres:5432/langgraph
       REDIS_URL: redis://:${REDIS_PASSWORD:-12345678}@redis:6379/0
+      # Cài đặt cửa hàng (tên, địa chỉ, giờ nhận lịch…) đọc từ BFF qua mạng cosmetics-chatbot-link
+      SHOP_API_URL: http://bff:3300/api/v1
       PRODUCT_IMAGE_DIR: /models/product_images      # `docker compose exec api chatbot build-image-index` dựng chỉ mục vào volume này
       SKIN_MODEL_DIR: /models/skin                    # tuỳ chọn: model da đặt ở đây được dùng thay bản đi kèm trong image
       # Ảnh phân tích da lưu trên Cloudflare R2 (R2_* trong .env, đọc qua env_file); không gắn thư mục ảnh vào container.
@@ -95,7 +97,7 @@ services:
       - "127.0.0.1:8000:8000"
     volumes:
       - hf_cache:/models                            # model embedding (~2,2 GB), tải một lần
-      - ./backend/secrets:/app/backend/secrets      # token Google để gửi thư xác nhận
+      - ./backend/secrets:/app/backend/secrets      # token Google để đồng bộ lịch hẹn lên Google Calendar
     gpus: all                                       # máy không có GPU NVIDIA thì xoá dòng này
     depends_on:
       neo4j:
@@ -106,25 +108,9 @@ services:
         condition: service_healthy
     networks:
       default: {}
-      # BFF của cửa hàng gọi API qua tên chatbot-api:8000. Trình duyệt không gọi thẳng API này.
+      # BFF của cửa hàng gọi API qua tên chatbot-api:8000; API đọc cài đặt cửa hàng ở bff:3300. Trình duyệt không gọi thẳng API này.
       shop-link:
         aliases: [chatbot-api]
-
-  # Giao diện thử nghiệm cũ, có bộ chọn khách để chat thay (chỉ chạy được khi APP_ENV=dev).
-  # Cửa hàng dùng frontend_v2 (Smart-Cosmetics-Frontend) với tài khoản thật của khách, nên mặc định không chạy.
-  # Chỉ bật khi cần so sánh:  docker compose --profile standalone up -d web
-  web:
-    profiles: [standalone]
-    container_name: cosmetics-chatbot-web
-    image: cosmetics/chatbot-web:local
-    restart: unless-stopped
-    build: ./frontend
-    environment:
-      BACKEND_URL: http://api:8000
-    ports:
-      - "127.0.0.1:3000:3000"
-    depends_on:
-      - api
 
 networks:
   default: {}

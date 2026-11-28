@@ -6,22 +6,23 @@ Interactive schema: `GET /docs` (Swagger UI) and `GET /openapi.json`.
 
 ## Server settings that decide what is exposed
 
-- `APP_ENV`: only the exact value `dev` enables the two dev routes (`/auth/dev-login`, `/auth/demo-customers`). Any other value, and an unset variable (default `production`), leaves them out: they answer 404.
+- `APP_ENV`: only the exact value `dev` allows the in-memory conversation store fallback described below. There are no dev-only routes.
+- `SHOP_API_URL` (default `http://bff:3300/api/v1`): the shop's BFF. Shop name, address, hotline, maps link, website and the booking rules (opening hours, slot length, consultants, lead time, days ahead, active appointments per customer) are read from `GET {SHOP_API_URL}/shop` and kept for 5 minutes; on an error the last good copy is used. Until one copy has been read, answers say the information is not available and booking returns `SETTINGS_UNAVAILABLE` (503).
 - `JWT_SECRET`: required, at least 32 characters. The server refuses to start without it (the error names the variable and how to generate a value).
-- **Who issues tokens.** In this repository the only token issuer is `POST /auth/dev-login`, a passwordless login meant for a developer machine. With `APP_ENV` other than `dev` nothing here can issue a token: a production deployment uses tokens issued by the CRM backend. The contract those tokens must meet is in "Integrating with the CRM backend" at the end of this document.
+- **Who issues tokens.** Nothing in this repository issues tokens over HTTP: the shop's BFF signs them. The contract those tokens must meet is in "Integrating with the CRM backend" at the end of this document. Tests mint tokens with `chatbot.core.security.create_access_token`.
 - `JWT_ISSUER`, `JWT_AUDIENCE`, `JWT_CUSTOMER_CLAIM`: optional, describe the CRM's tokens (see the same section). Unset means: no `iss` / `aud` check, customer id read from `sub`.
 - When the `checkpoint` feature is on, conversations and pending confirmation cards are stored in the `langgraph` PostgreSQL database. If that store cannot be set up at start-up the server does not start; only with `APP_ENV=dev` does it fall back to an in-memory store, log an error and report `checkpointer:false` on `/ready`.
 
 ## Conventions
 
-- **Auth**: `Authorization: Bearer <access_token>` on every endpoint except `/health`, `/ready` and the two dev routes.
+- **Auth**: `Authorization: Bearer <access_token>` on every endpoint except `/health` and `/ready`.
 - **Errors**: every 4xx/5xx has exactly this body, nothing else (no `detail`):
   ```json
   {"code": "NOT_FOUND", "message": "Không tìm thấy lịch hẹn này trong tài khoản của bạn. ..."}
   ```
   `message` is Vietnamese and safe to show to the customer; branch on `code`.
 - **CORS**: only the origin in the server setting `FRONTEND_URL` (default `http://localhost:3000`); allowed headers `Authorization`, `Content-Type`. Because the chat endpoints are `POST`, read the stream with `fetch` + `ReadableStream` (not `EventSource`, which cannot send `POST`/headers).
-- **Identity**: the customer id is taken ONLY from the token. No endpoint (except dev-login) accepts a customer id; extra fields in a body are ignored.
+- **Identity**: the customer id is taken ONLY from the token. No endpoint accepts a customer id; extra fields in a body are ignored.
 
 ## Endpoints
 
@@ -29,8 +30,6 @@ Interactive schema: `GET /docs` (Swagger UI) and `GET /openapi.json`.
 |---|---|---|---|---|---|
 | GET | `/health` | none | | 200 `{"status":"ok"}` | |
 | GET | `/ready` | none | | 200 `{"status":"ok","postgres":true,"neo4j":true,"redis":true,"checkpointer":true}` | 503 same body with `status:"degraded"` and the failing flag `false`. `checkpointer` is `false` when the `langgraph` database does not answer, or when the server is running on the in-memory fallback (dev only) |
-| GET | `/auth/demo-customers` | none, dev only | | 200 `[{customer_id, full_name, note}]` (order and members set by `DEMO_CUSTOMER_IDS`) | 404 when `APP_ENV != dev` |
-| POST | `/auth/dev-login` | none, dev only | `{"customer_id": "KH0169" \| null}` | 200 `{access_token, token_type:"bearer", customer:{customer_id, full_name} \| null}` | 404 `CUSTOMER_NOT_FOUND` (unknown id); 404 when `APP_ENV != dev`; 422 |
 | GET | `/auth/me` | bearer | | 200 `{customer_id: string\|null, full_name: string\|null, is_guest: bool}` | 401 |
 | POST | `/chat/stream` | bearer | `{message: string (1..2000 chars), thread_id?: string\|null, skin_analysis_id?: "SA-YYYYMMDD-xxxxxx"\|null}` (the id links the message to a skin analysis shown in the chat) | 200 SSE (below) | 401, 422 |
 | POST | `/chat/threads/{thread_id}/decision` | bearer | `{decision: "approve"\|"reject", message?: string\|null}` | 200 SSE (below) | 401, 409 `THREAD_BUSY` (a turn is still running on this thread), 409 `NO_PENDING_CONFIRMATION`, 422 |
@@ -43,17 +42,16 @@ Interactive schema: `GET /docs` (Swagger UI) and `GET /openapi.json`.
 | GET | `/appointments` | bearer, customer | | 200 `[AppointmentSummary]` (upcoming, confirmed) | 401 `LOGIN_REQUIRED` for guests |
 | GET | `/appointments/{appointment_id}` | bearer, customer | | 200 `AppointmentDetail` | 401 `LOGIN_REQUIRED` for guests; 404 `NOT_FOUND` (unknown id **or another customer's**) |
 
-Status codes used: 200, 204 (the three DELETEs), 401, 404, 409, 422, 500 (`INTERNAL_ERROR`), 503 (`/ready`; `SKIN_MODEL_MISSING`; `IMAGE_INDEX_MISSING`); the account endpoints also use 400, 410, 429, 502. Error codes: `UNAUTHORIZED` (no token), `INVALID_TOKEN`, `TOKEN_EXPIRED`, `LOGIN_REQUIRED`, `CUSTOMER_NOT_FOUND`, `THREAD_NOT_FOUND`, `NO_PENDING_CONFIRMATION`, `THREAD_BUSY`, `VALIDATION_ERROR`, `NOT_FOUND`, `INTERNAL_ERROR`, plus the booking domain codes (`NOT_FOUND`, `SLOT_TAKEN` 409, `TOO_LATE` 409, ...). Any 401 carries `WWW-Authenticate: Bearer`.
+Status codes used: 200, 204 (the three DELETEs), 401, 404, 409, 422, 500 (`INTERNAL_ERROR`), 503 (`/ready`; `SKIN_MODEL_MISSING`; `IMAGE_INDEX_MISSING`; `SETTINGS_UNAVAILABLE`). Error codes: `UNAUTHORIZED` (no token), `INVALID_TOKEN`, `TOKEN_EXPIRED`, `LOGIN_REQUIRED`, `THREAD_NOT_FOUND`, `NO_PENDING_CONFIRMATION`, `THREAD_BUSY`, `VALIDATION_ERROR`, `NOT_FOUND`, `INTERNAL_ERROR`, plus the booking domain codes (`NOT_FOUND`, `SLOT_TAKEN` 409, `TOO_LATE` 409, ...). Any 401 carries `WWW-Authenticate: Bearer`.
 
 Validation: `message` 1..2000 chars; `thread_id` (body and path) must match `^[A-Za-z0-9_-]{1,64}$` (no colon) else 422 `VALIDATION_ERROR`.
 
-### Auth flow (dev)
+### Auth flow
 
-1. `GET /auth/demo-customers` to fill a picker (optional).
-2. `POST /auth/dev-login` with `{"customer_id":"KH0169"}` for a customer, or `{"customer_id":null}` for a guest. Keep `access_token` (valid `JWT_EXPIRE_MINUTES`, default 720 min = 12 h).
-3. Send it as a bearer token. `GET /auth/me` tells who you are. When a request returns 401 (`TOKEN_EXPIRED` / `INVALID_TOKEN`) log in again.
+1. The customer logs in on the shop (frontend_v2); the BFF signs an HS256 JWT with `JWT_SECRET` and forwards every chatbot call with it.
+2. `GET /auth/me` tells who the token belongs to. When a request returns 401 (`TOKEN_EXPIRED` / `INVALID_TOKEN`) the BFF signs a new token.
 
-The token is an HS256 JWT whose `sub` is the customer id (`KH0169`) or `guest:<random>` for a guest. Each guest login is a separate identity. Guests can chat (the advisor invites them to log in for personal data and booking) but get 401 `LOGIN_REQUIRED` on `/appointments`. With `APP_ENV` other than `dev` the two dev routes do not exist (404); tokens then come from the CRM backend: see "Who issues tokens" above.
+The token's `sub` is the customer id (`KH0169`) or `guest:<random>` for a guest (see the token contract below). Guests can chat (the advisor invites them to log in for personal data and booking) but get 401 `LOGIN_REQUIRED` on `/appointments`.
 
 ### Thread namespacing (security rule)
 
@@ -168,7 +166,7 @@ event: meta
 data: {"thread_id": "demo-1"}
 
 event: interrupt
-data: {"actions": [{"name": "book_consultation", "args": {"service_code": "soi_da", "start": "2026-10-15T10:00+07:00"}, "description": "**Bạn xác nhận đặt lịch này nhé?**\n- Dịch vụ: Soi da & tư vấn chăm sóc da 1:1\n- Thời gian: Thứ Năm, 15/10/2026 · 10:00–10:30\n- Địa điểm: LuxBerry Beauty — 252 Phạm Văn Chiêu, Gò Vấp, TP. Hồ Chí Minh\n\nTrả lời **\"xác nhận\"** để đặt, hoặc cho mình biết nếu bạn muốn đổi giờ."}]}
+data: {"actions": [{"name": "book_consultation", "args": {"service_code": "soi_da", "start": "2026-10-15T10:00+07:00"}, "description": "**Bạn xác nhận đặt lịch này nhé?**\n- Dịch vụ: Soi da & tư vấn chăm sóc da 1:1\n- Thời gian: Thứ Năm, 15/10/2026 · 10:00–10:30\n- Địa điểm: LuxBerry Beauty — <địa chỉ trong cài đặt cửa hàng>
 
 event: final
 data: {"thread_id": "demo-1", "answer": "<same text as the card description>", "interrupted": true, "usage": {}, "cost_usd": 0.0, "ms": 120, "run_id": null}
@@ -230,7 +228,7 @@ data: {"thread_id": "demo-1", "answer": "Đã xử lý yêu cầu đặt lịch.
   "date_label": "15/10/2026",
   "time_label": "10:00 – 10:30",
   "minutes": 30,
-  "location": "LuxBerry Beauty — 252 Phạm Văn Chiêu, Gò Vấp, TP. Hồ Chí Minh",
+  "location": "<shop.name> — <shop.address> (from the shop settings; \"\" while they cannot be read)",
   "note": ""
 }]
 ```
@@ -249,7 +247,7 @@ data: {"thread_id": "demo-1", "answer": "Đã xử lý yêu cầu đặt lịch.
   "start": "2026-10-15T10:00+07:00",
   "end": "2026-10-15T10:30+07:00",
   "minutes": 30,
-  "location": "LuxBerry Beauty — 252 Phạm Văn Chiêu, Gò Vấp, TP. Hồ Chí Minh",
+  "location": "<shop.name> — <shop.address> (from the shop settings; \"\" while they cannot be read)",
   "customer_name": "Trần Phương Trang",
   "note": "",
   "gcal_url": "https://calendar.google.com/calendar/render?action=TEMPLATE&text=...",
@@ -361,39 +359,9 @@ named the right product for only 21 % of in-catalogue products, a wrong one for 
 would have been called "in stock" — hence the candidate list. The Hasaki set is small (±15 points); CLIP's better top-5 there is
 within that noise, while on the synthetic set DINOv2 is far ahead. CLIP rows come from the same protocol run before the switch.
 
-## Account e-mail (verified notification address)
+Booking rules the UI may want to explain come from the shop settings (`GET /shop` of the BFF, `booking` group): slot length, opening and closing time, lead time, days ahead and active appointments per customer. Violations surface as the advisor's chat answer (the tool result is explained by the model), not as HTTP errors.
 
-The logged-in customer adds an e-mail, receives a 6-digit code at that address, and confirms it. Guests get 401. Responses never contain the code. All endpoints return the same state:
-
-```json
-{"email": "ten@gmail.com", "verified_at": "2026-11-19T07:10:00Z", "pending_email": null,
- "expires_in": 0, "resend_in": 0, "delivery": "live"}
-```
-
-| Method | Path | Does |
-|---|---|---|
-| GET | `/account/email` | current state (`email` = verified address or null; `pending_email` = waiting for a code) |
-| POST | `/account/email` `{email}` | sends a code (10-minute lifetime). The verified address keeps receiving mail until the new one is verified |
-| POST | `/account/email/verify` `{code}` | confirms the pending address |
-| DELETE | `/account/email/pending` | cancels the pending code |
-| DELETE | `/account/email` | removes the verified address (booking mail stops) |
-
-Errors (`{code, message}`): `INVALID_EMAIL` 422, `ALREADY_VERIFIED` 409, `TOO_SOON` 429 (60 s between codes), `DAILY_LIMIT` 429 (`BOOKING_VERIFY_PER_CUSTOMER_DAY`), `SHOP_DAILY_LIMIT` 429 (`BOOKING_VERIFY_GLOBAL_DAY`), `EMAIL_SEND_FAILED` 502 (nothing stored), `INVALID_CODE` 422, `WRONG_CODE` 400 (message says how many tries are left), `TOO_MANY_ATTEMPTS` 429 (after 5), `CODE_EXPIRED` 410, `NO_PENDING_CODE` 409. `delivery: dry_run` means Gmail is not connected and the mail was written to `backend/var/outbox/`.
-
-## Dev demo customers
-
-`GET /auth/demo-customers` (dev only). The ids come from the `DEMO_CUSTOMER_IDS` setting (comma-separated, default `KH0169,KH0164,KH0018,KH0401`) and are returned in that order; ids missing from the database are skipped. Names come from the `customers` table. `note` is a short hint for the picker: KH0169, KH0164, KH0018 and KH0401 have one, any other id gets an empty string.
-
-```json
-[{"customer_id": "KH0169", "full_name": "Bùi Thanh Nhi", "note": "mua nhiều đồ chăm sóc da mặt"},
- {"customer_id": "KH0164", "full_name": "Nguyễn Phước Thịnh", "note": "nước hoa và chăm sóc tóc"},
- {"customer_id": "KH0018", "full_name": "Nguyễn Huy Khang", "note": "khách mới, chưa có đơn"},
- {"customer_id": "KH0401", "full_name": "<name from the database>", "note": "khách thử đặt lịch (email thật)"}]
-```
-
-Booking rules the UI may want to explain: slots are 30 minutes, 09:00–20:00 shop time, booked at least 2 hours ahead and at most 14 days ahead; a customer can have at most 2 active appointments. Violations surface as the advisor's chat answer (the tool result is explained by the model), not as HTTP errors.
-
-Notification after a write: the appointment is saved first, then the calendar event and the e-mail are attempted. The e-mail goes ONLY to the address the customer verified under `/account/email`; without one the status is `skipped` (no e-mail, not retried) and the advisor invites the customer to add one. If that second step fails or takes too long the booking tool still reports the appointment as saved, with the notification status `failed` or `pending`, and the advisor tells the customer the e-mail will follow (`chatbot notify-retry` sends it later).
+Notification after a write: booking, rescheduling and cancelling write one row to `notification_outbox` in the same transaction as the appointment (only when something actually changed; a repeated call writes nothing). `payload` is the shop's `appointment-notification` event without `outboxId` (`kind`, `appointmentId`, `customerCode`, `customerName`, `email`, `serviceName`, `startsAt`, `endsAt` (ISO 8601 with offset), `previousStartsAt`, `previousEndsAt`, `note`, `cancelReason`). The shop's ai-bridge publishes pending rows to Kafka and the shop's `mail` service sends the e-mail to the account e-mail (`customers.email`). A customer without an e-mail gets a `skipped` row and `appointments.email_status = skipped`. The booking tools report `notification: {email: "queued" | "no_email_on_file", calendar: "synced" | "failed" | "pending" | "skipped"}`; the calendar part is the shop's Google Calendar (`appointments.calendar_status`), retried by `chatbot notify-retry`.
 
 ## Integrating with the CRM backend
 
@@ -421,8 +389,7 @@ Example payload when the CRM keeps its own user id in `sub`:
 {"sub": "66f1c0a2e4b0a1c9d8e7f601", "customer_code": "KH0169", "iss": "cosmetics-bff", "aud": "chatbot", "exp": 1790000000}
 ```
 
-with `JWT_CUSTOMER_CLAIM=customer_code`, `JWT_ISSUER=cosmetics-bff`, `JWT_AUDIENCE=chatbot` in the chatbot's `.env`, and
-`APP_ENV` set to anything but `dev` so the passwordless dev routes do not exist.
+with `JWT_CUSTOMER_CLAIM=customer_code`, `JWT_ISSUER=cosmetics-bff`, `JWT_AUDIENCE=chatbot` in the chatbot's `.env`.
 
 ### Calling the API from the BFF
 
@@ -434,8 +401,7 @@ with `JWT_CUSTOMER_CLAIM=customer_code`, `JWT_ISSUER=cosmetics-bff`, `JWT_AUDIEN
 - JSON endpoints (`/auth/me`, `/chat/threads/{id}`, `/appointments`, ...) are ordinary request/response calls.
 - The two chat endpoints answer with `text/event-stream`. The BFF must pass the upstream body through as a stream, not
   buffer it, and send `Cache-Control: no-cache, no-transform` and `X-Accel-Buffering: no` to the browser.
-  `frontend/src/app/api/[...path]/route.ts` is a working reference for exactly this proxy. A NestJS controller doing
-  the same:
+  A NestJS controller doing this:
 
 ```ts
 @Post('chat/stream')

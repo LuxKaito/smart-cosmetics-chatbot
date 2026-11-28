@@ -20,8 +20,7 @@ import markdown
 
 DOCS = Path(__file__).resolve().parent
 DIAGRAMS = DOCS / "images" / "src"
-PDF_SOURCES = ("bao-cao-du-an.md", "1-cai-dat-va-van-hanh.md", "2-huong-dan-su-dung.md", "3-cong-nghe-va-luong-chay.md",
-               "4-luong-chay-chi-tiet.md")
+PDF_SOURCES = ("bao-cao-du-an.md", "1-cai-dat-va-van-hanh.md", "3-cong-nghe-va-luong-chay.md", "4-luong-chay-chi-tiet.md")
 
 CSS = """
 @page { size: A4; margin: 14mm 12mm 16mm 12mm; }
