@@ -1,0 +1,196 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* `dark:` chỉ bật khi có lớp .dark trên phần tử cha (giao diện này chỉ có bảng màu sáng), không theo chế độ tối của hệ điều hành. */
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-body);
+  --font-serif: var(--font-display);
+  --color-deep: var(--deep);
+  --color-rose: var(--rose);
+  --color-blush: var(--blush);
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-heading: var(--font-display);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* Bảng màu: nền trắng ngả hồng rất nhạt, chữ gần đen, MỘT màu hồng nhấn (--primary) cho nút, liên kết và bong bóng của
+   khách; --blush là hồng nhạt cho nhãn và ô đang chọn. */
+:root {
+  --background: #fff8fa;
+  --foreground: #2b2126;
+  --card: #ffffff;
+  --card-foreground: #2b2126;
+  --popover: #ffffff;
+  --popover-foreground: #2b2126;
+  --primary: #d6336c;
+  --primary-foreground: #ffffff;
+  --secondary: #fdeef3;
+  --secondary-foreground: #a61e4d;
+  --muted: #f8f3f5;
+  --muted-foreground: #6b6066;
+  --accent: #fdeef3;
+  --accent-foreground: #a61e4d;
+  --destructive: #c92a2a;
+  --border: #f0e6ea;
+  --input: #e3d5db;
+  --ring: #d6336c;
+  --chart-1: #d6336c;
+  --chart-2: #f06595;
+  --chart-3: #a61e4d;
+  --chart-4: #2b2126;
+  --chart-5: #fcc2d7;
+  --radius: 1rem;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #2b2126;
+  --sidebar-primary: #d6336c;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #fdeef3;
+  --sidebar-accent-foreground: #a61e4d;
+  --sidebar-border: #f0e6ea;
+  --sidebar-ring: #d6336c;
+  --deep: #2b2126;
+  --rose: #d6336c;
+  --blush: #fdeef3;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+}
+
+@layer base {
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display), Georgia, serif;
+    color: var(--deep);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Soi da: một chuyển động duy nhất — vệt quét chạy dọc ảnh trong lúc máy đang phân tích. */
+@keyframes skin-scan {
+  from { top: -6rem; }
+  to { top: 100%; }
+}
+.skin-scan {
+  background: linear-gradient(to bottom, transparent, rgba(214, 51, 108, 0.28) 70%, rgba(255, 255, 255, 0.9) 98%, transparent);
+  animation: skin-scan 1.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+/* Trò chuyện: chữ "đang làm" có một vệt sáng chạy qua, và con trỏ nhấp nháy ở cuối câu trả lời đang được viết ra. */
+@keyframes text-shimmer {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+.text-shimmer {
+  color: transparent;
+  background-image: linear-gradient(100deg, var(--muted-foreground) 35%, var(--primary) 50%, var(--muted-foreground) 65%);
+  background-size: 200% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  animation: text-shimmer 1.6s linear infinite;
+}
+@keyframes caret-blink {
+  50% { opacity: 0; }
+}
+.answer-streaming > :last-child::after {
+  content: "";
+  display: inline-block;
+  width: 0.5em;
+  height: 1em;
+  margin-left: 0.15em;
+  vertical-align: -0.15em;
+  border-radius: 2px;
+  background: var(--primary);
+  animation: caret-blink 0.9s steps(1) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .text-shimmer {
+    color: var(--muted-foreground);
+    background-image: none;
+  }
+}
+
+/* Trang trò chuyện dùng nền trung tính như các ứng dụng chat quen thuộc; màu hồng thương hiệu chỉ còn ở nút gửi,
+   dấu tích, giá và liên kết. Các biến dưới đây chỉ có hiệu lực bên trong .chat-shell. */
+.chat-shell {
+  --background: #fcfcfc;
+  --foreground: #1f1a1c;
+  --muted: #f4f2f3;
+  --muted-foreground: #6f666a;
+  --border: #ebe7e8;
+  --input: #e4dfe1;
+  --deep: #1f1a1c;
+  --sidebar: #f6f5f5;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+/* Tab "Luồng xử lý": dây nối của bước đang chạy có các vạch chảy xuống. */
+@keyframes trace-flow {
+  to { background-position: 0 10px; }
+}
+.trace-wire-active {
+  background-image: linear-gradient(to bottom, var(--primary) 55%, transparent 55%);
+  background-size: 2px 10px;
+  animation: trace-flow 0.5s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .trace-wire-active { animation: none; }
+}
