@@ -41,8 +41,8 @@ class FakeEmbeddings:
 class FakeGraph:
     """Ghi lại mọi truy vấn; trả kết quả tối thiểu theo từng loại truy vấn của incremental.py / indexing.py."""
 
-    def __init__(self, index_dim: int | None = DIM, conflicts: list | None = None):
-        self.index_dim, self.conflicts = index_dim, conflicts or []
+    def __init__(self, index_dim: int | None = DIM, conflicts: list | None = None, bounds=(150_000.0, 500_000.0)):
+        self.index_dim, self.conflicts, self.bounds = index_dim, conflicts or [], bounds
         self.queries, self.documents = [], []
 
     def query(self, cypher, params=None):
@@ -51,6 +51,8 @@ class FakeGraph:
         assert "DETACH DELETE" not in cypher.upper(), cypher
         if "SHOW INDEXES" in cypher:
             return [{"dim": self.index_dim}] if self.index_dim else []
+        if cypher is graph_build.READ_PRICE_BOUNDS:
+            return graph_build.segment_rows(self.bounds) if self.bounds else []
         if cypher is incremental.FIND_NAME_CONFLICTS:
             return self.conflicts
         if cypher is incremental.RENAME_NODES:
@@ -88,7 +90,7 @@ def test_writes_exactly_the_build_kg_document_and_all_properties():
     result, graph, embeddings = run([row])
     assert result == {"updated": 1, "deactivated": 0, "missing": []}
 
-    assert graph.documents == [graph_build.product_to_graph_document(product_row(highlights=None, rating=None))]
+    assert graph.documents == [graph_build.product_to_graph_document(product_row(highlights=None, rating=None), (150_000.0, 500_000.0))]
     (props_call,) = graph.calls(incremental.SET_PRODUCT_PROPERTIES)
     params = props_call["rows"][0]
     assert params["name"] == "Kem Dưỡng Ẩm A" and params["product_id"] == "SP000001"
@@ -184,7 +186,7 @@ def test_more_than_200_ids_is_refused():
 
 def test_property_and_edge_lists_cover_everything_build_kg_emits():
     """Thêm thuộc tính / loại cạnh mới vào product_to_graph_document mà quên hai danh sách thì sync-kg để lại dữ liệu cũ."""
-    doc = graph_build.product_to_graph_document(product_row(contains="Cồn; Hương liệu"))
+    doc = graph_build.product_to_graph_document(product_row(contains="Cồn; Hương liệu"), (150_000.0, 500_000.0))
     assert set(doc.nodes[0].properties) == set(graph_build.PRODUCT_PROPERTY_KEYS)
     product_edges = {r.type for r in doc.relationships if r.source.type == "Product"}
     assert product_edges == set(graph_build.PRODUCT_ATTRIBUTE_RELS)
@@ -242,3 +244,18 @@ def test_cli_sync_kg_rejects_bad_codes(monkeypatch, cli_logging, codes):
     monkeypatch.setattr(incremental, "sync_products", lambda ids: pytest.fail("không được gọi"))
     result = CliRunner().invoke(app, ["sync-kg", "--codes", codes])
     assert result.exit_code == 1
+
+
+def test_price_segment_uses_the_bounds_saved_by_the_last_build():
+    _, graph, _ = run([product_row(sale_price=250000)], graph=FakeGraph(bounds=(300_000.0, 600_000.0)))
+    rels = [(r.type, r.target.id) for r in graph.documents[0].relationships]
+    assert ("IN_PRICE_SEGMENT", "Giá rẻ") in rels
+
+
+def test_a_graph_without_saved_bounds_falls_back_to_the_catalog_prices():
+    graph = FakeGraph(bounds=None)
+    incremental.sync_products(["SP000001"], graph=graph, embeddings=FakeEmbeddings(),
+                              reader=lambda wanted: [product_row(sale_price=250000)],
+                              price_reader=lambda: [100_000, 200_000, 300_000, 400_000])
+    rels = [(r.type, r.target.id) for r in graph.documents[0].relationships]
+    assert ("IN_PRICE_SEGMENT", "Tầm trung") in rels                            # P33 = 200.000, P66 = 300.000

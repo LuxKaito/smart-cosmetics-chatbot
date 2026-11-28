@@ -1,21 +1,26 @@
-"""TẦNG 2 — điều trợ lý không có dữ liệu để tự trả lời: chính sách cửa hàng (giao hàng, đổi trả, thanh toán, khuyến mãi, chính
-hãng, hoá đơn, hạn dùng), đặt hàng trong khung chat, đơn hàng của khách chưa đăng nhập; và địa chỉ cửa hàng (đọc từ cài đặt cửa hàng).
+"""TẦNG 2 — câu hỏi về cửa hàng mà câu trả lời do MÃ dựng (model không tự cam kết điều dữ liệu không có):
+- có dữ liệu thật (Cài đặt, voucher đang chạy, bài chính sách — chatbot.core.shop_content): giao hàng / phí ship / freeship /
+  số ngày giao, voucher / khuyến mãi, đổi trả, phương thức thanh toán, hotline / giờ mở cửa, địa chỉ;
+- không có dữ liệu: chính hãng, hạn sử dụng, bảo hành, trả góp, tích điểm, hoá đơn, quà tặng -> mời liên hệ CSKH;
+- đặt hàng trong khung chat, đơn hàng của khách chưa đăng nhập.
 
-Phần trả lời cho các chủ đề này do mã viết để model không tự cam kết điều dữ liệu không có: câu ngắn chỉ hỏi chủ đề đó -> trả lời
-soạn sẵn, 0 request LLM; câu còn hỏi cả sản phẩm -> model trả lời phần sản phẩm, câu soạn sẵn được nối vào cuối.
+Câu ngắn chỉ hỏi chủ đề đó -> trả lời soạn sẵn từ dữ liệu, 0 request LLM; câu còn hỏi cả sản phẩm -> model trả lời phần sản phẩm
+(có tool get_shop_policies), mã nối phần chính sách vào cuối nếu model chưa nói. Chưa đọc được dữ liệu của chủ đề thì nói thật là
+chưa có thông tin và mời liên hệ CSKH — không đoán.
 """
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from typing import Any
 
 from langchain.agents.middleware import AgentMiddleware, AgentState, hook_config
 from langchain.messages import AIMessage
 from langgraph.runtime import Runtime
 
-from chatbot.agent.middleware._shared import _norm, emit
+from chatbot.agent.middleware._shared import _norm, _turn_tool_messages, emit
 from chatbot.agent.middleware.personalize_prompt import brands_in, mentions_category
-from chatbot.core import shop_settings
+from chatbot.core import shop_content, shop_settings
 
 CSKH = re.compile(r"cskh|cham soc khach hang")
 
@@ -28,10 +33,14 @@ _EXPIRY_REPLY = ("Hạn sử dụng thay đổi theo từng lô hàng nên mình
                  "hàng, hoặc hỏi CSKH của {shop} về hạn của lô đang bán nhé. 🙏")
 LOGIN_REPLY = ("Để xem đơn hàng, bạn vui lòng **đăng nhập tài khoản** trước nhé — đơn hàng gắn với tài khoản đã đặt. Đăng nhập xong "
                "bạn nhắn lại là mình tra giúp ngay. Trong lúc đó, mình vẫn tư vấn sản phẩm cho bạn được!")
-_ORDER_NOTE = ("Mình chưa tạo được đơn hàng ngay trong khung chat — bạn thêm sản phẩm vào giỏ hàng trên website để đặt nhé; cần hỗ trợ "
-               "đặt hàng thì liên hệ CSKH của {shop}.")
-_OPS_NOTE = ("Về giao hàng, thanh toán, đổi trả, ưu đãi: phần này thuộc bộ phận CSKH nên mình chưa nắm chắc — bạn liên hệ CSKH của "
-             "{shop} để được hỗ trợ chính xác nhé.")
+_ORDER_NOTE = ("Mình chưa tạo được đơn hàng ngay trong khung chat — bạn thêm sản phẩm vào giỏ hàng trên website để đặt nhé; cần hỏi "
+               "thêm thì liên hệ CSKH của {shop}.")
+_OPS_NOTE = ("Về phần này (bảo hành, trả góp, tích điểm, hoá đơn, quà tặng): mình chưa nắm chắc — bạn liên hệ CSKH của {shop} để được "
+             "hỗ trợ chính xác nhé.")
+# Chưa đọc được dữ liệu của một chủ đề đã có nguồn (BFF tạm lỗi): nói thật, không đoán.
+_NO_DATA = ("Hiện mình chưa lấy được thông tin {what} mới nhất của {shop} nên chưa trả lời chính xác được — bạn thử lại sau ít phút "
+            "hoặc liên hệ CSKH của {shop} nhé. 🙏")
+_TAIL = " Bạn cần mình tư vấn thêm sản phẩm nào không?"
 
 
 def _with_shop(text: str) -> str:
@@ -57,6 +66,16 @@ def _address_reply() -> str:
             "(đăng nhập rồi nhắn \"đặt lịch soi da\").")
 
 
+def _data_reply(topic: str, what: str, tail: bool = True) -> Callable[[], str]:
+    """Câu trả lời dựng từ dữ liệu thật của chủ đề (shop_content.topic_text); chưa đọc được thì nói chưa có thông tin."""
+    def reply() -> str:
+        text = shop_content.topic_text(topic)
+        if not text:
+            return _with_shop(_NO_DATA.replace("{what}", what))
+        return text + (_TAIL if tail else "")
+    return reply
+
+
 # (nhóm, mẫu trên câu đã chuẩn hoá bằng _norm, câu trả lời khi khách CHỈ hỏi chủ đề này, câu nối khi còn hỏi việc khác,
 #  mẫu cho biết câu trả lời của model đã nói điều đó rồi)
 TOPICS = [
@@ -75,11 +94,30 @@ TOPICS = [
      lambda: _with_shop(_EXPIRY_REPLY),
      lambda: "Về hạn sử dụng: mỗi lô hàng một khác nên mình chưa có thông tin chính xác — bạn xem ngày in trên bao bì hoặc hỏi CSKH nhé.",
      re.compile(r"bao bi|cskh|cham soc khach hang")),
-    ("vận hành / CSKH",
+    ("giao hàng",
      re.compile(r"giao hang|giao nhanh|giao trong ngay|bao lau (thi |moi |se )?(giao|nhan|toi|den)|may ngay (thi )?(giao|nhan|toi)|"
-                r"ship|van chuyen|doi tra|tra hang|tra lai|hoan tien|bao hanh|thanh toan|chuyen khoan|\bcod\b|tra gop|hotline|"
-                r"so dien thoai (cua )?shop|gio mo cua|may gio (mo|dong) cua|mo cua (luc )?may gio|khuyen mai|voucher|ma giam|tich diem|"
-                r"the thanh vien|hoa don|sample|tang kem|goi qua"),
+                r"\bship\b|shipping|van chuyen|free ?ship|mien phi (giao|van chuyen|ship)"),
+     _data_reply("giao_hang", "phí giao hàng"), _data_reply("giao_hang", "phí giao hàng", tail=False),
+     re.compile(r"phi (giao|ship|van chuyen)|mien phi (giao|van chuyen|ship)|freeship")),
+    ("khuyến mãi / voucher",
+     re.compile(r"khuyen mai|voucher|ma giam|ma khuyen mai|uu dai|coupon"),
+     _data_reply("khuyen_mai", "voucher / khuyến mãi"), _data_reply("khuyen_mai", "voucher / khuyến mãi", tail=False),
+     re.compile(r"voucher|ma giam|chua co (voucher|ma|chuong trinh)")),
+    ("đổi trả",
+     re.compile(r"doi tra|tra hang|tra lai|hoan tien|hoan hang|doi hang|doi san pham"),
+     _data_reply("doi_tra", "chính sách đổi trả"), _data_reply("doi_tra", "chính sách đổi trả", tail=False),
+     re.compile(r"doi tra|tra hang|hoan (tien|hang)")),
+    ("thanh toán",
+     re.compile(r"thanh toan|chuyen khoan|\bcod\b|tra tien khi nhan"),
+     _data_reply("thanh_toan", "phương thức thanh toán"), _data_reply("thanh_toan", "phương thức thanh toán", tail=False),
+     re.compile(r"\bcod\b|chuyen khoan|thanh toan khi nhan")),
+    ("liên hệ / giờ mở cửa",
+     re.compile(r"hotline|so dien thoai (cua )?(shop|cua hang)|sdt (cua )?(shop|cua hang)|gio mo cua|may gio (mo|dong) cua|"
+                r"mo cua (luc )?may gio|lam viec (luc )?may gio"),
+     _data_reply("lien_he", "liên hệ"), _data_reply("lien_he", "liên hệ", tail=False),
+     re.compile(r"hotline|gio mo cua")),
+    ("vận hành / CSKH",
+     re.compile(r"bao hanh|tra gop|tich diem|the thanh vien|hoa don|sample|tang kem|goi qua"),
      ops_reply,
      lambda: _with_shop(_OPS_NOTE), CSKH),
 ]
@@ -121,18 +159,29 @@ class PolicyGuard(AgentMiddleware):
         topics = policy_topics(text, logged_in)
         if topics and short and not asks_product and not ORDER_INTENT.search(text):
             emit({"type": "guard", "tier": 2, "group": topics[0][0]})
-            return {"messages": [AIMessage("\n\n".join(dict.fromkeys(reply() for _, _, reply, *_ in topics)))], "jump_to": "end"}
+            replies = list(dict.fromkeys(reply() for _, _, reply, *_ in topics))
+            if len(replies) > 1:                     # nhiều chủ đề: câu mời hỏi tiếp chỉ để một lần, ở cuối
+                replies = [r.removesuffix(_TAIL) for r in replies[:-1]] + replies[-1:]
+            return {"messages": [AIMessage("\n\n".join(replies))], "jump_to": "end"}
         return None
 
     def after_agent(self, state: AgentState, runtime: Runtime) -> dict[str, Any] | None:
-        last = (state.get("messages") or [None])[-1]
+        msgs = state.get("messages") or [None]
+        last = msgs[-1]
         if last is None or last.type != "ai" or getattr(last, "tool_calls", None):
             return None
         text, answer = _norm(_human_text(state)), _norm(last.text)
-        notes = [note() for _, _, reply, note, said in policy_topics(text, bool(getattr(runtime.context, "customer_id", None)))
-                 if reply() not in last.text and _norm(note()) not in answer and not (said and said.search(answer))]
+        # Model đã tra get_shop_policies trong lượt này: phần chính sách của câu trả lời có dữ liệu thật, không nối thêm.
+        looked_up = any(getattr(m, "name", "") == "get_shop_policies" for m in _turn_tool_messages(msgs))
+        notes = []
+        if not looked_up:
+            for _, _, reply, note, said in policy_topics(text, bool(getattr(runtime.context, "customer_id", None))):
+                extra = note()
+                if reply() not in last.text and _norm(extra) not in answer and not (said and said.search(answer)):
+                    notes.append(extra)
         if ORDER_INTENT.search(text) and not ORDER_SAID.search(answer):
             notes.append(order_note())
+        notes = list(dict.fromkeys(notes))
         if not notes:
             return None
         return {"messages": [AIMessage(content=last.text.rstrip() + "\n\n" + "\n\n".join(notes), id=last.id)]}   # cùng id: thay câu cũ

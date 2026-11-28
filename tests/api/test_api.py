@@ -13,12 +13,12 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 from langgraph.checkpoint.memory import InMemorySaver
+from tests.shop_booking import appointments_of, token_for
 
 from chatbot.agent import builder
 from chatbot.agent.builder import build_agent
 from chatbot.api.deps import Identity, require_pending
 from chatbot.chat.service import ChatService, chunk_answer
-from chatbot.core.config import get_settings
 from chatbot.core.errors import AppError
 from chatbot.core.security import create_access_token
 from chatbot.db import checkpointer as durable_checkpointer
@@ -77,11 +77,6 @@ def collapse(events):
 def final_of(events):
     assert names(events)[-1] == "final", names(events)
     return events[-1][1]
-
-
-def appointments_of(customer_id):
-    with psycopg.connect(get_settings().postgres_uri) as conn:
-        return conn.execute("SELECT appointment_id, status FROM appointments WHERE customer_id = %s", (customer_id,)).fetchall()
 
 
 # health / ready
@@ -181,7 +176,7 @@ def test_there_is_no_dev_login_in_any_environment(settings, kit, app_env):
 
 def test_missing_bad_expired_and_forged_tokens_are_401(client):
     for headers in ({}, {"Authorization": "Bearer not-a-jwt"}, {"Authorization": "Basic abc"}):
-        for method, path in (("get", "/auth/me"), ("post", "/chat/stream"), ("get", "/chat/threads/abc"), ("get", "/appointments")):
+        for method, path in (("get", "/auth/me"), ("post", "/chat/stream"), ("get", "/chat/threads/abc")):
             r = getattr(client, method)(API + path, headers=headers, **({"json": {"message": "hi"}} if method == "post" else {}))
             assert r.status_code == 401, (method, path, headers, r.text)
             assert set(r.json()) == {"code", "message"} and r.headers["www-authenticate"] == "Bearer"
@@ -359,32 +354,17 @@ def test_guest_tokens_are_isolated_from_each_other_and_from_customers(client):
     assert client.get(f"{API}/chat/threads/guest", headers=g2).status_code == 404   # không đoán được không gian của guest khác
 
 
-# lịch hẹn
-def test_appointments_list_detail_owner_other_customer_and_guest(client):
-    owner, other, guest = login(client, "KH0013"), login(client, "KH0014"), login(client, None)
-    assert client.get(f"{API}/appointments", headers=owner).json() == []
+# lịch hẹn: nằm ở dịch vụ booking của cửa hàng, chatbot không còn route /appointments, /staff
+def test_a_booking_through_the_chat_lands_in_the_shop_for_that_customer_only(client):
+    owner, other = login(client, "KH0013"), login(client, "KH0014")
     tid = final_of(stream(client, owner, "[book] đặt lịch"))["thread_id"]
-    decide(client, owner, tid, "approve")
-
-    listed = client.get(f"{API}/appointments", headers=owner).json()
-    assert len(listed) == 1 and APPOINTMENT_CODE.match(listed[0]["appointment_id"]) and listed[0]["status"] == "confirmed"
-    assert {"service", "start", "end", "when", "date_label", "time_label", "minutes", "location", "note"} <= set(listed[0])
-    code = listed[0]["appointment_id"]
-
-    detail = client.get(f"{API}/appointments/{code}", headers=owner)
-    body = detail.json()
-    assert detail.status_code == 200 and body["appointment_id"] == code and body["customer_name"]
-    assert set(body) == {"appointment_id", "status", "service_code", "service", "date_label", "weekday", "time_label", "start", "end",
-                         "minutes", "location", "customer_name", "note", "gcal_url", "maps_url", "stage"}
-    assert body["gcal_url"].startswith("https://calendar.google.com/") and body["stage"] in {"confirmed", "upcoming"}
-
-    r = client.get(f"{API}/appointments/{code}", headers=other)
-    assert r.status_code == 404 and r.json()["code"] == "NOT_FOUND" and set(r.json()) == {"code", "message"}
-    assert client.get(f"{API}/appointments", headers=other).json() == []
-    assert client.get(f"{API}/appointments/LB-20000101-001", headers=owner).status_code == 404
-    for path in ("/appointments", f"/appointments/{code}"):
-        r = client.get(API + path, headers=guest)
-        assert r.status_code == 401 and r.json()["code"] == "LOGIN_REQUIRED"
+    done = decide(client, owner, tid, "approve")
+    assert done[2][1]["ok"] is True
+    mine = appointments_of("KH0013")
+    assert len(mine) == 1 and APPOINTMENT_CODE.match(mine[0][0]) and appointments_of("KH0014") == []
+    for path in ("/appointments", "/staff/appointments"):
+        assert client.get(API + path, headers=owner).status_code == 404
+    assert client.get(f"{API}/appointments", headers=other).status_code == 404
 
 
 # khung SSE
@@ -420,9 +400,11 @@ def test_an_approved_write_finishes_even_if_the_client_disconnects(kit):
     agent = build_agent(model=kit.ScriptedModel(script=kit.scenario), checkpointer=InMemorySaver(), features={"booking"})
     service = ChatService(agent, config_tag="test")
     owner = "KH0015"
-    events = list(service.stream_turn("[book] đặt lịch", owner=owner, customer_id=owner, thread_id="t-disconnect"))
+    events = list(service.stream_turn("[book] đặt lịch", owner=owner, customer_id=owner, thread_id="t-disconnect",
+                                      customer_token=token_for(owner)))
     assert events[-1].name == "final" and events[-1].data["interrupted"] is True
-    stream_ = service.stream_decision("approve", owner=owner, customer_id=owner, thread_id="t-disconnect")
+    stream_ = service.stream_decision("approve", owner=owner, customer_id=owner, thread_id="t-disconnect",
+                                      customer_token=token_for(owner))
     assert next(stream_).name == "meta"
     stream_.close()                                                              # khách đóng kết nối ngay sau sự kiện đầu
     deadline = time.time() + 60

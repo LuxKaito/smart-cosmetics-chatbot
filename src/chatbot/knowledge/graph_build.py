@@ -84,21 +84,60 @@ def to_date(value):
     return value.date() if isinstance(value, datetime) else value
 
 
-PRICE_SEGMENTS = [
-    (150_000, "Giá rẻ"),      # < 150,000đ
-    (500_000, "Tầm trung"),   # 150,000 - 500,000đ
-]
+# Phân khúc giá tính theo CHÍNH catalog lúc dựng đồ thị (không viết cứng mức tiền): một phần ba sản phẩm rẻ nhất là "Giá rẻ",
+# một phần ba đắt nhất là "Giá cao". Ngưỡng = phân vị 33 % và 66 % của giá bán (sale_price > 0) của mọi sản phẩm được dựng.
+PRICE_SEGMENT_NAMES = ("Giá rẻ", "Tầm trung", "Giá cao")
+PRICE_QUANTILES = (1 / 3, 2 / 3)
+PriceBounds = tuple[float, float]           # (P33, P66): giá < P33 -> Giá rẻ, P33 <= giá < P66 -> Tầm trung, còn lại -> Giá cao
+
+# Ngưỡng lưu lên chính node PriceSegment (`lower_bound` / `upper_bound`), để sync-kg (chatbot.knowledge.incremental) xếp sản
+# phẩm mới đúng theo ngưỡng của lần build-kg gần nhất.
+SAVE_PRICE_BOUNDS = """
+UNWIND $segments AS s
+MERGE (ps:PriceSegment {id: s.id})
+SET ps.lower_bound = s.lower, ps.upper_bound = s.upper
+"""
+READ_PRICE_BOUNDS = """
+MATCH (ps:PriceSegment) WHERE ps.id IN $names AND (ps.lower_bound IS NOT NULL OR ps.upper_bound IS NOT NULL)
+RETURN ps.id AS id, ps.lower_bound AS lower, ps.upper_bound AS upper
+"""
 
 
-def classify_price_segment(price):
-    """Trả về tên phân khúc của một mức giá bán."""
-    if pd.isna(price):
+def price_bounds(prices) -> PriceBounds | None:
+    """(P33, P66) của các giá bán hợp lệ (> 0); None khi catalog không có giá nào (khi đó sản phẩm không có phân khúc)."""
+    values = pd.Series([float(p) for p in prices if p is not None and not pd.isna(p) and float(p) > 0], dtype="float64")
+    if values.empty:
+        return None
+    low, high = (float(values.quantile(q)) for q in PRICE_QUANTILES)
+    return low, high
+
+
+def classify_price_segment(price, bounds: PriceBounds | None):
+    """Tên phân khúc của một mức giá bán theo ngưỡng `bounds` của catalog; None khi không có giá hoặc không có ngưỡng."""
+    if bounds is None or price is None or pd.isna(price) or float(price) <= 0:
         return None
     price = float(price)
-    for threshold, segment_name in PRICE_SEGMENTS:
-        if price < threshold:
-            return segment_name
-    return "Giá cao"           # >= 500,000đ
+    if price < bounds[0]:
+        return PRICE_SEGMENT_NAMES[0]
+    if price < bounds[1]:
+        return PRICE_SEGMENT_NAMES[1]
+    return PRICE_SEGMENT_NAMES[2]
+
+
+def segment_rows(bounds: PriceBounds) -> list[dict]:
+    """Tham số của SAVE_PRICE_BOUNDS: khoảng [lower, upper) của từng phân khúc (None = không giới hạn)."""
+    return [{"id": PRICE_SEGMENT_NAMES[0], "lower": None, "upper": bounds[0]},
+            {"id": PRICE_SEGMENT_NAMES[1], "lower": bounds[0], "upper": bounds[1]},
+            {"id": PRICE_SEGMENT_NAMES[2], "lower": bounds[1], "upper": None}]
+
+
+def bounds_from_segments(rows: list[dict]) -> PriceBounds | None:
+    """Các dòng đọc từ node PriceSegment (READ_PRICE_BOUNDS) -> (P33, P66); thiếu thì None."""
+    by_id = {r["id"]: r for r in rows}
+    cheap, mid = by_id.get(PRICE_SEGMENT_NAMES[0]), by_id.get(PRICE_SEGMENT_NAMES[1])
+    if not cheap or not mid or cheap.get("upper") is None or mid.get("upper") is None:
+        return None
+    return float(cheap["upper"]), float(mid["upper"])
 
 
 def variant_label(v: dict) -> str:
@@ -176,7 +215,7 @@ PRODUCT_ATTRIBUTE_RELS = ("HAS_BRAND", "HAS_ORIGIN", "SUITABLE_FOR", "IN_PRICE_S
                           "CONTAINS_INGREDIENT", "HAS_BENEFIT")
 
 
-def product_to_graph_document(row) -> GraphDocument:
+def product_to_graph_document(row, bounds: PriceBounds | None = None) -> GraphDocument:
     """Chuyển 1 dòng `products` thành 1 GraphDocument."""
     nodes, relationships = [], []
 
@@ -237,7 +276,7 @@ def product_to_graph_document(row) -> GraphDocument:
         relationships.append(Relationship(source=product, target=skin_type_node, type="SUITABLE_FOR"))
 
     # PriceSegment
-    price_segment = classify_price_segment(row["sale_price"])
+    price_segment = classify_price_segment(row["sale_price"], bounds)
     if price_segment:
         segment_node = Node(id=price_segment, type="PriceSegment")
         nodes.append(segment_node)
@@ -484,7 +523,8 @@ def load_documents(graph: Neo4jGraph, docs: list[GraphDocument], label: str, ech
 def build_graph(graph: Neo4jGraph, products: list[dict], customers: list[dict], orders: list[dict], echo=_noop) -> dict:
     """Xoá đồ thị đích rồi nạp products -> customers -> orders, quan hệ dẫn xuất và kiểm tra tính toàn vẹn."""
     product_name_by_id = {p["product_id"]: clean_text(p["product_name_vn"]) for p in products}
-    product_documents = [product_to_graph_document(p) for p in products]
+    bounds = price_bounds(p.get("sale_price") for p in products)
+    product_documents = [product_to_graph_document(p, bounds) for p in products]
     customer_documents = [customer_to_graph_document(c) for c in customers]
     order_documents = [order_to_graph_document(o, product_name_by_id) for o in orders]
 
@@ -496,6 +536,9 @@ def build_graph(graph: Neo4jGraph, products: list[dict], customers: list[dict], 
     echo(f"Đã xoá sạch {wipe(graph)} node cũ")
 
     load_documents(graph, product_documents, "sản phẩm", echo)
+    if bounds is not None:
+        graph.query(SAVE_PRICE_BOUNDS, params={"segments": segment_rows(bounds)})
+        echo(f"Phân khúc giá theo catalog: Giá rẻ < {bounds[0]:,.0f}đ <= Tầm trung < {bounds[1]:,.0f}đ <= Giá cao")
     load_documents(graph, customer_documents, "khách hàng", echo)
     load_documents(graph, order_documents, "đơn hàng", echo)
 

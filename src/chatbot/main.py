@@ -1,6 +1,6 @@
 """Điểm vào của server: `fastapi dev` / `uvicorn chatbot.main:app`.
 
-Tài nguyên dùng chung (cấu hình, pool PostgreSQL, checkpointer, agent, ChatService, BookingService, driver Neo4j, Redis)
+Tài nguyên dùng chung (cấu hình, pool PostgreSQL, checkpointer, agent, ChatService, driver Neo4j, Redis)
 được tạo MỘT lần trong `lifespan` và đóng khi server dừng; request lấy chúng qua dependency (`chatbot/api/deps.py`).
 """
 from __future__ import annotations
@@ -70,7 +70,6 @@ def _resolve_checkpointer(settings: Settings, feats: set[str]):
 def _build_services(settings: Settings, model, checkpointer, features, cache: redis.Redis, pool) -> dict:
     from chatbot.agent.builder import build_agent
     from chatbot.agent.features import features as configured_features
-    from chatbot.booking.service import BookingService
     from chatbot.chat.cards import product_cards
     from chatbot.chat.locks import ThreadLocks
     from chatbot.chat.service import ChatService, config_tag
@@ -93,7 +92,7 @@ def _build_services(settings: Settings, model, checkpointer, features, cache: re
     skin_explain = None
     if settings.skin_explain and model is None:
         from chatbot.skin.explain import explain as skin_explain
-    return {"chat_service": chat, "booking": BookingService(), "checkpointer": checkpointer,
+    return {"chat_service": chat, "checkpointer": checkpointer,
             "durable_checkpoints": durable_checkpoints, "skin_explain": skin_explain}
 
 

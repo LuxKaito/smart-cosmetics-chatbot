@@ -308,5 +308,8 @@ def summary_text(result: dict, acne_by_region: dict[str, int]) -> str:
     if result["see_doctor"]:
         why = (f"Mụn ở mức {result['acne_level']} thường cần bác sĩ điều trị"
                if LEVELS.index(result["acne_level"]) >= LEVELS.index("vừa") else "Ảnh có tổn thương giống nang / cục, loại mụn cần bác sĩ khám")
-        parts.append(f"{why} — bạn nên đặt lịch soi da & tư vấn 1:1 với bác sĩ da liễu tại LuxBerry để được thăm khám trực tiếp.")
+        # Lời khuyên y tế giữ nguyên (gặp bác sĩ da liễu); dịch vụ của cửa hàng là chuyên viên tư vấn, không phải bác sĩ.
+        from chatbot.core.shop_settings import shop_name
+        parts.append(f"{why} — bạn nên đi khám bác sĩ da liễu; nếu muốn, bạn có thể đặt lịch soi da & tư vấn 1:1 với chuyên viên "
+                     f"tư vấn tại {shop_name()} để được xem da trực tiếp.")
     return " ".join(parts)

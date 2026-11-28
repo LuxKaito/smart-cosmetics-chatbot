@@ -5,26 +5,27 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from langchain.agents.middleware import HumanInTheLoopMiddleware
 
 from chatbot.agent.middleware._shared import _norm
 from chatbot.agent.tools.booking import WRITE_TOOLS
-from chatbot.booking.service import format_when
+from chatbot.booking.views import format_when, local
 from chatbot.core import shop_settings
-from chatbot.core.config import SERVICES, get_settings
 
 
 def _when(start: str, service_code: str) -> str:
-    cfg = get_settings().booking
+    """'Thứ Ba, 06/10/2026 · 14:00–14:30' theo thời lượng của dịch vụ trong Cài đặt; chưa biết thời lượng (chưa đọc được cài
+    đặt, mã lạ) thì chỉ nêu giờ bắt đầu — không tự đặt ra giờ kết thúc."""
     try:
-        dt = datetime.fromisoformat(start)
-        dt = dt.replace(tzinfo=cfg.tz) if dt.tzinfo is None else dt.astimezone(cfg.tz)
-        minutes = SERVICES[service_code].minutes if service_code in SERVICES else 30
-        return format_when(dt, dt + timedelta(minutes=minutes))
+        dt = local(start)
     except ValueError:
         return start
+    service = shop_settings.find_service(service_code)
+    if service is None:
+        return format_when(dt, dt).rsplit("–", 1)[0]
+    return format_when(dt, dt + timedelta(minutes=service.minutes))
 
 
 def describe_action(tool_call, state=None, runtime=None) -> str:
@@ -32,7 +33,7 @@ def describe_action(tool_call, state=None, runtime=None) -> str:
     a, name = tool_call["args"], tool_call["name"]
     settings = shop_settings.current()             # chưa đọc được cài đặt: địa điểm "chưa có thông tin"
     if name == "book_consultation":
-        svc = SERVICES.get(a.get("service_code", ""))
+        svc = shop_settings.find_service(a.get("service_code", ""))
         return ("**Bạn xác nhận đặt lịch này nhé?**\n"
                 f"- Dịch vụ: {svc.name if svc else a.get('service_code')}\n"
                 f"- Thời gian: {_when(a.get('start', ''), a.get('service_code', ''))}\n"
@@ -43,8 +44,9 @@ def describe_action(tool_call, state=None, runtime=None) -> str:
         return (f"**Bạn xác nhận đổi lịch {a.get('appointment_id', '')} sang giờ mới nhé?**\n"
                 f"- Giờ mới bắt đầu: {_when(a.get('new_start', ''), '').split('–')[0]}\n\n"
                 "Trả lời **\"xác nhận\"** để đổi, hoặc cho mình biết nếu bạn muốn giữ lịch cũ.")
-    return (f"**Bạn chắc chắn muốn huỷ lịch hẹn {a.get('appointment_id', '')} chứ?**\n\n"
-            "Trả lời **\"xác nhận\"** để huỷ, hoặc \"không\" để giữ lịch.")
+    return (f"**Bạn chắc chắn muốn huỷ lịch hẹn {a.get('appointment_id', '')} chứ?**\n"
+            + (f"- Lý do: {a['reason']}\n" if (a.get("reason") or "").strip() else "")
+            + "\nTrả lời **\"xác nhận\"** để huỷ, hoặc \"không\" để giữ lịch.")
 
 
 def make_confirmation_middleware() -> HumanInTheLoopMiddleware:

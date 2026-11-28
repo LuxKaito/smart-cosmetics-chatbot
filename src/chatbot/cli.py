@@ -44,9 +44,15 @@ def chat(
     service = get_chat_service()
     print(f"Sẵn sàng · lớp tính năng: {', '.join(sorted(features())) or '(chỉ agent lõi)'} · model {settings.chat_model}")
     thread_id = thread or f"{customer or 'guest'}-{uuid.uuid4().hex[:8]}"
+    # Tool đặt lịch chuyển tiếp token khách cho cửa hàng: ký một token như BFF ký (cùng JWT_SECRET); chỉ được cửa hàng nhận
+    # khi JWT_SECRET / JWT_ISSUER / JWT_AUDIENCE trùng CHATBOT_JWT_* của backend.
+    token = None
+    if customer:
+        from chatbot.core.security import create_access_token
+        token = create_access_token(customer)
 
     def turn(question: str) -> None:
-        result = service.run_turn(question, customer, thread_id)
+        result = service.run_turn(question, customer, thread_id, customer_token=token)
         for call in result.tool_calls:
             print(f"  🔧 {call['name']}({json.dumps(call['args'], ensure_ascii=False)[:140]})")
         print(f"\n[{customer or 'khách vãng lai'}] ❓ {question}\n" + "=" * 90 + f"\n{result.answer}\n" + "=" * 90 + "\n")
@@ -64,62 +70,6 @@ def chat(
     if settings.langsmith_tracing:
         from langchain_core.tracers.langchain import wait_for_all_tracers
         wait_for_all_tracers()                           # lệnh ngắn: chờ gửi hết trace trước khi thoát
-
-
-@app.command("google-auth")
-def google_auth() -> None:
-    """Đăng nhập Google cho tài khoản shop — chạy MỘT LẦN, để đồng bộ lịch hẹn lên Google Calendar.
-
-    Trước đó: tạo OAuth client loại "Desktop app" trong Google Cloud Console (bật Google Calendar API), tải file JSON về
-    secrets/google/client_secret.json. Lệnh mở trình duyệt để chủ shop đăng nhập đúng email cửa hàng trong trang Cài đặt
-    (đọc qua BFF, SHOP_API_URL), lưu token vào secrets/google/token.json, tạo lịch phụ cho lịch hẹn.
-    Thư cho khách không đi qua tài khoản Google này: dịch vụ mail của cửa hàng gửi.
-    """
-    from google_auth_oauthlib.flow import InstalledAppFlow
-    from googleapiclient.discovery import build
-
-    from chatbot.booking.google_client import CALENDAR_API, CALENDAR_NAME, SCOPES
-    from chatbot.core import shop_settings
-
-    settings = get_settings()
-    cfg = settings.booking
-    if not cfg.oauth_client_file.exists():
-        sys.exit(f"Chưa có {cfg.oauth_client_file}. Tạo OAuth client 'Desktop app' rồi tải file JSON về đúng đường dẫn này.")
-    shop = shop_settings.current()
-    if shop is None or not shop.shop.email:
-        sys.exit(f"Chưa đọc được email cửa hàng từ {settings.shop_api_url}/shop (cài đặt cửa hàng). Bật BFF hoặc đặt SHOP_API_URL "
-                 "(chạy ngoài Docker: http://localhost:3300/api/v1) rồi chạy lại.")
-    shop_email = shop.shop.email
-    flow = InstalledAppFlow.from_client_secrets_file(str(cfg.oauth_client_file), SCOPES)
-    # access_type=offline + prompt=consent: luôn nhận refresh token để server tự làm mới, không phải đăng nhập lại
-    creds = flow.run_local_server(port=0, access_type="offline", prompt="consent", login_hint=shop_email)
-
-    email = build("oauth2", "v2", credentials=creds, cache_discovery=False).userinfo().get().execute().get("email", "")
-    if email.lower() != shop_email.lower():
-        sys.exit(f"Bạn vừa đăng nhập {email}, không phải tài khoản shop {shop_email}. "
-                 "Không lưu token — hãy chạy lại và chọn đúng tài khoản.")
-    cfg.token_file.parent.mkdir(parents=True, exist_ok=True)
-    cfg.token_file.write_text(creds.to_json(), encoding="utf-8")
-    print(f"✅ Đã lưu token của {email} -> {cfg.token_file}")
-
-    meta = cfg.token_file.with_name("calendar.json")
-    if cfg.calendar_id or meta.exists():
-        print("✅ Lịch đặt hẹn đã được cấu hình — giữ nguyên.")
-    else:
-        cal = build(*CALENDAR_API, credentials=creds, cache_discovery=False).calendars().insert(
-            body={"summary": CALENDAR_NAME, "timeZone": str(cfg.tz)}).execute()
-        meta.write_text(json.dumps({"calendar_id": cal["id"], "summary": CALENDAR_NAME}, ensure_ascii=False), encoding="utf-8")
-        print(f"✅ Đã tạo lịch '{CALENDAR_NAME}' trong Google Calendar của shop.")
-    print("Xong. MCP server đặt lịch sẽ tự đồng bộ Google Calendar (BOOKING_NOTIFY_MODE=auto).")
-
-
-@app.command("notify-retry")
-def notify_retry() -> None:
-    """Đồng bộ bù Google Calendar cho các lịch hẹn có calendar_status pending / failed (lịch đã xác nhận hoặc đã huỷ).
-    Thư cho khách không gửi lại ở đây: dòng outbox do ai-bridge của cửa hàng phát."""
-    from chatbot.booking.notify import retry_pending
-
-    print(f"đã đồng bộ {retry_pending()} lịch hẹn còn nợ Google Calendar")
 
 
 @app.command()

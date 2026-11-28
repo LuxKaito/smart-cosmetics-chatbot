@@ -11,7 +11,9 @@ from chatbot.agent.tools._shared import NEED_LOGIN, _cid, _mcp
 
 @tool
 def get_my_orders(runtime: ToolRuntime, limit: int = 5) -> str:
-    """Danh sách ĐƠN HÀNG gần nhất của chính khách đang đăng nhập: mã đơn, ngày đặt, trạng thái, tổng tiền, số món.
+    """Danh sách ĐƠN HÀNG gần nhất của chính khách đang đăng nhập: mã đơn, ngày đặt, trạng thái, tổng tiền, số món,
+    trạng thái thanh toán bằng tiếng Việt (`payment_status_label`; trống = đơn cũ chưa có dữ liệu) và `refund_note` nếu cửa hàng
+    đang hoàn tiền.
     Khách hỏi đã đặt BAO NHIÊU đơn -> trả lời theo cột total_orders (tổng mọi đơn), không đếm số dòng của danh sách.
 
     Args:
@@ -23,7 +25,8 @@ def get_my_orders(runtime: ToolRuntime, limit: int = 5) -> str:
 
 @tool
 def get_my_order_detail(order_id: str, runtime: ToolRuntime) -> str:
-    """Chi tiết MỘT đơn hàng của chính khách: trạng thái, địa chỉ giao, từng sản phẩm, số lượng, giá, phí, tổng.
+    """Chi tiết MỘT đơn hàng của chính khách: trạng thái, phương thức + trạng thái thanh toán (`payment_status_label`, tiếng
+    Việt), ghi chú hoàn tiền (`refund_note`), địa chỉ giao, từng sản phẩm, số lượng, giá, phí, tổng.
     Trả rỗng nếu mã đơn không thuộc khách này.
 
     Args:

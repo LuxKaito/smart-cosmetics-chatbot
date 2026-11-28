@@ -1,5 +1,5 @@
 """TẦNG 2 — small-talk soạn sẵn: chuyện phiếm quen thuộc, mặc cả, việc ngoài phạm vi, đơn hàng khi chưa bật tool đơn hàng
--> trả lời ngay, KHÔNG tốn request LLM. Chính sách cửa hàng: xem policy_guard."""
+-> trả lời ngay, KHÔNG tốn request LLM. Chính sách cửa hàng (giao hàng, voucher, đổi trả… trả lời bằng dữ liệu thật): xem policy_guard."""
 import logging
 import re
 from typing import Any
@@ -67,8 +67,9 @@ SMALLTALK_FAQ = [
         r".*(giam gia( cho (minh|toi|em|tui|e|chi|anh))? (duoc|them|chut|ti|xiu|nua)"
         r"|\bbot( cho (minh|toi|em|tui|e|chi|anh))? (chut|ti|xiu|it|gia|di|nua)\b"
         r"|re hon (duoc|chut)|(co )?discount (khong|duoc khong)|sale (them|khong)|thuong (lai|luong) gia|lay re|fix gia).*"),
-     "Khoản giá cả và khuyến mãi mình không có quyền quyết định nên không thể hứa hẹn được — bạn liên hệ CSKH để hỏi ưu đãi hiện có nhé. 🙏 "
-     "Còn nếu bạn cần **sản phẩm giá tốt trong ngân sách của mình**, cứ nói khoảng giá là mình lọc giúp ngay!"),
+     "Giá bán do {shop} niêm yết nên mình không tự giảm thêm được ạ. 🙏 Ưu đãi hiện có là các **voucher đang chạy** — bạn nhắn "
+     "\"có voucher nào không\" là mình xem giúp ngay. Còn nếu bạn cần **sản phẩm giá tốt trong ngân sách của mình**, cứ nói khoảng "
+     "giá là mình lọc giúp!"),
 ]
 
 # "Đơn hàng của tôi" — CẦN ĐĂNG NHẬP mới áp dụng (khách vãng lai hỏi "tôi đã mua gì/đơn của tôi" phải được LLM

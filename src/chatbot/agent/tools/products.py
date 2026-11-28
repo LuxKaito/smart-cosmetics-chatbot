@@ -177,7 +177,8 @@ def filter_products(
             "kiềm dầu", "làm dịu", "trắng răng", "chống nước", "lâu trôi"); tool tự đổi sang nhãn công dụng chuẩn của kho.
         brand: thương hiệu.
         origin: xuất xứ, ví dụ "Hàn Quốc", "Việt Nam", "Pháp".
-        price_segment: chính xác "Giá rẻ" (<150k) / "Tầm trung" (150k-500k) / "Giá cao" (>=500k).
+        price_segment: chính xác "Giá rẻ" / "Tầm trung" / "Giá cao" — một phần ba rẻ nhất / giữa / đắt nhất của chính catalog
+            (chỉ dùng khi khách nói "giá rẻ / tầm trung / cao cấp"; khách nêu số tiền thì dùng min_price / max_price).
         min_price: giá tối thiểu (VNĐ). max_price: giá tối đa (VNĐ). min_rating: đánh giá tối thiểu (0-5).
         size: quy cách khách nêu, ví dụ "10 miếng", "30ml" (khớp dung tích hoặc tên phân loại).
         max_volume: dung tích tối đa (ml hoặc g) khi khách nói "dưới 150ml" -> 150. Số ml / g / miếng KHÔNG phải giá.

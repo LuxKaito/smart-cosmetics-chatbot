@@ -81,10 +81,10 @@ def test_each_feature_adds_only_its_own_middleware():
 
 
 def test_tools_follow_the_feature_flags():
-    assert len(ALL_TOOLS) == 19 and [t.name for t in build_tools(FULL)] == [t.name for t in ALL_TOOLS]
-    assert len(build_tools(set())) == 12
-    assert [t.name for t in build_tools({"orders"})][12:] == ["get_my_orders", "get_my_order_detail"]
-    assert len(build_tools({"booking"})) == 17
+    assert len(ALL_TOOLS) == 20 and [t.name for t in build_tools(FULL)] == [t.name for t in ALL_TOOLS]
+    assert len(build_tools(set())) == 13 and build_tools(set())[-1].name == "get_shop_policies"
+    assert [t.name for t in build_tools({"orders"})][13:] == ["get_my_orders", "get_my_order_detail"]
+    assert len(build_tools({"booking"})) == 18
     for tool in ALL_TOOLS:                                              # không tool nào để LLM tự điền mã khách
         assert "customer_id" not in tool.args and "runtime" not in tool.args, tool.name
 

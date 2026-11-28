@@ -62,15 +62,11 @@ def test_feature_accessors_follow_the_settings():
     assert all(feature_flags.on(name) == (name in get_settings().features) for name in ALL_FEATURES)
 
 
-def test_booking_config_keeps_only_the_technical_part_and_live_depends_only_on_google(tmp_path):
-    cfg = _settings(booking_notify_mode="DRY_RUN  # không gọi Google").booking
-    assert cfg.notify_mode == "dry_run" and str(cfg.tz) == "Asia/Ho_Chi_Minh" and not cfg.live
-    assert cfg.token_file == REPO_ROOT / "secrets" / "google" / "token.json"
-    assert _settings(booking_notify_mode="live").booking.live                   # không còn phụ thuộc địa chỉ cửa hàng
-    token = tmp_path / "token.json"
-    assert not _settings(booking_notify_mode="auto", google_token_file=str(token)).booking.live
-    token.write_text("{}", encoding="utf-8")
-    assert _settings(booking_notify_mode="auto", google_token_file=str(token)).booking.live
+def test_booking_config_keeps_only_the_time_zone():
+    cfg = _settings().booking
+    assert str(cfg.tz) == "Asia/Ho_Chi_Minh" and set(vars(cfg)) == {"tz"}
+    for gone in ("booking_notify_mode", "booking_calendar_id", "google_oauth_client_file", "google_token_file"):
+        assert gone not in Settings.model_fields, gone                          # lịch hẹn và Google Calendar thuộc cửa hàng
     for gone in ("shop_name", "shop_address", "booking_open", "booking_consultants", "booking_verify_global_day", "demo_customer_ids"):
         assert gone not in Settings.model_fields, gone                          # giá trị nghiệp vụ nằm trong cài đặt cửa hàng
 

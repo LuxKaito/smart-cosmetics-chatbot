@@ -183,11 +183,13 @@ class ChatService:
         flush_memory()
 
     def run_turn(self, message: str, customer_id: str | None = None, thread_id: str | None = None, *,
-                 remember: bool = True) -> TurnResult:
+                 remember: bool = True, customer_token: str | None = None) -> TurnResult:
+        """`customer_token`: token khách mà BFF gửi kèm lượt này (tool đặt lịch chuyển tiếp nó cho cửa hàng); None khi chạy ngoài
+        HTTP (CLI, bộ đo) — tool đặt lịch khi đó báo phiên đăng nhập không hợp lệ."""
         agent = self.agent
         thread_id = thread_id or f"{customer_id or 'guest'}-{uuid.uuid4().hex[:8]}"
         config = self._config(thread_id, customer_id)
-        context = CustomerContext(customer_id=customer_id)
+        context = CustomerContext(customer_id=customer_id, customer_token=customer_token if customer_id else None)
         if not self._locks.claim(thread_id):
             raise AppError("THREAD_BUSY", THREAD_BUSY_REPLY, 409)
         try:
@@ -288,19 +290,22 @@ class ChatService:
             log.warning(f"🗂  không ghi được mục lục hội thoại ({type(exc).__name__}: {exc})")
 
     def stream_turn(self, message: str, *, owner: str, customer_id: str | None, thread_id: str | None = None,
-                    remember: bool = True, skin_analysis_id: str | None = None) -> Iterator[ChatEvent]:
+                    remember: bool = True, skin_analysis_id: str | None = None,
+                    customer_token: str | None = None) -> Iterator[ChatEvent]:
         """Một tin nhắn của khách -> luồng sự kiện. Thread đang dừng ở thẻ xác nhận thì tin nhắn là câu trả lời cho thẻ.
-        `skin_analysis_id`: tin nhắn do thẻ Phân tích da gửi — lưu kèm tin nhắn để `thread_view` dựng lại thẻ."""
+        `skin_analysis_id`: tin nhắn do thẻ Phân tích da gửi — lưu kèm tin nhắn để `thread_view` dựng lại thẻ.
+        `customer_token`: token khách của request (chỉ nằm trong runtime context của lượt, không vào state / prompt / log)."""
         return self._stream(owner, customer_id, thread_id, message=message, decision=None, remember=remember,
-                            extra={"skin_analysis_id": skin_analysis_id} if skin_analysis_id else {})
+                            extra={"skin_analysis_id": skin_analysis_id} if skin_analysis_id else {}, token=customer_token)
 
     def stream_decision(self, decision: str, message: str | None = None, *, owner: str, customer_id: str | None,
-                        thread_id: str) -> Iterator[ChatEvent]:
-        """Khách bấm nút trên thẻ xác nhận (`approve` | `reject`) -> luồng sự kiện của phần việc còn lại."""
+                        thread_id: str, customer_token: str | None = None) -> Iterator[ChatEvent]:
+        """Khách bấm nút trên thẻ xác nhận (`approve` | `reject`) -> luồng sự kiện của phần việc còn lại. Tool ghi chạy ở
+        lượt này nên cần token khách của CHÍNH request xác nhận."""
         d = {"type": "approve"} if decision == "approve" else reject_decision(message)
-        return self._stream(owner, customer_id, thread_id, message=message or "", decision=d, remember=False)
+        return self._stream(owner, customer_id, thread_id, message=message or "", decision=d, remember=False, token=customer_token)
 
-    def _stream(self, owner, customer_id, thread_id, *, message, decision, remember, extra=None) -> Iterator[ChatEvent]:
+    def _stream(self, owner, customer_id, thread_id, *, message, decision, remember, extra=None, token=None) -> Iterator[ChatEvent]:
         thread_id = thread_id or new_thread_id()
         key = thread_key(owner, thread_id)
         if not self._locks.claim(key):
@@ -311,7 +316,7 @@ class ChatService:
         # nhưng lượt vẫn chạy tới cùng (một thao tác ghi đã được duyệt không được bỏ dở nửa chừng).
         q: queue.Queue = queue.Queue()
         try:
-            threading.Thread(target=self._drive, name="chat-turn", args=(q, key, customer_id, thread_id, message, decision, remember, extra or {})).start()
+            threading.Thread(target=self._drive, name="chat-turn", args=(q, key, customer_id, thread_id, message, decision, remember, extra or {}, token)).start()
         except BaseException:
             self._locks.release(key)
             raise
@@ -321,12 +326,12 @@ class ChatService:
         while (item := q.get()) is not _DONE:
             yield item
 
-    def _drive(self, q: queue.Queue, key, customer_id, thread_id, message, decision, remember, extra) -> None:
+    def _drive(self, q: queue.Queue, key, customer_id, thread_id, message, decision, remember, extra, token=None) -> None:
         """Chạy lượt trong luồng riêng. Sự kiện kết thúc (`final` / `error`) chỉ được phát SAU khi đã trả quyền chạy của thread,
         nên khách nhận được nó là gửi tin kế tiếp được ngay."""
         ending = ChatEvent("error", {"code": "AGENT_ERROR", "message": ERROR_REPLY})
         try:
-            ending = self._turn(q, key, customer_id, thread_id, message, decision, remember, extra)
+            ending = self._turn(q, key, customer_id, thread_id, message, decision, remember, extra, token)
         except Exception as exc:                          # lỗi giữa chừng (kể cả model quá hạn) -> sự kiện `error`, không làm vỡ kết nối
             log.exception(f"lượt chat lỗi ({type(exc).__name__})")
         finally:
@@ -334,7 +339,7 @@ class ChatService:
             q.put(ending)
             q.put(_DONE)
 
-    def _turn(self, q: queue.Queue, key, customer_id, thread_id, message, decision, remember, extra) -> ChatEvent:
+    def _turn(self, q: queue.Queue, key, customer_id, thread_id, message, decision, remember, extra, token=None) -> ChatEvent:
         """Một lượt: đẩy các sự kiện trung gian vào `q`, trả về sự kiện kết thúc."""
         started = time.perf_counter()
         agent, config = self.agent, self._config(key, customer_id)
@@ -350,7 +355,7 @@ class ChatService:
         else:
             # Trường thêm (ví dụ skin_analysis_id) vào additional_kwargs của HumanMessage: không gửi cho model, chỉ để dựng lại trang.
             graph_input = {"messages": [{"role": "user", "content": message, **extra}]}
-        context = CustomerContext(customer_id=customer_id)
+        context = CustomerContext(customer_id=customer_id, customer_token=token if customer_id else None)
 
         with get_usage_metadata_callback() as usage_cb, collect_runs() as runs_cb:
             for part in agent.stream(graph_input, config, context=context, stream_mode=["updates", "custom"], version="v2"):

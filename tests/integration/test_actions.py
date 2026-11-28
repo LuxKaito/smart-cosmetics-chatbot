@@ -1,15 +1,13 @@
-"""Luồng đặt lịch phía agent, chạy THẬT qua MCP server (Google Calendar tắt) nhưng thay LLM bằng model kịch bản -> 0 request Gemini.
-MCP server là tiến trình con nên đọc cài đặt cửa hàng từ BFF thật (SHOP_API_URL).
-Kiểm: lọc tool theo ý định, khách vãng lai, thẻ xác nhận (approve / reject), customer_id lấy từ context.
+"""Luồng đặt lịch phía agent, chạy THẬT qua MCP server nhưng thay LLM bằng model kịch bản -> 0 request Gemini.
+MCP server là tiến trình con: gọi lịch hẹn của cửa hàng ở BFF thật (SHOP_API_URL) với token khách của lượt chat (tests/shop_booking.py).
+Kiểm: lọc tool theo ý định, khách vãng lai, thẻ xác nhận (approve / reject), danh tính khách lấy từ context.
 Chạy:  uv run pytest tests/integration/test_actions.py -q
 """
 import json
-import os
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any
 
-import psycopg
 import pytest
 from langchain.agents import create_agent
 from langchain.tools import tool
@@ -17,8 +15,7 @@ from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 from langgraph.checkpoint.memory import InMemorySaver
-
-os.environ["BOOKING_NOTIFY_MODE"] = "dry_run"          # không gọi Google Calendar; MCP server con thừa hưởng biến này
+from tests.shop_booking import appointments_of, cancel_all, token_for
 
 from chatbot.agent.context import CustomerContext
 from chatbot.agent.middleware.booking_login_guard import booking_login_guard
@@ -29,7 +26,6 @@ from chatbot.agent.tools.orders import ORDER_TOOLS
 from chatbot.chat.service import ChatService
 from chatbot.core.config import get_settings
 
-ADMIN_URI = get_settings().postgres_uri
 CFG = get_settings().booking
 CUSTOMER = "KH0007"
 DAY = (datetime.now(CFG.tz) + timedelta(days=4)).date().isoformat()
@@ -63,15 +59,11 @@ def _call(name, args, i=0):
 
 
 def _wipe():
-    with psycopg.connect(ADMIN_URI) as conn:                # dòng outbox của các lịch này xoá theo (ON DELETE CASCADE)
-        conn.execute("DELETE FROM appointments WHERE customer_id = %s", (CUSTOMER,))
+    cancel_all([CUSTOMER])
 
 
 def _appointments():
-    with psycopg.connect(ADMIN_URI) as conn:
-        return conn.execute("SELECT a.appointment_id, a.status, a.email_status, a.calendar_status, "
-                            "(SELECT count(*) FROM notification_outbox o WHERE o.appointment_id = a.appointment_id) "
-                            "FROM appointments a WHERE a.customer_id = %s", (CUSTOMER,)).fetchall()
+    return appointments_of(CUSTOMER)
 
 
 def _agent(script):
@@ -82,7 +74,8 @@ def _agent(script):
     service = ChatService(agent, config_tag="test")
 
     def chat(question, customer_id, thread_id, show_tools=False):
-        return service.run_turn(question, customer_id, thread_id).answer
+        return service.run_turn(question, customer_id, thread_id,
+                                customer_token=token_for(customer_id) if customer_id else None).answer
 
     return model, chat
 
@@ -136,9 +129,8 @@ def test_booking_waits_for_customer_confirmation_then_books_for_the_logged_in_cu
         assert _appointments() == []                                    # CHƯA ghi gì trước khi khách đồng ý
         answer = chat("xác nhận", CUSTOMER, "t-book-ok", show_tools=False)
         rows = _appointments()
-        assert len(rows) == 1 and rows[0][1] == "confirmed" and rows[0][2] in ("pending", "skipped")   # thư nằm trong outbox
-        assert rows[0][3] == "skipped" and rows[0][4] == 1                                          # lịch tắt; đúng một thư
-        assert rows[0][0] in answer and '"created": true' in answer
+        assert len(rows) == 1 and rows[0][1] == "confirmed"                       # lịch nằm ở dịch vụ booking của cửa hàng
+        assert rows[0][0] in answer and '"notification": {"email": ' in answer
     finally:
         _wipe()
 

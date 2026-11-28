@@ -26,54 +26,15 @@ ALL_FEATURES = ("rotate_keys", "checkpoint", "evaluator", "memory", "orders", "b
 _VERBATIM = {"neo4j_password", "google_api_key", "google_api_keys", "beeknoee_api_key", "postgres_uri", "postgres_ro_uri",
              "postgres_app_password", "langgraph_pg_uri", "redis_url", "booking_pg_uri", "langsmith_api_key", "jwt_secret",
              "r2_access_key_id", "r2_secret_access_key"}
-_LOWERCASE = {"gemini_thinking_level", "embedding_device", "booking_notify_mode", "app_env"}
-
-
-@dataclass(frozen=True)
-class Service:
-    code: str
-    name: str
-    minutes: int
-    prepare: tuple[str, ...] = ()       # "chuẩn bị trước buổi hẹn"
-
-
-SERVICES: dict[str, Service] = {
-    "soi_da": Service(
-        "soi_da", "Soi da & tư vấn chăm sóc da 1:1", 30,
-        ("Để mặt mộc hoặc trang điểm thật nhẹ để chuyên viên xem da chính xác hơn.",
-         "Mang theo (hoặc chụp ảnh) các sản phẩm bạn đang dùng.",
-         "Ghi lại những thành phần từng làm bạn kích ứng, nếu có."),
-    ),
-    "tu_van_routine": Service(
-        "tu_van_routine", "Tư vấn routine & sản phẩm cá nhân hoá", 45,
-        ("Nghĩ trước mục tiêu chăm da và khoảng ngân sách mỗi tháng.",
-         "Mang theo (hoặc chụp ảnh) các sản phẩm bạn đang dùng.",
-         "Ghi lại những thành phần từng làm bạn kích ứng, nếu có."),
-    ),
-}
+_LOWERCASE = {"gemini_thinking_level", "embedding_device", "app_env"}
 
 
 @dataclass(frozen=True)
 class BookingConfig:
-    """Phần kỹ thuật của đặt lịch (múi giờ, kết nối, Google Calendar) — lấy qua `get_settings().booking`.
-    Quy tắc nghiệp vụ (giờ nhận lịch, số chuyên viên, địa chỉ…) do admin sửa trên trang Cài đặt: xem chatbot.core.shop_settings."""
+    """Múi giờ dùng chung cho lịch hẹn, phân tích da, lịch sử mua — lấy qua `get_settings().booking`.
+    Lịch hẹn tư vấn là nghiệp vụ của dịch vụ `booking` của cửa hàng (chatbot gọi BFF `/internal/booking/*`, xem
+    chatbot.booking.shop_client); dịch vụ, giờ nhận lịch, số chuyên viên… do admin sửa trên trang Cài đặt (chatbot.core.shop_settings)."""
     tz: ZoneInfo
-    pg_uri: str
-
-    # Chỉ điều khiển Google Calendar (thư do dịch vụ mail của cửa hàng gửi): auto = có token Google thì đồng bộ lịch thật,
-    # chưa có thì bỏ qua; dry_run = không gọi Google; live = luôn gọi.
-    notify_mode: str
-    oauth_client_file: Path
-    token_file: Path
-    calendar_id: str                    # rỗng = đọc calendar.json nằm cạnh token
-
-    @property
-    def live(self) -> bool:
-        if self.notify_mode == "dry_run":
-            return False
-        if self.notify_mode == "live":
-            return True
-        return self.token_file.exists()
 
 
 class Settings(BaseSettings):
@@ -137,13 +98,11 @@ class Settings(BaseSettings):
     # Mặc định là BFF trên mạng Docker dùng chung cosmetics-chatbot-link; chạy ngoài Docker thì đặt http://localhost:3300/api/v1.
     shop_api_url: str = "http://bff:3300/api/v1"
 
-    # Đặt lịch tư vấn: phần kỹ thuật (quy tắc nghiệp vụ nằm trong cài đặt cửa hàng)
+    # Múi giờ của cửa hàng (lịch hẹn, phân tích da, lịch sử mua)
     booking_tz: str = "Asia/Ho_Chi_Minh"
+    # Kết nối của pool API (hội thoại, phân tích da, thẻ sản phẩm, tra khách) bằng role `booking_rw`. Tên giữ từ thời chatbot tự
+    # giữ lịch hẹn; từ migration 0014 role này không còn quyền nào trên lịch hẹn hay email / số điện thoại của khách.
     booking_pg_uri: str = "postgresql://booking_rw:booking_12345678@127.0.0.1:5433/smart_cosmetics"
-    booking_notify_mode: str = "auto"               # chỉ điều khiển Google Calendar: auto | dry_run | live
-    booking_calendar_id: str = ""
-    google_oauth_client_file: str = "secrets/google/client_secret.json"     # tương đối so với gốc repo
-    google_token_file: str = "secrets/google/token.json"
 
     # Ứng dụng (FastAPI + Next.js)
     # Chỉ đúng giá trị "dev" mới cho phép chạy tạm khi thiếu checkpointer bền; mọi giá trị khác là môi trường thật.
@@ -236,11 +195,7 @@ class Settings(BaseSettings):
 
     @cached_property
     def booking(self) -> BookingConfig:
-        return BookingConfig(
-            tz=ZoneInfo(self.booking_tz), pg_uri=self.booking_pg_uri, notify_mode=self.booking_notify_mode,
-            oauth_client_file=REPO_ROOT / self.google_oauth_client_file, token_file=REPO_ROOT / self.google_token_file,
-            calendar_id=self.booking_calendar_id,
-        )
+        return BookingConfig(tz=ZoneInfo(self.booking_tz))
 
 
 @lru_cache

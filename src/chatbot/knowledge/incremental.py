@@ -8,6 +8,10 @@ cạnh thuộc tính đi ra từ chính sản phẩm đó mà dữ liệu nguồ
 
 Chạy lại bao nhiêu lần cũng cho cùng kết quả: mọi bước là MERGE / SET theo dữ liệu nguồn hiện tại.
 
+Phân khúc giá: dùng ĐÚNG ngưỡng (P33 / P66 của catalog) mà lần build-kg gần nhất đã lưu trên node PriceSegment, để sản phẩm sửa
+giá / sản phẩm mới được xếp cùng thang với phần còn lại. Đồ thị dựng bằng bản cũ chưa có ngưỡng thì tính từ giá của catalog
+đang bán trong PostgreSQL (lần build-kg sau sẽ lưu ngưỡng).
+
 Sản phẩm ngừng kinh doanh (`is_active = false`): đồ thị không có khái niệm is_active — mọi truy vấn gợi ý (cypher/products.py,
 cypher/personal.py, cypher/skin.py, retriever.py) chỉ lọc `coalesce(p.in_stock, true)`, nên ở đây ép `in_stock = false`
 (Product.text theo đó ghi "Tình trạng: tạm hết hàng"). Lưu ý: build-kg không đọc is_active, nên lần dựng lại toàn bộ sau đó sẽ
@@ -24,10 +28,15 @@ from psycopg.rows import dict_row
 
 from chatbot.core.config import get_settings
 from chatbot.knowledge.graph_build import (
+    PRICE_SEGMENT_NAMES,
     PRODUCT_ATTRIBUTE_RELS,
     PRODUCT_FIELDS,
     PRODUCT_PROPERTY_KEYS,
+    READ_PRICE_BOUNDS,
+    PriceBounds,
+    bounds_from_segments,
     load_documents,
+    price_bounds,
     product_to_graph_document,
     read_products,
 )
@@ -96,9 +105,24 @@ def read_rows(product_ids: list[str], database_url: str | None = None) -> list[d
         return read_products(cur, product_ids, [*PRODUCT_FIELDS, "is_active"])
 
 
-def _graph_row(row: dict) -> tuple[dict, object]:
+def read_catalog_prices() -> list[float]:
+    """Giá bán của mọi sản phẩm đang kinh doanh (dự phòng khi đồ thị chưa lưu ngưỡng phân khúc)."""
+    with psycopg.connect(get_settings().postgres_uri) as conn:
+        return [r[0] for r in conn.execute("SELECT sale_price FROM products WHERE is_active AND sale_price > 0").fetchall()]
+
+
+def current_price_bounds(graph, price_reader: Callable[[], list[float]] | None = None) -> PriceBounds | None:
+    """Ngưỡng phân khúc giá của lần build-kg gần nhất (lưu trên node PriceSegment); chưa có thì tính từ catalog."""
+    stored = bounds_from_segments(graph.query(READ_PRICE_BOUNDS, params={"names": list(PRICE_SEGMENT_NAMES)}))
+    if stored is not None:
+        return stored
+    log.warning("sync-kg: đồ thị chưa lưu ngưỡng phân khúc giá — tính từ giá catalog trong PostgreSQL")
+    return price_bounds((price_reader or read_catalog_prices)())
+
+
+def _graph_row(row: dict, bounds: PriceBounds | None = None) -> tuple[dict, object]:
     """(tham số cho các truy vấn ở trên, GraphDocument của build-kg) cho một dòng products."""
-    doc = product_to_graph_document(row)
+    doc = product_to_graph_document(row, bounds)
     product = doc.nodes[0]
     if not row.get("is_active", True):
         product.properties["in_stock"] = False           # ngừng kinh doanh = không gợi ý (truy vấn gợi ý lọc in_stock)
@@ -119,13 +143,15 @@ def _defaults(graph, embeddings):
 
 
 def sync_products(product_ids: list[str], *, graph=None, embeddings=None,
-                  reader: Callable[[list[str]], list[dict]] | None = None) -> dict:
+                  reader: Callable[[list[str]], list[dict]] | None = None,
+                  price_reader: Callable[[], list[float]] | None = None) -> dict:
     """Đồng bộ các sản phẩm `product_ids` từ PostgreSQL sang Neo4j, không xoá đồ thị.
 
     Trả về `{"updated": n, "deactivated": n, "missing": [...]}`: `updated` = sản phẩm đang kinh doanh đã ghi lại,
     `deactivated` = sản phẩm `is_active = false` đã ghi lại với in_stock = false, `missing` = mã không có trong PostgreSQL
     (không đụng tới đồ thị). updated + deactivated + len(missing) = số mã khác nhau đã gửi.
     `graph` / `embeddings` / `reader` mặc định là kết nối dùng chung, model embedding dùng chung và `read_rows`; test truyền đồ giả.
+    `price_reader`: giá catalog khi đồ thị chưa lưu ngưỡng phân khúc (mặc định đọc PostgreSQL).
     Lỗi `ProductNameConflict` (409 ở API) được ném TRƯỚC khi ghi bất cứ gì."""
     ids = list(dict.fromkeys(product_ids))
     if len(ids) > MAX_PRODUCTS:
@@ -139,8 +165,6 @@ def sync_products(product_ids: list[str], *, graph=None, embeddings=None,
         return result
 
     graph, embeddings = _defaults(graph, embeddings)
-    pairs = [_graph_row(r) for r in rows]
-    params, docs = [p for p, _ in pairs], [d for _, d in pairs]
 
     # Kiểm tra trước khi ghi: vector index phải có sẵn và cùng số chiều với model (index do build-kg tạo; ở đây không bao giờ
     # xoá / tạo lại index), và không tên mới nào đụng node khác.
@@ -150,6 +174,10 @@ def sync_products(product_ids: list[str], *, graph=None, embeddings=None,
     model_dim = len(embeddings.embed_query("kem dưỡng ẩm cho da khô"))
     if model_dim != index_dim:
         raise RuntimeError(f"Model embedding {model_dim} chiều nhưng vector index {index_dim} chiều — cần dựng lại bằng build-kg.")
+
+    bounds = current_price_bounds(graph, price_reader)
+    pairs = [_graph_row(r, bounds) for r in rows]
+    params, docs = [p for p, _ in pairs], [d for _, d in pairs]
 
     with _lock:
         conflicts = graph.query(FIND_NAME_CONFLICTS, params={"rows": params})

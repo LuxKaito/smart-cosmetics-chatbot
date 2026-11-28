@@ -9,8 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from chatbot.booking.service import BookingError
-from chatbot.core.errors import AppError, http_status
+from chatbot.core.errors import AppError
 
 log = logging.getLogger(__name__)
 
@@ -27,10 +26,6 @@ def register_exception_handlers(app: FastAPI) -> None:
     async def app_error(request: Request, exc: AppError):
         headers = {"WWW-Authenticate": "Bearer"} if exc.status_code == 401 else None
         return JSONResponse(_body(exc.code, exc.message, exc.details), status_code=exc.status_code, headers=headers)
-
-    @app.exception_handler(BookingError)
-    async def booking_error(request: Request, exc: BookingError):
-        return JSONResponse(_body(exc.code, exc.message), status_code=http_status(exc.code))
 
     @app.exception_handler(StarletteHTTPException)
     async def http_error(request: Request, exc: StarletteHTTPException):

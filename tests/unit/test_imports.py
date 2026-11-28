@@ -20,12 +20,12 @@ from chatbot.knowledge.client import embedding_dim, get_embeddings, get_graph, g
 from chatbot.llm.factory import get_llm
 from chatbot.llm.key_pool import _pools
 from chatbot.mcp.client import _clients
-from chatbot.mcp_servers.booking.server import _svc
+from chatbot.booking.shop_client import booking_client
 from chatbot.memory.queries import ensure_memory_schema
 from chatbot.memory.writer import _extractors
 import chatbot.db.checkpointer as checkpointer
 cached = [get_agent, get_chat_service, _memory_pool, get_graph, get_embeddings, embedding_dim, get_vector_store, get_llm,
-          _svc, ensure_memory_schema, _extractors]
+          booking_client, ensure_memory_schema, _extractors]
 created = [f.__name__ for f in cached if f.cache_info().currsize]
 assert not created, created
 assert not _clients and not _pools and checkpointer._saver is None
@@ -37,7 +37,7 @@ print("lazy-ok")
 def test_package_has_the_expected_modules():
     for name in ("chatbot.core.config", "chatbot.agent.builder", "chatbot.chat.service", "chatbot.knowledge.client",
                  "chatbot.knowledge.indexing", "chatbot.memory.writer", "chatbot.evaluator.service", "chatbot.db.checkpointer",
-                 "chatbot.booking.service", "chatbot.mcp.client", "chatbot.mcp_servers.booking.server", "chatbot.cli"):
+                 "chatbot.booking.shop_client", "chatbot.booking.views", "chatbot.mcp.client", "chatbot.mcp_servers.booking.server", "chatbot.cli"):
         assert name in MODULES
 
 

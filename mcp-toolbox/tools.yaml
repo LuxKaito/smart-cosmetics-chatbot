@@ -27,7 +27,8 @@ type: postgres-sql
 source: smart-cosmetics-pg
 description: >
   Danh sách đơn hàng gần nhất của MỘT khách hàng (mã khách do hệ thống cung cấp, không hỏi khách):
-  mã đơn, ngày đặt, trạng thái, kênh, phương thức thanh toán, tổng tiền, số món; total_orders = tổng số đơn của khách
+  mã đơn, ngày đặt, trạng thái, kênh, phương thức thanh toán, trạng thái thanh toán (payment_status_label, tiếng Việt; trống
+  = đơn cũ chưa có dữ liệu), ghi chú hoàn tiền (refund_note), tổng tiền, số món; total_orders = tổng số đơn của khách
   (mọi thời gian, kể cả đơn ngoài danh sách).
 parameters:
   - name: customer_id
@@ -39,6 +40,14 @@ parameters:
     default: 5
 statement: |
   SELECT order_id, order_date, status, channel, payment_method, total, item_count, voucher_code,
+         CASE payment_status
+           WHEN 'PAID' THEN 'Đã thanh toán'
+           WHEN 'PENDING' THEN 'Chờ chuyển khoản'
+           WHEN 'UNPAID' THEN CASE WHEN payment_method = 'COD' THEN 'Thanh toán khi nhận hàng (COD)' ELSE 'Chưa thanh toán' END
+           WHEN 'FAILED' THEN 'Quá hạn / thanh toán không thành công'
+           WHEN 'CANCELLED' THEN 'Đã huỷ thanh toán'
+         END AS payment_status_label,
+         CASE WHEN refund_required THEN 'Đơn đã huỷ sau khi bạn thanh toán: cửa hàng đang xử lý hoàn tiền.' END AS refund_note,
          COUNT(*) OVER () AS total_orders  -- tính trước LIMIT
   FROM orders
   WHERE customer_id = $1
@@ -50,7 +59,8 @@ name: get_order_detail
 type: postgres-sql
 source: smart-cosmetics-pg
 description: >
-  Chi tiết một đơn hàng của chính khách (kèm từng sản phẩm, số lượng, đơn giá). Trả rỗng nếu đơn không thuộc khách.
+  Chi tiết một đơn hàng của chính khách (kèm từng sản phẩm, số lượng, đơn giá, phương thức và trạng thái thanh toán bằng
+  tiếng Việt, ghi chú hoàn tiền nếu có). Trả rỗng nếu đơn không thuộc khách.
 parameters:
   - name: order_id
     type: string
@@ -59,7 +69,16 @@ parameters:
     type: string
     description: Mã khách hàng đang đăng nhập.
 statement: |
-  SELECT o.order_id, o.order_date, o.status, o.shipping_address, o.subtotal, o.discount, o.shipping_fee, o.total,
+  SELECT o.order_id, o.order_date, o.status, o.payment_method,
+         CASE o.payment_status
+           WHEN 'PAID' THEN 'Đã thanh toán'
+           WHEN 'PENDING' THEN 'Chờ chuyển khoản'
+           WHEN 'UNPAID' THEN CASE WHEN o.payment_method = 'COD' THEN 'Thanh toán khi nhận hàng (COD)' ELSE 'Chưa thanh toán' END
+           WHEN 'FAILED' THEN 'Quá hạn / thanh toán không thành công'
+           WHEN 'CANCELLED' THEN 'Đã huỷ thanh toán'
+         END AS payment_status_label,
+         CASE WHEN o.refund_required THEN 'Đơn đã huỷ sau khi bạn thanh toán: cửa hàng đang xử lý hoàn tiền.' END AS refund_note,
+         o.shipping_address, o.subtotal, o.discount, o.shipping_fee, o.total,
          oi.product_id, oi.product_name, oi.quantity, oi.unit_price, oi.line_total
   FROM orders o
   JOIN order_items oi ON oi.order_id = o.order_id

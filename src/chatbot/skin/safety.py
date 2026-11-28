@@ -21,7 +21,7 @@ BUNDLED_DIR = Path(__file__).resolve().parents[3] / "models" / "skin"
 
 class UnsafeImageError(Exception):
     code = "unsafe_image"
-    message = ("Ảnh này không phù hợp nên LuxBerry xin phép không phân tích. Bạn gửi giúp mình ảnh chụp da mặt (nhìn thẳng, "
+    message = ("Ảnh này không phù hợp nên mình xin phép không phân tích. Bạn gửi giúp mình ảnh chụp da mặt (nhìn thẳng, "
                "nghiêng hoặc cận vùng có mụn) để mình tư vấn nhé.")
 
 

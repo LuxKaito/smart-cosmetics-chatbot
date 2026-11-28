@@ -52,6 +52,8 @@ PRODUCT_TOOLS = {"recommend_for_me", "filter_products", "suggest_complementary_p
                  "get_my_orders", "get_my_order_detail",
                  # routine đã lưu lúc soi da cũng là dữ liệu sản phẩm thật (tên + giá) lấy từ graph
                  "get_my_skin_profile"}
+# Thông tin cửa hàng (phí ship, mức giảm của voucher): chỉ làm căn cứ cho ĐÚNG các số tiền tool đó trả về, không cho sản phẩm.
+SHOP_INFO_TOOLS = {"get_shop_policies"}
 GROUNDING_NUDGE = ("Lượt này bạn CHƯA gọi tool nào nhưng câu trả lời lại nêu tên/giá sản phẩm hoặc kết luận 'không có' — không được bịa. "
                    "Hãy gọi tool phù hợp (recommend_for_me / filter_products / suggest_complementary_products / build_my_routine / "
                    "search_products_semantic / get_product_details) rồi mới trả lời dựa trên kết quả tool.")
@@ -59,6 +61,14 @@ GROUNDING_NUDGE = ("Lượt này bạn CHƯA gọi tool nào nhưng câu trả l
 
 def _product_tool_called_this_turn(messages) -> bool:
     return any(getattr(m, "name", "") in PRODUCT_TOOLS for m in _turn_tool_messages(messages))
+
+
+def _prices_from_shop_info(text: str, messages) -> bool:
+    """Mọi số tiền trong câu trả lời đều có trong kết quả get_shop_policies của lượt (phí ship, ngưỡng freeship, voucher)."""
+    if not any(getattr(m, "name", "") in SHOP_INFO_TOOLS for m in _turn_tool_messages(messages)):
+        return False
+    known = _tool_numbers_this_turn(messages)
+    return all(int(re.sub(r"[.,]", "", re.match(r"[\d.,]+", x).group(0))) in known for x in PRICE_CLAIM.findall(text))
 
 
 def _tool_text_this_turn(messages) -> str:
@@ -97,7 +107,7 @@ def _ungrounded_product_claim(msg, request) -> bool:
     if PLACEHOLDER.search(text):
         return True
     if not _product_tool_called_this_turn(request.messages):
-        if PRICE_CLAIM.search(text):
+        if PRICE_CLAIM.search(text) and not _prices_from_shop_info(text, request.messages):
             return True
         if POSITIVE_STOCK_CLAIM.search(text) and not CLARIFY_QUESTION.search(text):   # hỏi lại nhu cầu thì chưa cần tra
             return True
@@ -326,9 +336,12 @@ def _grouped_short_names(msg) -> bool:
 
 
 NOT_PROMISED = re.compile(r"(khong|chua) (the |co |duoc )?(\w+ )?$")       # "mình không thể cam kết ..." không phải cam kết
+# Giao hàng, đổi trả, thanh toán, freeship: get_shop_policies trả dữ liệu thật của cửa hàng; model diễn đạt lại ("giao trong 1–2
+# ngày" thay cho "giao khoảng 1–2 ngày") nên không so từng chữ khi lượt này đã gọi tool đó. Cam kết chính hãng, hoá đơn vẫn bị bắt.
+SHOP_DATA_CLAIM = re.compile(r"giao|nhan hang|van chuyen|ship|ngay|mien phi|freeship|doi tra|hoan tien|thanh toan|cod")
 POLICY_NUDGE = ("Bạn vừa tự nêu chính sách / cam kết của cửa hàng («{said}») trong khi dữ liệu của bạn KHÔNG có thông tin đó. Viết lại câu "
-                "trả lời: bỏ hẳn nội dung đó; với phần khách hỏi về chính sách (chính hãng, hoá đơn, giao hàng, đổi trả, thanh toán, ưu "
-                "đãi, địa chỉ), nói rằng bạn chưa nắm và mời khách liên hệ CSKH. Các phần khác giữ nguyên.")
+                "trả lời: bỏ hẳn nội dung đó; với giao hàng, đổi trả, thanh toán, voucher thì gọi get_shop_policies và nói đúng kết quả; "
+                "với phần khác (chính hãng, hoá đơn), nói rằng bạn chưa nắm và mời khách liên hệ CSKH. Các phần khác giữ nguyên.")
 
 
 def _invented_policy(msg, request) -> str | None:
@@ -337,7 +350,10 @@ def _invented_policy(msg, request) -> str | None:
         return None
     answer = _norm_vi(msg.text)
     known = _norm_vi((request.system_message.text if request.system_message else "") + " " + _tool_text_this_turn(request.messages))
+    shop_data = any(getattr(m, "name", "") == "get_shop_policies" for m in _turn_tool_messages(request.messages))
     for m in INVENTED_POLICY.finditer(answer):
+        if shop_data and SHOP_DATA_CLAIM.search(m.group(0)):
+            continue
         if m.group(0) not in known and not NOT_PROMISED.search(answer[max(0, m.start() - 24):m.start()]):
             return m.group(0)
     return None

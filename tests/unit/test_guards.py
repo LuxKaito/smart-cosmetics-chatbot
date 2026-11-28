@@ -120,7 +120,9 @@ def test_canned_group_count_and_brand():
     assert len(SMALLTALK) + len(SMALLTALK_FAQ) == 22              # chính sách cửa hàng nằm ở policy_guard
     group, reply = _smalltalk_reply("chào", True)
     assert group == "chào hỏi" and "LuxBerry Beauty" in reply and "{shop}" not in reply    # tên lấy từ cài đặt cửa hàng
-    assert sum("{shop}" in r for r in CANNED_REPLIES) == 4
+    assert sum("{shop}" in r for r in CANNED_REPLIES) == 5
+    _, bargain = _smalltalk_reply("giảm giá được không", True)
+    assert "voucher" in bargain and "CSKH" not in bargain                    # ưu đãi có dữ liệu thật: không đẩy sang CSKH
 
 
 @pytest.mark.parametrize("text", [
@@ -574,14 +576,48 @@ def _appended(question, answer, customer_id=None):
 
 
 @pytest.mark.parametrize("text", [
-    "phí ship bao nhiêu", "shop có ship COD không", "có mã giảm giá không", "đổi trả thế nào", "giờ mở cửa", "freeship ko ạ",
-    "có giao nhanh trong ngày ko shop", "thường thì bao lâu mới giao tới", "mua hàng có xuất hoá đơn đỏ ko shop",
-    "mua có được tặng sample ko shop", "Shop có gói quà giúp không?", "shop uy tín không", "hàng auth ko shop", "hàng giả không",
-    "shop bán hàng thật hay fake vậy", "sp co tem chong hang gia khong", "date mới ko shop", "hsd bao lâu ạ",
+    "mua hàng có xuất hoá đơn đỏ ko shop", "mua có được tặng sample ko shop", "Shop có gói quà giúp không?", "shop uy tín không",
+    "hàng auth ko shop", "hàng giả không", "shop bán hàng thật hay fake vậy", "sp co tem chong hang gia khong", "date mới ko shop",
+    "hsd bao lâu ạ", "có trả góp không shop",
 ])
-def test_store_policy_questions_get_a_canned_reply_that_sends_the_customer_to_support(text):
+def test_questions_without_shop_data_get_a_canned_reply_that_sends_the_customer_to_support(text):
     reply = _policy(text)
     assert reply and ("CSKH" in reply) and not any(ch.isdigit() for ch in reply)        # không số ngày, không phí
+
+
+@pytest.mark.parametrize("text, must", [
+    ("phí ship bao nhiêu", ["30.000đ", "50.000đ", "500.000đ", "1–2 ngày", "3–5 ngày"]),
+    ("freeship ko ạ", ["Miễn phí giao hàng", "500.000đ"]),
+    ("thường thì bao lâu mới giao tới", ["1–2 ngày", "3–5 ngày"]),
+    ("có giao nhanh trong ngày ko shop", ["1–2 ngày"]),
+    ("có mã giảm giá không", ["LUX10", "giảm 10% (tối đa 50.000đ)", "300.000đ", "31/12/2026", "còn 88 lượt", "FREESHIP30"]),
+    ("shop có voucher gì không", ["LUX10", "trang Khuyến mãi"]),
+    ("đổi trả thế nào", ["Chính sách đổi trả", "7 ngày", "Điều kiện đổi trả"]),
+    ("shop có ship COD không", ["COD", "chuyển khoản"]),
+    ("giờ mở cửa", ["08:00 - 22:00", "19006750"]),
+    ("hotline của shop là gì", ["19006750"]),
+])
+def test_shop_questions_with_real_data_are_answered_from_that_data(text, must):
+    reply = _policy(text)
+    assert reply and all(m in reply for m in must), reply
+    assert "CSKH của" not in reply                                           # có dữ liệu: không đẩy sang CSKH
+
+
+def test_an_empty_voucher_list_says_there_is_none_and_missing_data_says_so(monkeypatch):
+    from chatbot.core import shop_content
+
+    monkeypatch.setattr(shop_content, "vouchers", lambda: ())
+    assert "chưa có voucher" in _policy("có mã giảm giá không")
+    monkeypatch.setattr(shop_content, "vouchers", lambda: None)
+    reply = _policy("có mã giảm giá không")
+    assert "chưa lấy được" in reply and "LUX10" not in reply
+    monkeypatch.setattr(shop_content, "return_policy", lambda: None)
+    assert "chưa lấy được" in _policy("đổi trả thế nào")
+
+
+def test_two_topics_in_one_short_question_get_both_answers_and_one_closing_question():
+    reply = _policy("phí ship bao nhiêu, đổi trả thế nào")
+    assert "30.000đ" in reply and "7 ngày" in reply and reply.count("Bạn cần mình tư vấn thêm") == 1
 
 
 @pytest.mark.parametrize("text, customer", [
@@ -600,10 +636,36 @@ def test_product_and_own_order_questions_are_not_swallowed_by_the_policy_reply(t
 def test_mixed_question_keeps_the_model_answer_and_code_appends_the_policy_part():
     answer = "Mình gợi ý **Kem Chống Nắng A** giá 250.000đ nhé."
     out = _appended("Gợi ý kem chống nắng dưới 300k, với lại phí ship bao nhiêu ạ", answer)
-    assert out.startswith(answer) and "CSKH" in out
+    assert out.startswith(answer) and "30.000đ" in out and "Bạn cần mình tư vấn thêm" not in out
     assert _appended("Gợi ý kem chống nắng dưới 300k", answer) is None
-    assert _appended("Kem chống nắng này phí ship bao nhiêu", answer + " Phí ship bạn hỏi CSKH giúp mình nhé.") is None      # đã nói rồi
+    assert _appended("Kem chống nắng này phí ship bao nhiêu", answer + " Phí ship nội thành là 30.000đ.") is None      # đã nói rồi
     assert _appended("Phí ship của đơn DH000901 là bao nhiêu?", "Phí vận chuyển của đơn là 25.000đ.", ME) is None
+    out = _appended("sữa rửa mặt cho da dầu loại nào ok, mua có xuất hoá đơn ko", answer)
+    assert "CSKH" in out                                                       # chủ đề chưa có dữ liệu vẫn mời liên hệ CSKH
+
+
+def test_no_note_is_appended_when_the_model_already_looked_the_policy_up():
+    from langchain.messages import ToolMessage
+
+    from chatbot.agent.middleware.policy_guard import policy_guard
+
+    answer = "Mình gợi ý **Kem Chống Nắng A** giá 250.000đ; đơn từ 500.000đ được giao miễn phí."
+    state = {"messages": [HumanMessage("Gợi ý kem chống nắng dưới 300k, với lại phí ship bao nhiêu ạ"),
+                          ToolMessage("Phí giao hàng ...", tool_call_id="t1", name="get_shop_policies"), AIMessage(answer, id="a1")]}
+    assert policy_guard.after_agent(state, SimpleNamespace(context=CustomerContext())) is None
+
+
+def test_the_policy_tool_reads_real_data_for_each_topic(monkeypatch):
+    from chatbot.agent.tools.shop import get_shop_policies
+    from chatbot.core import shop_content, shop_settings
+
+    assert "30.000đ" in get_shop_policies.invoke({"topic": "giao_hang"}) and "LUX10" in get_shop_policies.invoke({"topic": "khuyen_mai"})
+    everything = get_shop_policies.invoke({})
+    assert all(x in everything for x in ("30.000đ", "LUX10", "7 ngày", "COD", "19006750"))
+    monkeypatch.setattr(shop_settings, "current", lambda: None)
+    monkeypatch.setattr(shop_content, "vouchers", lambda: None)
+    out = get_shop_policies.invoke({"topic": "giao_hang"})
+    assert "CHƯA đọc được" in out and "30.000" not in out
 
 
 def test_shop_address_comes_from_the_shop_settings_not_from_the_model():
@@ -676,3 +738,21 @@ def test_a_question_about_scars_is_routed_to_the_scar_label_filter():
     assert SCAR_QUERY.search("có kem nào trị sẹo rỗ không") and SCAR_QUERY.search("seo lom dung gi")
     assert not SCAR_QUERY.search("serum mờ thâm cho da dầu") and not SCAR_QUERY.search("tối ưu seo website")
 
+
+
+def test_a_shop_policy_lookup_grounds_only_its_own_amounts_not_products():
+    from types import SimpleNamespace
+
+    from langchain_core.messages import ToolMessage
+
+    from chatbot.agent.middleware.grounding_guard import _invented_policy, _ungrounded_product_claim
+
+    tool = ToolMessage("Phí giao hàng của LuxBerry Beauty: khu vực Hồ Chí Minh 30.000đ, giao khoảng 1–2 ngày; các tỉnh / thành "
+                       "khác 50.000đ, giao khoảng 3–5 ngày. **Miễn phí giao hàng** cho đơn từ 500.000đ.",
+                       tool_call_id="t1", name="get_shop_policies")
+    req = SimpleNamespace(messages=[HumanMessage("phí ship bao nhiêu"), tool], system_message=None)
+    fine = AIMessage("Phí ship nội thành 30.000đ, giao trong 1-2 ngày; đơn từ 500.000đ được miễn phí giao hàng.")
+    assert not _ungrounded_product_claim(fine, req) and _invented_policy(fine, req) is None
+    invented = AIMessage("Phí ship 30.000đ. Bạn thử **Kem Chống Nắng Sunplay Super Block 70g** giá 99.000đ nhé.")
+    assert _ungrounded_product_claim(invented, req)                         # giá / sản phẩm không có trong tool nào
+    assert _ungrounded_product_claim(AIMessage("Phí ship toàn quốc 45.000đ."), req)    # số tiền tự bịa

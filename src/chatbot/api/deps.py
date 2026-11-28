@@ -9,11 +9,10 @@ from fastapi import Depends, Path, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from psycopg_pool import ConnectionPool
 
-from chatbot.booking.service import BookingService
 from chatbot.chat.service import THREAD_BUSY_REPLY, ChatService
 from chatbot.core.config import Settings, get_settings
 from chatbot.core.errors import AppError
-from chatbot.core.security import identity_from_token, is_service_token, is_staff_token, verify_token
+from chatbot.core.security import identity_from_token, is_service_token, verify_token
 from chatbot.schemas.chat import THREAD_ID_PATTERN
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]
@@ -23,16 +22,11 @@ def get_chat_service(request: Request) -> ChatService:
     return request.state.chat_service
 
 
-def get_booking(request: Request) -> BookingService:
-    return request.state.booking
-
-
 def get_pool(request: Request) -> ConnectionPool:
     return request.state.pool
 
 
 ChatServiceDep = Annotated[ChatService, Depends(get_chat_service)]
-BookingDep = Annotated[BookingService, Depends(get_booking)]
 PoolDep = Annotated[ConnectionPool, Depends(get_pool)]
 
 # Token Bearer do BFF của cửa hàng ký. auto_error=False: thiếu token thì ta tự trả lỗi `{code, message}` thay vì `{detail}` mặc định.
@@ -42,6 +36,11 @@ _bearer = HTTPBearer(auto_error=False)
 def bearer_token(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)]) -> str | None:
     """Chuỗi token trong `Authorization: Bearer …`; thiếu header hoặc khác kiểu Bearer -> None."""
     return credentials.credentials if credentials else None
+
+
+# Token thô của request (đã được `current_identity` kiểm chữ ký trong cùng request): tool đặt lịch chuyển tiếp nguyên token này cho
+# cửa hàng. Không ghi log, không đưa vào state hay prompt — chỉ vào `CustomerContext.customer_token` của lượt chạy.
+TokenDep = Annotated[str | None, Depends(bearer_token)]
 
 
 @dataclass(frozen=True)
@@ -83,16 +82,6 @@ def require_service(token: Annotated[str | None, Depends(bearer_token)]) -> str:
 ServiceDep = Annotated[str, Depends(require_service)]
 
 
-def require_staff(token: Annotated[str | None, Depends(bearer_token)]) -> str:
-    """`sub` của token nhân viên cửa hàng (`role: "staff"`, ví dụ `staff:42`) cho các route /staff/*.
-    Thiếu token / token sai -> 401; token của khách, khách vãng lai hay token dịch vụ -> 403."""
-    claims = _checked(token, verify_token)
-    if not is_staff_token(claims):
-        raise AppError("FORBIDDEN", "Chỉ nhân viên cửa hàng được dùng chức năng này.", 403)
-    return claims["sub"]
-
-
-StaffDep = Annotated[str, Depends(require_staff)]
 
 
 def require_customer(identity: IdentityDep) -> str:

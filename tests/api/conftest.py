@@ -1,21 +1,21 @@
 """Bộ test API: ứng dụng thật (lifespan chạy) + model kịch bản + InMemorySaver -> 0 request Gemini.
 
-PostgreSQL / Neo4j / Redis / MCP đặt lịch là dịch vụ THẬT (docker compose); Google Calendar luôn tắt (tests/conftest.py), thư
-lịch hẹn chỉ là dòng `notification_outbox`. MCP server đặt lịch là tiến trình con nên đọc cài đặt cửa hàng từ BFF thật (SHOP_API_URL).
-Test đặt lịch chỉ dùng khách KH0010–KH0015 và ngày cách hôm nay >= 10 ngày, rồi xoá lịch của chính các khách đó (dòng outbox
-của các lịch ấy xoá theo, ON DELETE CASCADE).
+PostgreSQL / Neo4j / Redis / MCP đặt lịch là dịch vụ THẬT (docker compose). Lịch hẹn là của dịch vụ booking của cửa hàng: MCP
+server đặt lịch (tiến trình con) gọi BFF thật ở SHOP_API_URL với token khách của request (xem tests/shop_booking.py — BFF phải chạy,
+khoá JWT phải khớp CHATBOT_JWT_* của backend). Thư lịch hẹn đi Mailpit (MAIL_HOST trống).
+Test đặt lịch chỉ dùng khách KH0010–KH0015 và ngày cách hôm nay >= 10 ngày, rồi HUỶ lịch của chính các khách đó.
 """
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any
 
-import psycopg
 import pytest
 from fastapi.testclient import TestClient
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 from langgraph.checkpoint.memory import InMemorySaver
+from tests.shop_booking import cancel_all
 
 from chatbot.core.config import get_settings
 from chatbot.main import create_app
@@ -88,16 +88,11 @@ def client(settings):
         yield c
 
 
-def _purge_appointments() -> None:
-    with psycopg.connect(get_settings().postgres_uri, autocommit=True) as conn:
-        conn.execute("DELETE FROM appointments WHERE customer_id = ANY(%s)", (list(TEST_CUSTOMERS),))
-
-
 @pytest.fixture(autouse=True)
 def clean_appointments():
-    _purge_appointments()
+    cancel_all(TEST_CUSTOMERS)
     yield
-    _purge_appointments()
+    cancel_all(TEST_CUSTOMERS)
 
 
 @pytest.fixture(scope="session")

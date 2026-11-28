@@ -71,13 +71,36 @@ def test_split_benefits_uses_semicolon():
     assert split_benefits("") == []
 
 
+def test_price_bounds_are_the_33rd_and_66th_percentiles_of_the_catalog():
+    from chatbot.knowledge.graph_build import price_bounds
+
+    assert price_bounds([100, 200, 300, 400]) == (200.0, 300.0)                 # nội suy tuyến tính như pandas.quantile
+    assert price_bounds([0, None, float("nan"), 100, 200, 300, 400]) == (200.0, 300.0)   # giá 0 / thiếu không tính
+    assert price_bounds([]) is None and price_bounds([0, None]) is None
+    prices = list(range(10_000, 1_010_000, 10_000))                            # 100 mức giá đều nhau
+    low, high = price_bounds(prices)
+    segments = [classify_price_segment(p, (low, high)) for p in prices]
+    assert [segments.count(n) for n in ("Giá rẻ", "Tầm trung", "Giá cao")] == [33, 33, 34]   # mỗi phân khúc khoảng một phần ba
+
+
 def test_price_segments_boundaries():
-    assert classify_price_segment(149_999) == "Giá rẻ"
-    assert classify_price_segment(150_000) == "Tầm trung"
-    assert classify_price_segment(499_999) == "Tầm trung"
-    assert classify_price_segment(500_000) == "Giá cao"
-    assert classify_price_segment(None) is None
-    assert classify_price_segment(float("nan")) is None
+    bounds = (150_000.0, 500_000.0)
+    assert classify_price_segment(149_999, bounds) == "Giá rẻ"
+    assert classify_price_segment(150_000, bounds) == "Tầm trung"
+    assert classify_price_segment(499_999, bounds) == "Tầm trung"
+    assert classify_price_segment(500_000, bounds) == "Giá cao"
+    assert classify_price_segment(None, bounds) is None
+    assert classify_price_segment(float("nan"), bounds) is None
+    assert classify_price_segment(0, bounds) is None
+    assert classify_price_segment(120_000, None) is None                        # catalog không có giá: không có phân khúc
+
+
+def test_bounds_round_trip_through_the_price_segment_nodes():
+    from chatbot.knowledge.graph_build import bounds_from_segments, segment_rows
+
+    rows = segment_rows((123_000.0, 456_000.0))
+    assert [r["id"] for r in rows] == ["Giá rẻ", "Tầm trung", "Giá cao"]
+    assert bounds_from_segments(rows) == (123_000.0, 456_000.0) and bounds_from_segments([]) is None
 
 
 def test_to_date_variants():
@@ -113,7 +136,7 @@ def _product_row(**over):
 
 
 def test_product_document_nodes_and_relationships():
-    doc = product_to_graph_document(_product_row())
+    doc = product_to_graph_document(_product_row(), (150_000.0, 500_000.0))
     rels = sorted(r.type for r in doc.relationships)
     assert rels == sorted(["HAS_BRAND", "HAS_ORIGIN", "ORIGINATES_FROM", "SUITABLE_FOR", "IN_PRICE_SEGMENT", "HAS_CATEGORY",
                            "IN_GROUP", "CONTAINS_INGREDIENT", "CONTAINS_INGREDIENT", "HAS_BENEFIT", "HAS_BENEFIT"])
