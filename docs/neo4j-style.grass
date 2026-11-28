@@ -1,0 +1,129 @@
+node {
+  diameter: 50px;
+  color: #A5ABB6;
+  border-color: #9AA1AC;
+  border-width: 2px;
+  text-color-internal: #1F2933;
+  font-size: 10px;
+}
+relationship {
+  color: #A5ABB6;
+  shaft-width: 1px;
+  font-size: 8px;
+  padding: 3px;
+  text-color-external: #000000;
+  text-color-internal: #FFFFFF;
+  caption: "<type>";
+}
+
+node.Benefit {
+  color: #8DCC93;
+  border-color: #73A778;
+  text-color-internal: #1F2933;
+  caption: "{id}";
+}
+
+node.Brand {
+  color: #57C7E3;
+  border-color: #47A3BA;
+  text-color-internal: #1F2933;
+  caption: "{id}";
+}
+
+node.Category {
+  color: #C9A45B;
+  border-color: #A4864A;
+  text-color-internal: #1F2933;
+  caption: "{id}";
+}
+
+node.CategoryGroup {
+  color: #6DA7F2;
+  border-color: #5988C6;
+  text-color-internal: #1F2933;
+  caption: "{id}";
+}
+
+node.City {
+  color: #8DE3D0;
+  border-color: #73BAAA;
+  text-color-internal: #1F2933;
+  caption: "{id}";
+}
+
+node.Customer {
+  color: #FF8FA3;
+  border-color: #D17585;
+  text-color-internal: #1F2933;
+  caption: "{name}";
+}
+
+node.Episode {
+  color: #00C7A9;
+  border-color: #00A38A;
+  text-color-internal: #1F2933;
+  caption: "{id}";
+}
+
+node.Ingredient {
+  color: #F16667;
+  border-color: #C55354;
+  text-color-internal: #1F2933;
+  caption: "{id}";
+}
+
+node.MembershipTier {
+  color: #B7C4F5;
+  border-color: #96A0C8;
+  text-color-internal: #1F2933;
+  caption: "{id}";
+}
+
+node.Order {
+  color: #C5E1A5;
+  border-color: #A1B887;
+  text-color-internal: #1F2933;
+  caption: "{id}";
+}
+
+node.Origin {
+  color: #DCE8C3;
+  border-color: #B4BE9F;
+  text-color-internal: #1F2933;
+  caption: "{id}";
+}
+
+node.PriceSegment {
+  color: #F79767;
+  border-color: #CA7B54;
+  text-color-internal: #1F2933;
+  caption: "{id}";
+}
+
+node.Product {
+  color: #D7A1F9;
+  border-color: #B084CC;
+  text-color-internal: #1F2933;
+  caption: "{id}";
+}
+
+node.RoutineStep {
+  color: #5EEAD4;
+  border-color: #4DBFAD;
+  text-color-internal: #1F2933;
+  caption: "{id}";
+}
+
+node.SkinType {
+  color: #F8B4D3;
+  border-color: #CB93AD;
+  text-color-internal: #1F2933;
+  caption: "{id}";
+}
+
+node.UserFact {
+  color: #F7B59A;
+  border-color: #CA947E;
+  text-color-internal: #1F2933;
+  caption: "{id}";
+}
