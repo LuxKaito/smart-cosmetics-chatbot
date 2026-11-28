@@ -1,5 +1,5 @@
 """POST /api/v1/internal/kg/products: chỉ token dịch vụ (`role: "service"`) được gọi. Ứng dụng tối giản (router thật + bộ xử lý
-lỗi thật, KHÔNG chạy lifespan) dựng với dev=False như production; `sync_products` là đồ giả nên không chạm Neo4j / PostgreSQL."""
+lỗi thật, KHÔNG chạy lifespan) dựng như production; `sync_products` là đồ giả nên không chạm Neo4j / PostgreSQL."""
 from datetime import UTC, datetime, timedelta
 
 import jwt
@@ -43,7 +43,7 @@ def calls(monkeypatch):
 def client(settings):
     app = FastAPI()
     register_exception_handlers(app)
-    app.include_router(build_api_router(dev=False))          # APP_ENV=production: route vẫn phải có
+    app.include_router(build_api_router())                  # như production: route vẫn phải có
     return TestClient(app)
 
 

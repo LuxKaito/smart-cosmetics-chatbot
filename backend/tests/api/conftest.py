@@ -1,8 +1,9 @@
 """Bộ test API: ứng dụng thật (lifespan chạy) + model kịch bản + InMemorySaver -> 0 request Gemini.
 
-PostgreSQL / Neo4j / Redis / MCP đặt lịch là dịch vụ THẬT (docker compose); thư xác nhận luôn ở chế độ dry-run (tests/conftest.py).
-Test đặt lịch chỉ dùng khách KH0010–KH0015 và ngày cách hôm nay >= 10 ngày, rồi xoá lịch của chính các khách đó
-cùng các file thư dry-run của những lịch ấy trong backend/var/outbox/.
+PostgreSQL / Neo4j / Redis / MCP đặt lịch là dịch vụ THẬT (docker compose); Google Calendar luôn tắt (tests/conftest.py), thư
+lịch hẹn chỉ là dòng `notification_outbox`. MCP server đặt lịch là tiến trình con nên đọc cài đặt cửa hàng từ BFF thật (SHOP_API_URL).
+Test đặt lịch chỉ dùng khách KH0010–KH0015 và ngày cách hôm nay >= 10 ngày, rồi xoá lịch của chính các khách đó (dòng outbox
+của các lịch ấy xoá theo, ON DELETE CASCADE).
 """
 from collections.abc import Callable
 from datetime import datetime, timedelta
@@ -89,12 +90,7 @@ def client(settings):
 
 def _purge_appointments() -> None:
     with psycopg.connect(get_settings().postgres_uri, autocommit=True) as conn:
-        codes = [row[0] for row in conn.execute("DELETE FROM appointments WHERE customer_id = ANY(%s) RETURNING appointment_id",
-                                                (list(TEST_CUSTOMERS),)).fetchall()]
-    outbox = get_settings().booking.outbox_dir
-    for code in codes:                                   # chỉ file của đúng các lịch vừa xoá
-        for file in outbox.glob(f"{code}-*"):
-            file.unlink()
+        conn.execute("DELETE FROM appointments WHERE customer_id = ANY(%s)", (list(TEST_CUSTOMERS),))
 
 
 @pytest.fixture(autouse=True)

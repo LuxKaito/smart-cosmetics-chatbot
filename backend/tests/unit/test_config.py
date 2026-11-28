@@ -3,7 +3,6 @@ import io
 import re
 import subprocess
 import sys
-from datetime import time
 from pathlib import Path
 
 import jwt
@@ -48,11 +47,6 @@ def test_api_keys_are_split_and_the_first_one_is_the_default():
     assert _settings(google_api_key="solo", google_api_keys="k1").first_google_api_key == "solo"
 
 
-def test_demo_customer_ids_default_and_override():
-    assert _settings().demo_customer_ids == ["KH0169", "KH0164", "KH0018", "KH0401"]
-    assert _settings(demo_customer_ids=" kh0001, KH0002  # thử").demo_customer_ids == ["KH0001", "KH0002"]
-
-
 @pytest.mark.parametrize("raw, expected", [
     (None, set(ALL_FEATURES)),                                  # không khai báo = bật hết
     ("", set()),                                                # rỗng = chỉ agent lõi
@@ -68,14 +62,17 @@ def test_feature_accessors_follow_the_settings():
     assert all(feature_flags.on(name) == (name in get_settings().features) for name in ALL_FEATURES)
 
 
-def test_booking_config_is_parsed_from_settings():
-    cfg = _settings(shop_address="1 Đường A", booking_open="08:30", booking_close="21:00", booking_consultants="3  # ghế",
-                    booking_notify_mode="DRY_RUN").booking
-    assert (cfg.open_at, cfg.close_at, cfg.consultants, cfg.notify_mode) == (time(8, 30), time(21, 0), 3, "dry_run")
-    assert str(cfg.tz) == "Asia/Ho_Chi_Minh" and cfg.address_ready and not cfg.live
-    assert cfg.token_file == BACKEND_DIR / "secrets" / "google" / "token.json" and cfg.outbox_dir == BACKEND_DIR / "var" / "outbox"
-    assert not _settings().booking.address_ready                # chưa có địa chỉ cửa hàng -> không bao giờ gửi thư thật
-    assert not _settings(booking_notify_mode="live").booking.live
+def test_booking_config_keeps_only_the_technical_part_and_live_depends_only_on_google(tmp_path):
+    cfg = _settings(booking_notify_mode="DRY_RUN  # không gọi Google").booking
+    assert cfg.notify_mode == "dry_run" and str(cfg.tz) == "Asia/Ho_Chi_Minh" and not cfg.live
+    assert cfg.token_file == BACKEND_DIR / "secrets" / "google" / "token.json"
+    assert _settings(booking_notify_mode="live").booking.live                   # không còn phụ thuộc địa chỉ cửa hàng
+    token = tmp_path / "token.json"
+    assert not _settings(booking_notify_mode="auto", google_token_file=str(token)).booking.live
+    token.write_text("{}", encoding="utf-8")
+    assert _settings(booking_notify_mode="auto", google_token_file=str(token)).booking.live
+    for gone in ("shop_name", "shop_address", "booking_open", "booking_consultants", "booking_verify_global_day", "demo_customer_ids"):
+        assert gone not in Settings.model_fields, gone                          # giá trị nghiệp vụ nằm trong cài đặt cửa hàng
 
 
 def test_paths_point_at_the_repository():
@@ -114,7 +111,7 @@ def test_a_token_issued_by_the_crm_is_checked_against_the_configured_contract(mo
         identity_from_token(crm_token(iss="someone-else"))
     with pytest.raises(jwt.InvalidAudienceError):
         identity_from_token(crm_token(aud="another-service"))
-    assert identity_from_token(create_access_token("KH0018")) == ("KH0018", "KH0018")        # token của dev-login theo cùng hợp đồng
+    assert identity_from_token(create_access_token("KH0018")) == ("KH0018", "KH0018")        # token của create_access_token theo cùng hợp đồng
 
 
 # mặc định an toàn

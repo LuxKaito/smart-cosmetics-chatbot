@@ -13,7 +13,7 @@ import pytest
 from PIL import Image, ImageDraw
 
 from chatbot.core.config import get_settings
-from chatbot.core.security import identity_from_token
+from chatbot.core.security import create_access_token, identity_from_token
 from chatbot.knowledge.client import get_graph
 
 API = "/api/v1"
@@ -63,12 +63,11 @@ def clean_skin():
 
 
 def login(client, customer_id):
-    token = client.post(f"{API}/auth/dev-login", json={"customer_id": customer_id}).json()["access_token"]
-    return {"Authorization": f"Bearer {token}"}
+    return {"Authorization": f"Bearer {create_access_token(customer_id)}"}       # token như BFF ký
 
 
 def guest_login(client) -> tuple[str, dict]:
-    token = client.post(f"{API}/auth/dev-login", json={"customer_id": None}).json()["access_token"]
+    token = create_access_token(None)
     GUESTS.append(identity_from_token(token)[0])
     return token, {"Authorization": f"Bearer {token}"}
 

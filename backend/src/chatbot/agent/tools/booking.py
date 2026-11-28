@@ -25,7 +25,7 @@ def find_consultation_slots(service_code: str, date: str, part_of_day: str = "")
 
 @tool
 def book_consultation(service_code: str, start: str, runtime: ToolRuntime, note: str = "") -> str:
-    """ĐẶT lịch tư vấn tại cửa hàng cho khách đang đăng nhập và gửi thư xác nhận tới email khách đã xác minh (nếu có).
+    """ĐẶT lịch tư vấn tại cửa hàng cho khách đang đăng nhập; thư xác nhận do cửa hàng gửi tới email tài khoản của khách (nếu có).
     Hệ thống sẽ tự hỏi khách xác nhận trước khi đặt — bạn không cần hỏi lại.
 
     Args:
@@ -46,7 +46,7 @@ def list_my_consultations(runtime: ToolRuntime) -> str:
 
 @tool
 def reschedule_my_consultation(appointment_id: str, new_start: str, runtime: ToolRuntime) -> str:
-    """ĐỔI một lịch hẹn của chính khách sang giờ khác và gửi thư cập nhật. Hệ thống tự hỏi khách xác nhận trước khi đổi.
+    """ĐỔI một lịch hẹn của chính khách sang giờ khác; thư cập nhật do cửa hàng gửi tới email tài khoản. Hệ thống tự hỏi khách xác nhận trước khi đổi.
 
     Args:
         appointment_id: mã lịch hẹn dạng LH-20261010-001 (lịch cũ: LB-20261010-001), chép nguyên văn từ list_my_consultations.
@@ -58,7 +58,7 @@ def reschedule_my_consultation(appointment_id: str, new_start: str, runtime: Too
 
 @tool
 def cancel_my_consultation(appointment_id: str, runtime: ToolRuntime, reason: str = "") -> str:
-    """HUỶ một lịch hẹn của chính khách và gửi thư báo huỷ. Hệ thống tự hỏi khách xác nhận trước khi huỷ.
+    """HUỶ một lịch hẹn của chính khách; thư báo huỷ do cửa hàng gửi tới email tài khoản. Hệ thống tự hỏi khách xác nhận trước khi huỷ.
 
     Args:
         appointment_id: mã lịch hẹn dạng LH-20261010-001 (lịch cũ: LB-20261010-001), chép nguyên văn từ list_my_consultations.

@@ -8,6 +8,7 @@ from datetime import datetime
 
 import psycopg
 import pytest
+from tests.shop_sample import SAMPLE_SHOP
 
 from chatbot.booking.service import BookingError, BookingService
 from chatbot.core.config import get_settings
@@ -17,6 +18,7 @@ TEST_CUSTOMERS = ["KH0001", "KH0002", "KH0003", "KH0004", "KH0007"]
 CFG = get_settings().booking
 NOW = datetime(2026, 10, 5, 8, 0, tzinfo=CFG.tz)          # Thứ Hai, 08:00 — đồng hồ cố định cho mọi test
 DAY = "2026-10-06"                                        # Thứ Ba
+CONSULTANTS = SAMPLE_SHOP["booking"]["consultants"]       # cài đặt cửa hàng mẫu (tests/conftest.py)
 
 
 def _wipe():
@@ -35,7 +37,7 @@ def test_slots_follow_opening_hours_and_grid(svc):
     out = svc.find_slots("soi_da", DAY, limit=100)
     starts = [s["start"][11:16] for s in out["slots"]]
     assert starts[0] == "09:00" and starts[-1] == "19:30"          # 30 phút, kết thúc đúng 20:00
-    assert out["weekday"] == "Thứ Ba" and all(s["seats_left"] == CFG.consultants for s in out["slots"])
+    assert out["weekday"] == "Thứ Ba" and all(s["seats_left"] == CONSULTANTS for s in out["slots"])
     assert svc.find_slots("tu_van_routine", DAY, limit=100)["slots"][-1]["start"][11:16] == "19:00"   # 45 phút
 
 
@@ -62,6 +64,10 @@ def test_book_is_idempotent_for_same_customer_and_slot(svc):
     assert first["appointment_id"] == again["appointment_id"]
     assert first["when"] == "Thứ Ba, 06/10/2026 · 14:00–14:30"
     assert "email" not in first and "phone" not in first           # không trả dữ liệu liên hệ cho agent
+    with psycopg.connect(ADMIN_URI) as conn:                       # đúng một thư trong outbox, ghi cùng transaction với lịch
+        rows = conn.execute("SELECT kind, status, payload->>'startsAt' FROM notification_outbox WHERE appointment_id = %s",
+                            (first["appointment_id"],)).fetchall()
+    assert rows == [("confirmed", "pending" if first["email_notification"] == "queued" else "skipped", "2026-10-06T14:00:00+07:00")]
 
 
 def test_capacity_and_overlap_are_enforced_by_the_database(svc):
@@ -89,7 +95,7 @@ def test_concurrent_bookings_never_exceed_capacity(svc):
     [t.start() for t in threads]
     [t.join() for t in threads]
     assert sorted(r for r in results if not r.startswith("LH-")) == ["SLOT_TAKEN", "SLOT_TAKEN"]
-    assert len([r for r in results if r.startswith("LH-")]) == CFG.consultants
+    assert len([r for r in results if r.startswith("LH-")]) == CONSULTANTS
 
 
 @pytest.mark.parametrize("start, code", [
@@ -184,7 +190,7 @@ def test_get_for_customer_returns_detail_fields(svc):
     assert d["date_label"] == "16/10/2026" and d["weekday"] == "Thứ Sáu" and d["time_label"] == "14:00 – 14:30"
     assert d["minutes"] == 30 and d["note"] == "da khô" and d["stage"] == "confirmed" and d["status"] == "confirmed"
     assert d["start"] == "2026-10-16T14:00+07:00" and d["customer_name"] and "calendar.google.com" in d["gcal_url"]
-    assert CFG.shop_name in d["location"] and d["maps_url"].startswith("http")
+    assert SAMPLE_SHOP["shop"]["name"] in d["location"] and d["maps_url"].startswith("http")
     item = svc.list_for_customer("KH0001")[0]
     assert item["date_label"] == "16/10/2026" and item["time_label"] == "14:00 – 14:30"
 

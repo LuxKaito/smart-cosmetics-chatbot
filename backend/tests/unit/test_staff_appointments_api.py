@@ -1,6 +1,6 @@
 """/api/v1/staff/appointments: chỉ token nhân viên (`role: "staff"`) được gọi; quy tắc chốt kết quả buổi hẹn; mã lịch hẹn LH-.
 
-Ứng dụng tối giản (router thật + bộ xử lý lỗi thật, KHÔNG chạy lifespan) dựng với dev=False như production. BookingService
+Ứng dụng tối giản (router thật + bộ xử lý lỗi thật, KHÔNG chạy lifespan) dựng như production. BookingService
 THẬT chạy trên một kết nối giả (`FakeConn`) giữ bảng appointments / customers trong bộ nhớ, nên không chạm PostgreSQL."""
 import re
 from contextlib import contextmanager
@@ -135,7 +135,7 @@ def booking():
 def client(settings, booking):
     app = FastAPI()
     register_exception_handlers(app)
-    app.include_router(build_api_router(dev=False))          # APP_ENV=production: route vẫn phải có
+    app.include_router(build_api_router())                  # như production: route vẫn phải có
     app.dependency_overrides[get_booking] = lambda: booking
     return TestClient(app)
 
@@ -214,7 +214,7 @@ def test_lists_every_status_of_the_vietnam_day_sorted_by_start(client, booking):
         "appointment_id": "LB-20261129-001", "status": "confirmed", "service_code": "soi_da",
         "service": "Soi da & tư vấn chăm sóc da 1:1", "start": "2026-11-29T09:00+07:00", "end": "2026-11-29T09:30+07:00",
         "date_label": "29/11/2026", "time_label": "09:00 – 09:30", "minutes": 30,
-        "location": f"{CFG.shop_name} — {CFG.shop_address}", "note": "da nhạy cảm", "seat": 1,
+        "location": "LuxBerry Beauty — 225 Đường Phạm Văn Chiêu, An Hội Tây, Hồ Chí Minh, Vietnam", "note": "da nhạy cảm", "seat": 1,
         "customer_id": "KH0412", "customer_name": "Nguyễn Thị Lan", "customer_phone": "0901234567"}
     assert items[1]["minutes"] == 45 and items[1]["customer_phone"] is None and items[1]["note"] == ""
 

@@ -18,6 +18,7 @@ BOOKING_STATUS = {
     "NOT_FOUND": 404, "UNKNOWN_CUSTOMER": 404,
     "SLOT_TAKEN": 409, "OVERLAP_SELF": 409, "TOO_MANY": 409, "NOT_ACTIVE": 409, "TOO_LATE": 409,
     "INVALID_STATUS": 409, "TOO_EARLY": 409,             # nhân viên chốt kết quả lịch hẹn (/staff/appointments)
+    "SETTINGS_UNAVAILABLE": 503,                         # chưa đọc được cài đặt cửa hàng từ BFF
 }
 
 

@@ -6,7 +6,7 @@ from typing import Annotated
 
 import jwt
 from fastapi import Depends, Path, Request
-from fastapi.security import OAuth2PasswordBearer
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from psycopg_pool import ConnectionPool
 
 from chatbot.booking.service import BookingService
@@ -35,8 +35,13 @@ ChatServiceDep = Annotated[ChatService, Depends(get_chat_service)]
 BookingDep = Annotated[BookingService, Depends(get_booking)]
 PoolDep = Annotated[ConnectionPool, Depends(get_pool)]
 
-# auto_error=False: thiếu token thì ta tự trả lỗi `{code, message}` thay vì `{detail}` mặc định.
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/dev-login", auto_error=False)
+# Token Bearer do BFF của cửa hàng ký. auto_error=False: thiếu token thì ta tự trả lỗi `{code, message}` thay vì `{detail}` mặc định.
+_bearer = HTTPBearer(auto_error=False)
+
+
+def bearer_token(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)]) -> str | None:
+    """Chuỗi token trong `Authorization: Bearer …`; thiếu header hoặc khác kiểu Bearer -> None."""
+    return credentials.credentials if credentials else None
 
 
 @dataclass(frozen=True)
@@ -58,7 +63,7 @@ def _checked(token: str | None, check):
         raise AppError("INVALID_TOKEN", "Token không hợp lệ.", 401) from None
 
 
-def current_identity(token: Annotated[str | None, Depends(oauth2_scheme)]) -> Identity:
+def current_identity(token: Annotated[str | None, Depends(bearer_token)]) -> Identity:
     subject, customer_id = _checked(token, identity_from_token)
     return Identity(subject=subject, customer_id=customer_id)
 
@@ -66,7 +71,7 @@ def current_identity(token: Annotated[str | None, Depends(oauth2_scheme)]) -> Id
 IdentityDep = Annotated[Identity, Depends(current_identity)]
 
 
-def require_service(token: Annotated[str | None, Depends(oauth2_scheme)]) -> str:
+def require_service(token: Annotated[str | None, Depends(bearer_token)]) -> str:
     """`sub` của token dịch vụ (`role: "service"`, ví dụ `service:ai-bridge`) cho các route nội bộ /internal/*.
     Thiếu token / token sai -> 401; token hợp lệ của khách hay khách vãng lai -> 403."""
     claims = _checked(token, verify_token)
@@ -78,7 +83,7 @@ def require_service(token: Annotated[str | None, Depends(oauth2_scheme)]) -> str
 ServiceDep = Annotated[str, Depends(require_service)]
 
 
-def require_staff(token: Annotated[str | None, Depends(oauth2_scheme)]) -> str:
+def require_staff(token: Annotated[str | None, Depends(bearer_token)]) -> str:
     """`sub` của token nhân viên cửa hàng (`role: "staff"`, ví dụ `staff:42`) cho các route /staff/*.
     Thiếu token / token sai -> 401; token của khách, khách vãng lai hay token dịch vụ -> 403."""
     claims = _checked(token, verify_token)

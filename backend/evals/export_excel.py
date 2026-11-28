@@ -19,7 +19,7 @@ from evals.datasets import meta_path
 
 HERE = Path(__file__).resolve().parent
 FONT = "Arial"
-USD_TO_VND = 26_210                 # cùng tỉ giá với giao diện (frontend/src/lib/constants.ts)
+USD_TO_VND = 26_210                 # tỉ giá quy đổi cố định của bộ đánh giá
 HEAD = PatternFill("solid", fgColor="D9E2F3")
 VERDICT_FILL = {"✅": PatternFill("solid", fgColor="E2EFDA"), "❌": PatternFill("solid", fgColor="FCE4D6"),
                 "⚠️": PatternFill("solid", fgColor="FFF2CC")}
@@ -161,7 +161,7 @@ def sheet_summary(ws, rows: list[dict], summary: dict, base_m: dict | None, raga
     ws["A4"], ws["B4"] = "Tỉ giá USD -> VNĐ", USD_TO_VND
     ws["B4"].font = Font(name=FONT, color="0000FF")
     ws["B4"].number_format = "#,##0"
-    ws["B4"].comment = Comment("Cùng tỉ giá với giao diện (frontend/src/lib/constants.ts). Giá token: bảng giá Gemini trả phí "
+    ws["B4"].comment = Comment("Tỉ giá quy đổi cố định của bộ đánh giá. Giá token: bảng giá Gemini trả phí "
                                "https://ai.google.dev/gemini-api/docs/pricing (tra 21/11/2026).", "evals")
 
     def r(name: str) -> str:

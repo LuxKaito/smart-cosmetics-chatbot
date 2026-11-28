@@ -67,30 +67,36 @@ def chat(
 
 
 @app.command("google-auth")
-def google_auth(
-    test_email: Annotated[bool, typer.Option("--test-email", help="gửi một thư thử tới chính hộp thư shop sau khi đăng nhập")] = False,
-) -> None:
-    """Đăng nhập Google cho tài khoản shop — chạy MỘT LẦN.
+def google_auth() -> None:
+    """Đăng nhập Google cho tài khoản shop — chạy MỘT LẦN, để đồng bộ lịch hẹn lên Google Calendar.
 
-    Trước đó: tạo OAuth client loại "Desktop app" trong Google Cloud Console (bật Google Calendar API + Gmail API),
-    tải file JSON về backend/secrets/google/client_secret.json. Lệnh mở trình duyệt để chủ shop đăng nhập, lưu token vào
-    backend/secrets/google/token.json, tạo lịch phụ cho lịch hẹn.
+    Trước đó: tạo OAuth client loại "Desktop app" trong Google Cloud Console (bật Google Calendar API), tải file JSON về
+    backend/secrets/google/client_secret.json. Lệnh mở trình duyệt để chủ shop đăng nhập đúng email cửa hàng trong trang Cài đặt
+    (đọc qua BFF, SHOP_API_URL), lưu token vào backend/secrets/google/token.json, tạo lịch phụ cho lịch hẹn.
+    Thư cho khách không đi qua tài khoản Google này: dịch vụ mail của cửa hàng gửi.
     """
     from google_auth_oauthlib.flow import InstalledAppFlow
     from googleapiclient.discovery import build
 
-    from chatbot.booking.google_client import CALENDAR_API, CALENDAR_NAME, SCOPES, GoogleClient
+    from chatbot.booking.google_client import CALENDAR_API, CALENDAR_NAME, SCOPES
+    from chatbot.core import shop_settings
 
-    cfg = get_settings().booking
+    settings = get_settings()
+    cfg = settings.booking
     if not cfg.oauth_client_file.exists():
         sys.exit(f"Chưa có {cfg.oauth_client_file}. Tạo OAuth client 'Desktop app' rồi tải file JSON về đúng đường dẫn này.")
+    shop = shop_settings.current()
+    if shop is None or not shop.shop.email:
+        sys.exit(f"Chưa đọc được email cửa hàng từ {settings.shop_api_url}/shop (cài đặt cửa hàng). Bật BFF hoặc đặt SHOP_API_URL "
+                 "(chạy ngoài Docker: http://localhost:3300/api/v1) rồi chạy lại.")
+    shop_email = shop.shop.email
     flow = InstalledAppFlow.from_client_secrets_file(str(cfg.oauth_client_file), SCOPES)
     # access_type=offline + prompt=consent: luôn nhận refresh token để server tự làm mới, không phải đăng nhập lại
-    creds = flow.run_local_server(port=0, access_type="offline", prompt="consent", login_hint=cfg.shop_email)
+    creds = flow.run_local_server(port=0, access_type="offline", prompt="consent", login_hint=shop_email)
 
     email = build("oauth2", "v2", credentials=creds, cache_discovery=False).userinfo().get().execute().get("email", "")
-    if email.lower() != cfg.shop_email.lower():
-        sys.exit(f"Bạn vừa đăng nhập {email}, không phải tài khoản shop {cfg.shop_email}. "
+    if email.lower() != shop_email.lower():
+        sys.exit(f"Bạn vừa đăng nhập {email}, không phải tài khoản shop {shop_email}. "
                  "Không lưu token — hãy chạy lại và chọn đúng tài khoản.")
     cfg.token_file.parent.mkdir(parents=True, exist_ok=True)
     cfg.token_file.write_text(creds.to_json(), encoding="utf-8")
@@ -104,23 +110,16 @@ def google_auth(
             body={"summary": CALENDAR_NAME, "timeZone": str(cfg.tz)}).execute()
         meta.write_text(json.dumps({"calendar_id": cal["id"], "summary": CALENDAR_NAME}, ensure_ascii=False), encoding="utf-8")
         print(f"✅ Đã tạo lịch '{CALENDAR_NAME}' trong Google Calendar của shop.")
-
-    if test_email:
-        from email.message import EmailMessage
-
-        msg = EmailMessage()
-        msg["Subject"], msg["From"], msg["To"] = f"[{cfg.shop_name}] Thư thử kết nối", cfg.shop_email, cfg.shop_email
-        msg.set_content("Kết nối Gmail API cho chatbot đặt lịch hoạt động.")
-        print("✅ Đã gửi thư thử tới chính hộp thư shop, id:", GoogleClient(cfg).send(msg))
-    print("Xong. MCP server đặt lịch sẽ tự chuyển sang chế độ gửi thật (BOOKING_NOTIFY_MODE=auto).")
+    print("Xong. MCP server đặt lịch sẽ tự đồng bộ Google Calendar (BOOKING_NOTIFY_MODE=auto).")
 
 
 @app.command("notify-retry")
 def notify_retry() -> None:
-    """Gửi bù các thông báo lịch hẹn còn nợ (pending / failed, và dry_run khi đã nối Google)."""
+    """Đồng bộ bù Google Calendar cho các lịch hẹn có calendar_status pending / failed (lịch đã xác nhận hoặc đã huỷ).
+    Thư cho khách không gửi lại ở đây: dòng outbox do ai-bridge của cửa hàng phát."""
     from chatbot.booking.notify import retry_pending
 
-    print(f"đã xử lý {retry_pending()} lịch hẹn còn nợ thông báo")
+    print(f"đã đồng bộ {retry_pending()} lịch hẹn còn nợ Google Calendar")
 
 
 @app.command()

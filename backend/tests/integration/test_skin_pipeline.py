@@ -96,10 +96,10 @@ def test_every_recommendation_template_returns_only_in_stock_products(cid):
 
 
 def test_resync_graph_restores_final_analyses_and_drafts_are_purged(client):
+    from chatbot.core.security import create_access_token
     from chatbot.skin.store import resync_graph
 
-    token = client.post("/api/v1/auth/dev-login", json={"customer_id": "KH0014"}).json()["access_token"]
-    h = {"Authorization": f"Bearer {token}"}
+    h = {"Authorization": f"Bearer {create_access_token('KH0014')}"}
     body = {"photos": [{"image": "data:image/jpeg;base64," + base64.b64encode(_jpeg(700)).decode(), "landmarks": XY.tolist()}]}
     try:
         first = client.post("/api/v1/skin/analyses", json=body, headers=h).json()

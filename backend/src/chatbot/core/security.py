@@ -1,7 +1,8 @@
 """Tạo / kiểm JWT (PyJWT, HS256). `customer_id` của một phiên chỉ được lấy từ token, không bao giờ từ nội dung request.
 
 `sub` của token là chủ thể của phiên: nó là khoá của không gian hội thoại, nên hai chủ thể không bao giờ thấy hội thoại của
-nhau. Token do `/auth/dev-login` cấp có `sub` là mã khách (ví dụ KH0169) hoặc `guest:<ngẫu nhiên>` cho khách vãng lai.
+nhau. Token do `create_access_token` cấp (bộ test, công cụ dòng lệnh) có `sub` là mã khách (ví dụ KH0169) hoặc
+`guest:<ngẫu nhiên>` cho khách vãng lai.
 Token do backend CRM cấp (ký bằng cùng JWT_SECRET) có thể đặt mã khách ở một claim khác: khai tên claim đó ở
 JWT_CUSTOMER_CLAIM; JWT_ISSUER / JWT_AUDIENCE nếu được đặt thì token phải mang đúng `iss` / `aud` đó.
 """

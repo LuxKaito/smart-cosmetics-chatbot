@@ -7,7 +7,7 @@ from functools import lru_cache
 from langchain.agents.middleware import ModelRequest, dynamic_prompt
 
 from chatbot.agent.middleware._shared import GUEST_BOOKING, _any_tool_called_this_turn, _norm, parse_price_constraints
-from chatbot.agent.prompts import BASE_SYSTEM_PROMPT
+from chatbot.agent.prompts import base_system_prompt
 from chatbot.agent.tools.products import SCAR_QUERY
 from chatbot.knowledge.client import get_graph
 from chatbot.memory.queries import open_facts
@@ -130,4 +130,4 @@ def personalize_prompt(request: ModelRequest) -> str:
             hint += ("\nCÂU HỎI NÀY CHƯA CÓ TIÊU CHÍ (chỉ nêu chung chung hoặc chỉ nêu loại sản phẩm) và khách không có lịch sử mua. "
                      "KHÔNG gọi tool ở lượt này. Hãy hỏi lại khách 2 câu ngắn (ví dụ: loại da hoặc tình trạng da / nhu cầu; khoảng giá "
                      "mong muốn) rồi dừng.")
-    return BASE_SYSTEM_PROMPT + "\n\n" + who + mem_note + hint
+    return base_system_prompt() + "\n\n" + who + mem_note + hint

@@ -3,7 +3,10 @@
     HTTP  (chạy như một service riêng):            python -m chatbot.mcp_servers.booking.server --http --host 0.0.0.0 --port 8001
 
 Năm tool hẹp theo đúng nghiệp vụ, không có tool lịch tổng quát. `customer_id` do backend lấy từ phiên đăng nhập và truyền vào,
-không do LLM điền; kết quả trả ra chỉ có email đã che (n***@gmail.com).
+không do LLM điền; kết quả trả ra không có email hay số điện thoại của khách.
+
+Thư cho khách do dịch vụ `mail` của cửa hàng gửi (lịch hẹn ghi `notification_outbox` cùng transaction); server này chỉ còn đồng
+bộ Google Calendar của shop sau khi ghi. Giờ nhận lịch, số chuyên viên, địa chỉ lấy từ cài đặt cửa hàng (chatbot.core.shop_settings).
 """
 from __future__ import annotations
 
@@ -25,18 +28,10 @@ from chatbot.core.config import SERVICES, get_settings
 
 log = logging.getLogger(__name__)
 
-# Hạn cho bước thông báo trong một lần gọi tool, thấp hơn hạn 45 giây của phía gọi (chatbot/mcp/client.py): quá hạn này tool
-# vẫn trả kết quả "lịch đã ghi" thay vì để phía gọi hết giờ và hiểu nhầm là chưa ghi.
+# Hạn cho bước đồng bộ Google Calendar trong một lần gọi tool, thấp hơn hạn 45 giây của phía gọi (chatbot/mcp/client.py): quá hạn
+# này tool vẫn trả kết quả "lịch đã ghi" thay vì để phía gọi hết giờ và hiểu nhầm là chưa ghi.
 NOTIFY_DEADLINE_SECONDS = 25
-# Lời nhắn kèm trạng thái thư chưa gửi được, theo loại thao tác: nói đúng việc ĐÃ xảy ra với lịch hẹn và thư nào còn nợ.
-DONE = {"confirmed": ("ĐÃ được ghi vào hệ thống", "Thư xác nhận"), "rescheduled": ("ĐÃ được đổi sang giờ mới", "Thư cập nhật"),
-        "cancelled": ("ĐÃ được huỷ", "Thư báo huỷ")}
 
-
-def _note(kind: str) -> str:
-    done, mail = DONE[kind]
-    return (f"Lịch hẹn {done}. {mail} chưa gửi được lúc này và sẽ được gửi sau; báo khách là thao tác đã thành công và thư sẽ "
-            "tới sau, không nói là thất bại.")
 
 @lru_cache
 def _svc() -> BookingService:
@@ -64,42 +59,43 @@ def _run(fn) -> str:
 
 @lru_cache
 def _notify_pool() -> ThreadPoolExecutor:
-    # Một luồng: các lần thông báo dùng chung một GoogleClient, mà kết nối HTTP của nó không dùng được từ hai luồng cùng lúc.
+    # Một luồng: các lần đồng bộ dùng chung một GoogleClient, mà kết nối HTTP của nó không dùng được từ hai luồng cùng lúc.
     return ThreadPoolExecutor(max_workers=1, thread_name_prefix="booking-notify")
 
 
-def _email_status(svc: BookingService, appointment_id: str) -> str:
+def _stored_calendar(svc: BookingService, appointment_id: str) -> str:
+    """Trạng thái lịch đang lưu, cho lần gọi không đồng bộ mới (gọi lặp, đổi sang đúng giờ cũ)."""
     try:
-        return (svc.raw(appointment_id) or {}).get("email_status") or "pending"
+        return (svc.raw(appointment_id) or {}).get("calendar_status") or "pending"
     except Exception as exc:
-        log.warning(f"[booking] không đọc được trạng thái thư của {appointment_id} ({type(exc).__name__})")
+        log.warning(f"[booking] không đọc được trạng thái lịch của {appointment_id} ({type(exc).__name__})")
         return "pending"
 
 
-def _stored_notification(svc: BookingService, appointment_id: str) -> dict:
-    """Trạng thái thư đang lưu của một lịch hẹn, cho lần gọi không gửi thư mới (gọi lặp, đổi sang đúng giờ cũ)."""
-    status = _email_status(svc, appointment_id)
-    if status == "skipped":
-        return {"email": "no_email_on_file"}
-    return {"email": status} if status in ("sent", "dry_run") else {"email": status, "note": _note("confirmed")}
-
-
-def _notify(kind: str, appointment_id: str, svc: BookingService, previous_when: str = "") -> dict:
-    """Thông báo cho một lịch hẹn ĐÃ ghi. Bước này lỗi hoặc quá hạn thì lịch hẹn vẫn có hiệu lực: trả trạng thái thật
-    (`failed` / `pending`) để agent báo khách là thư sẽ tới sau; `chatbot notify-retry` gửi bù."""
-    job = _notify_pool().submit(notify, kind, appointment_id, svc, previous_when)
+def _sync_calendar(kind: str, appointment_id: str, svc: BookingService) -> str:
+    """Đồng bộ Google Calendar cho một lịch hẹn ĐÃ ghi. Bước này lỗi hoặc quá hạn thì lịch hẹn vẫn có hiệu lực:
+    trả trạng thái thật (`failed` / `pending`); `chatbot notify-retry` đồng bộ bù."""
+    job = _notify_pool().submit(notify, kind, appointment_id, svc)
     try:
-        return job.result(timeout=NOTIFY_DEADLINE_SECONDS)
+        return job.result(timeout=NOTIFY_DEADLINE_SECONDS).get("calendar", "pending")
     except NotifyTimeout:
-        log.warning(f"[booking] thông báo {kind} của {appointment_id} quá {NOTIFY_DEADLINE_SECONDS} giây — để lại cho notify-retry")
-        return {"email": "pending", "calendar": "pending", "note": _note(kind)}
+        log.warning(f"[booking] đồng bộ lịch {kind} của {appointment_id} quá {NOTIFY_DEADLINE_SECONDS} giây — để lại cho notify-retry")
+        return "pending"
     except Exception as exc:
-        log.exception(f"[booking] thông báo {kind} của {appointment_id} lỗi ({type(exc).__name__})")
+        log.exception(f"[booking] đồng bộ lịch {kind} của {appointment_id} lỗi ({type(exc).__name__})")
         try:
-            svc.mark_notified(appointment_id, email_status="failed", google_event_id=None, error=f"{type(exc).__name__}: {exc}"[:300])
+            svc.mark_calendar(appointment_id, status="failed", google_event_id=None, error=f"{type(exc).__name__}: {exc}"[:300])
         except Exception as mark_exc:                     # không ghi được trạng thái: dòng vẫn ở `pending`, notify-retry vẫn thấy
-            log.warning(f"[booking] không ghi được trạng thái thư của {appointment_id} ({type(mark_exc).__name__})")
-        return {"email": "failed", "calendar": "failed", "note": _note(kind)}
+            log.warning(f"[booking] không ghi được trạng thái lịch của {appointment_id} ({type(mark_exc).__name__})")
+        return "failed"
+
+
+def _result(appt: dict, calendar: str) -> dict:
+    """`notification.email`: queued (thư đã xếp hàng cho dịch vụ mail) | no_email_on_file (tài khoản không có email).
+    `notification.calendar`: synced | failed | pending | skipped — việc nội bộ của shop."""
+    appt = dict(appt)
+    email = appt.pop("email_notification")
+    return {"appointment": appt, "notification": {"email": email, "calendar": calendar}}
 
 
 @server.tool(annotations=ToolAnnotations(readOnlyHint=True))
@@ -116,8 +112,8 @@ def find_consultation_slots(service_code: str, date: str, part_of_day: str = "")
 
 @server.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True))
 def book_consultation(customer_id: str, service_code: str, start: str, note: str = "") -> str:
-    """Đặt một lịch tư vấn tại cửa hàng cho khách đã đăng nhập, rồi gửi thư xác nhận tới email khách đã xác minh (nếu có).
-    Gọi lại với cùng khách + dịch vụ + giờ sẽ trả về lịch đã có (không tạo trùng).
+    """Đặt một lịch tư vấn tại cửa hàng cho khách đã đăng nhập; thư xác nhận gửi tới email tài khoản của khách (nếu có).
+    Gọi lại với cùng khách + dịch vụ + giờ sẽ trả về lịch đã có (không tạo trùng, không gửi thư lần hai).
 
     Args:
         customer_id: mã khách từ phiên đăng nhập (do hệ thống truyền, không hỏi khách).
@@ -128,9 +124,9 @@ def book_consultation(customer_id: str, service_code: str, start: str, note: str
     def go():
         svc = _svc()
         appt = svc.book(customer_id, service_code, start, note)
-        return {"appointment": appt,
-                "notification": (_notify("confirmed", appt["appointment_id"], svc) if appt["created"]
-                                 else _stored_notification(svc, appt["appointment_id"]))}
+        calendar = (_sync_calendar("confirmed", appt["appointment_id"], svc) if appt["created"]
+                    else _stored_calendar(svc, appt["appointment_id"]))
+        return _result(appt, calendar)
     return _run(go)
 
 
@@ -146,7 +142,8 @@ def list_my_consultations(customer_id: str) -> str:
 
 @server.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True))
 def reschedule_consultation(customer_id: str, appointment_id: str, new_start: str) -> str:
-    """Đổi một lịch hẹn của chính khách sang giờ khác (trước giờ hẹn ít nhất 2 giờ) và gửi thư cập nhật.
+    """Đổi một lịch hẹn của chính khách sang giờ khác (trước giờ hẹn ít nhất số giờ cửa hàng quy định); thư cập nhật gửi tới
+    email tài khoản của khách (nếu có).
 
     Args:
         customer_id: mã khách từ phiên đăng nhập.
@@ -156,15 +153,16 @@ def reschedule_consultation(customer_id: str, appointment_id: str, new_start: st
     def go():
         svc = _svc()
         appt = svc.reschedule(customer_id, appointment_id, new_start)
-        return {"appointment": appt,
-                "notification": (_notify("rescheduled", appt["appointment_id"], svc, appt.get("previous_when", ""))
-                                 if appt["changed"] else _stored_notification(svc, appt["appointment_id"]))}
+        calendar = (_sync_calendar("rescheduled", appt["appointment_id"], svc) if appt["changed"]
+                    else _stored_calendar(svc, appt["appointment_id"]))
+        return _result(appt, calendar)
     return _run(go)
 
 
 @server.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=False))
 def cancel_consultation(customer_id: str, appointment_id: str, reason: str = "") -> str:
-    """Huỷ một lịch hẹn của chính khách (trước giờ hẹn ít nhất 2 giờ) và gửi thư báo huỷ.
+    """Huỷ một lịch hẹn của chính khách (trước giờ hẹn ít nhất số giờ cửa hàng quy định); thư báo huỷ gửi tới email tài khoản
+    của khách (nếu có).
 
     Args:
         customer_id: mã khách từ phiên đăng nhập.
@@ -174,7 +172,7 @@ def cancel_consultation(customer_id: str, appointment_id: str, reason: str = "")
     def go():
         svc = _svc()
         appt = svc.cancel(customer_id, appointment_id, reason)
-        return {"appointment": appt, "notification": _notify("cancelled", appt["appointment_id"], svc)}
+        return _result(appt, _sync_calendar("cancelled", appt["appointment_id"], svc))
     return _run(go)
 
 
@@ -185,11 +183,10 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=8001)
     args = parser.parse_args()
 
-    cfg = get_settings().booking
-    if not cfg.address_ready:
-        print("[booking] ⚠ chưa điền SHOP_ADDRESS trong .env — giữ chế độ DRY-RUN cho tới khi có địa chỉ cửa hàng", file=sys.stderr)
-    print(f"[booking] MCP server sẵn sàng — thông báo: {'LIVE (Google)' if cfg.live else f'DRY-RUN -> {cfg.outbox_dir}'}"
-          " — thư chỉ gửi tới email khách đã xác minh", file=sys.stderr)
+    settings = get_settings()
+    print(f"[booking] MCP server sẵn sàng — Google Calendar: {'BẬT' if settings.booking.live else 'TẮT (chưa có token Google hoặc dry_run)'}"
+          f" — thư lịch hẹn: ghi notification_outbox, dịch vụ mail của cửa hàng gửi — cài đặt cửa hàng: {settings.shop_api_url}/shop",
+          file=sys.stderr)
     if args.http:
         # stateless_http: mỗi request tự đủ, không giữ phiên — container khởi động lại thì backend gọi tiếp được ngay.
         server.run("streamable-http", host=args.host, port=args.port, stateless_http=True, json_response=True)

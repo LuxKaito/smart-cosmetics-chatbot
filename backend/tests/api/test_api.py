@@ -31,9 +31,9 @@ APPOINTMENT_CODE = re.compile(r"^LH-[0-9]{8}-[0-9]{3,}$")    # mã mới; LB-...
 
 # tiện ích
 def login(client: TestClient, customer_id: str | None) -> dict:
-    r = client.post(f"{API}/auth/dev-login", json={"customer_id": customer_id})
-    assert r.status_code == 200, r.text
-    return {"Authorization": f"Bearer {r.json()['access_token']}"}
+    """Header của một phiên: token ký bằng JWT_SECRET như BFF của cửa hàng ký (chatbot không có đường đăng nhập riêng).
+    `customer_id` None = khách vãng lai."""
+    return {"Authorization": f"Bearer {create_access_token(customer_id)}"}
 
 
 def parse_sse(response) -> list[tuple[str, dict]]:
@@ -157,44 +157,22 @@ def test_the_server_refuses_to_start_without_a_strong_jwt_secret(settings, kit, 
 
 
 # xác thực
-def test_dev_login_for_a_real_customer_a_guest_and_an_unknown_id(client):
-    r = client.post(f"{API}/auth/dev-login", json={"customer_id": "KH0010"})
-    body = r.json()
-    assert r.status_code == 200 and body["token_type"] == "bearer" and body["customer"]["customer_id"] == "KH0010"
-    assert body["customer"]["full_name"]
-    claims = jwt.decode(body["access_token"], get_settings().jwt_secret, algorithms=["HS256"])
-    assert claims["sub"] == "KH0010"
-
-    g = client.post(f"{API}/auth/dev-login", json={"customer_id": None}).json()
-    assert g["customer"] is None
-    assert jwt.decode(g["access_token"], get_settings().jwt_secret, algorithms=["HS256"])["sub"].startswith("guest:")
-
-    r = client.post(f"{API}/auth/dev-login", json={"customer_id": "KH9999"})
-    assert r.status_code == 404 and r.json()["code"] == "CUSTOMER_NOT_FOUND" and set(r.json()) == {"code", "message"}
-
-
-def test_me_and_demo_customers(client):
+def test_me_reads_the_identity_from_the_token(client):
     me = client.get(f"{API}/auth/me", headers=login(client, "KH0010")).json()
     assert me["customer_id"] == "KH0010" and me["is_guest"] is False and me["full_name"]
     assert client.get(f"{API}/auth/me", headers=login(client, None)).json() == {"customer_id": None, "full_name": None, "is_guest": True}
-    demo = client.get(f"{API}/auth/demo-customers").json()
-    configured = ["KH0169", "KH0164", "KH0018", "KH0401"]
-    with psycopg.connect(get_settings().postgres_uri) as conn:     # KH0401 là khách thêm tay, không có trong data/seed
-        existing = {r[0] for r in conn.execute("SELECT customer_id FROM customers WHERE customer_id = ANY(%s)", (configured,))}
-    assert [d["customer_id"] for d in demo] == [c for c in configured if c in existing] and all(d["full_name"] for d in demo)
-    assert {"KH0169", "KH0164", "KH0018"} <= existing                 # ba khách mẫu đầu luôn có sau `chatbot seed`
-    notes = {"KH0169": "mua nhiều đồ chăm sóc da mặt", "KH0164": "nước hoa và chăm sóc tóc", "KH0018": "khách mới, chưa có đơn",
-             "KH0401": "khách thử đặt lịch (email thật)"}
-    assert [d["note"] for d in demo] == [notes[d["customer_id"]] for d in demo]
+    r = client.get(f"{API}/auth/me", headers=login(client, "KH9999"))
+    assert r.status_code == 401 and r.json()["code"] == "INVALID_TOKEN"
 
 
-@pytest.mark.parametrize("app_env", ["production", "prod", "staging", "development"])
-def test_dev_routes_exist_only_when_app_env_is_dev(settings, kit, app_env):
+@pytest.mark.parametrize("app_env", ["dev", "production"])
+def test_there_is_no_dev_login_in_any_environment(settings, kit, app_env):
     other = settings.model_copy(update={"app_env": app_env})
     app = create_app(other, model=kit.ScriptedModel(script=kit.scenario), checkpointer=InMemorySaver(), features={"booking"})
     with TestClient(app) as c:
         assert c.post(f"{API}/auth/dev-login", json={"customer_id": None}).status_code == 404
         assert c.get(f"{API}/auth/demo-customers").status_code == 404
+        assert c.get(f"{API}/account/email").status_code == 404                # xác minh email riêng đã bỏ
         assert c.get(f"{API}/health").status_code == 200
         assert c.get(f"{API}/auth/me").status_code == 401                      # route thật vẫn còn, và vẫn đòi token
         token = create_access_token("KH0010")

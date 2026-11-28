@@ -14,7 +14,6 @@ from chatbot.agent.middleware.smalltalk_guard import (
     _smalltalk_reply,
     make_smalltalk_guard,
 )
-from chatbot.core.config import get_settings
 
 ME = "KH0169"
 
@@ -95,12 +94,13 @@ CANNED_CASES = [    # 23 nhóm soạn sẵn, mỗi nhóm vài biến thể (vi�
     ("câu quá ngắn / rác",  ["test", "thử xem sao", ".", "?", "👍", "😊"]),
 ]
 CANNED_REPLIES = {reply for *_, reply, _first_only in SMALLTALK} | {reply for _, _, reply in SMALLTALK_FAQ}
+FILLED_REPLIES = {r.replace("{shop}", "LuxBerry Beauty") for r in CANNED_REPLIES}         # {shop} = tên trong cài đặt mẫu
 
 
 @pytest.mark.parametrize("text", [t for _, texts in CANNED_CASES for t in texts])
 def test_every_canned_group_answers_without_the_model(text):
     hit = _smalltalk_reply(text, True)
-    assert hit is not None and hit[1] in CANNED_REPLIES
+    assert hit is not None and hit[1] in FILLED_REPLIES
 
 
 @pytest.mark.parametrize("text, group", [
@@ -119,8 +119,8 @@ def test_bargain_is_told_apart_from_foam_powder_and_bot(text, group):
 def test_canned_group_count_and_brand():
     assert len(SMALLTALK) + len(SMALLTALK_FAQ) == 22              # chính sách cửa hàng nằm ở policy_guard
     group, reply = _smalltalk_reply("chào", True)
-    assert group == "chào hỏi" and get_settings().shop_name in reply
-    assert sum(get_settings().shop_name in r for r in CANNED_REPLIES) == 4
+    assert group == "chào hỏi" and "LuxBerry Beauty" in reply and "{shop}" not in reply    # tên lấy từ cài đặt cửa hàng
+    assert sum("{shop}" in r for r in CANNED_REPLIES) == 4
 
 
 @pytest.mark.parametrize("text", [
@@ -157,7 +157,7 @@ def test_order_and_purchase_lookups_need_login_and_respect_the_orders_flag():
 def test_smalltalk_guard_middleware_jumps_to_end_with_the_canned_reply():
     guard = make_smalltalk_guard(orders_via_tool=True)
     out = _run(guard, "chào")
-    assert out["jump_to"] == "end" and out["messages"][0].content in CANNED_REPLIES
+    assert out["jump_to"] == "end" and out["messages"][0].content in FILLED_REPLIES
     assert _run(guard, "chào shop, da mình khô thì dùng gì") is None
     assert _run(guard, "ok", history=[HumanMessage("Gợi ý serum cho da mụn giúp mình."), AIMessage("…")]) is None
 
@@ -606,10 +606,11 @@ def test_mixed_question_keeps_the_model_answer_and_code_appends_the_policy_part(
     assert _appended("Phí ship của đơn DH000901 là bao nhiêu?", "Phí vận chuyển của đơn là 25.000đ.", ME) is None
 
 
-def test_shop_address_comes_from_configuration_not_from_the_model():
-    cfg = get_settings().booking
+def test_shop_address_comes_from_the_shop_settings_not_from_the_model():
+    from chatbot.core import shop_settings
+
     reply = _policy("shop ở đâu v ạ")
-    assert (cfg.shop_address in reply) if cfg.address_ready else ("CSKH" in reply)
+    assert shop_settings.current().shop.address in reply                       # cài đặt mẫu của tests/conftest.py
     assert _policy("cua hang o dau vay") == reply == _policy("Địa chỉ cửa hàng ở đâu?")
 
 

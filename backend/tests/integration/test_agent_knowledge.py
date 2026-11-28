@@ -73,7 +73,7 @@ def test_personal_recommendation_reads_the_logged_in_customers_graph():
     assert 1 <= len(payload["goi_y"]) <= 5 and all("serum" in (r["category"] or "").lower() for r in payload["goi_y"])
     assert payload["goi_y"][0]["product"] in result.answer and len(model.seen) == 2          # không lượt sinh lại nào
     system = model.seen[0]["system"]
-    assert get_settings().shop_name in system and f"(mã {CUSTOMER}), ĐÃ có lịch sử mua" in system
+    assert "LuxBerry Beauty" in system and f"(mã {CUSTOMER}), ĐÃ có lịch sử mua" in system
     assert len(model.seen[0]["tools"]) == 12
 
 

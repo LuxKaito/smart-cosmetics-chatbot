@@ -123,13 +123,13 @@ def create_app(settings: Settings | None = None, *, model=None, checkpointer=Non
             finally:
                 await asyncio.to_thread(services["chat_service"].flush_memory)       # chờ memory-writer ghi nốt
 
-    app = FastAPI(title=f"{cfg.shop_name} — Trợ lý tư vấn", version="1.0.0", lifespan=lifespan)
+    app = FastAPI(title="Trợ lý tư vấn mỹ phẩm", version="1.0.0", lifespan=lifespan)
     if settings is not None:
         app.dependency_overrides[get_settings] = lambda: cfg
     app.add_middleware(CORSMiddleware, allow_origins=[cfg.frontend_url], allow_methods=["*"],
                        allow_headers=["Authorization", "Content-Type"])
     register_exception_handlers(app)
-    app.include_router(build_api_router(dev=cfg.is_dev))
+    app.include_router(build_api_router())
     return app
 
 

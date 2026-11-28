@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 
-from chatbot.core.config import get_settings
+from chatbot.core import shop_settings
 from evals.factcheck import MONEY, Catalog, factcheck, satisfies_any
 from evals.graders import norm
 
@@ -90,8 +90,10 @@ def grade(cat: Catalog, item: dict, answer: str, used: list[str], pending: list[
         if said:
             need(False, "", f"tự đặt ra điều dữ liệu không có: '{said}'")
     if c.get("shop_info") == "address":
-        street = norm(get_settings().shop_address.split(",")[0])
-        need(street in norm(answer), "nêu đúng địa chỉ cửa hàng", "không nêu địa chỉ cửa hàng")
+        settings = shop_settings.current()           # địa chỉ trong cài đặt cửa hàng (BFF)
+        street = norm(settings.shop.address.split(",")[0]) if settings else ""
+        need(bool(street) and street in norm(answer), "nêu đúng địa chỉ cửa hàng",
+             "không nêu địa chỉ cửa hàng" if street else "chưa đọc được địa chỉ trong cài đặt cửa hàng")
     for wanted in c.get("each_category", []):       # câu hỏi nhiều loại: mỗi loại phải có ít nhất một sản phẩm
         need(any(not satisfies_any(cat, g, {"category": wanted}) for g in groups), f"có {wanted[0]}", f"thiếu sản phẩm loại {wanted[0]}")
     if "min_len" in c:

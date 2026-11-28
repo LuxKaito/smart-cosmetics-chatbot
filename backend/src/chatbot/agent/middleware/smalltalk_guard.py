@@ -11,11 +11,11 @@ from langgraph.runtime import Runtime
 from chatbot.agent.context import CustomerContext
 from chatbot.agent.features import on
 from chatbot.agent.middleware._shared import emit
-from chatbot.core.config import get_settings
+from chatbot.core import shop_settings
 
 log = logging.getLogger(__name__)
 
-SHOP_NAME = get_settings().shop_name
+# Tên cửa hàng trong câu soạn sẵn là {shop}: thay bằng tên trong cài đặt cửa hàng LÚC TRẢ LỜI (xem _smalltalk_reply).
 
 
 # TẦNG 2: small-talk soạn sẵn, không tốn request LLM. Khớp trên chuỗi đã chuẩn hoá (bỏ dấu, ký tự lạ, từ đệm): `exact` = câu đúng
@@ -50,14 +50,14 @@ SMALLTALK_FAQ = [
     ("liên hệ kênh khác",
      _P(r".*(add zalo|xin zalo|so zalo|fanpage|fb (cua )?shop|facebook (cua )?shop|instagram|kenh khac|lien he (truc tiep|qua)).*"),
      "Mình chỉ hỗ trợ trong khung chat này thôi, chưa có quyền chia sẻ kênh liên hệ khác — bạn xem thông tin chính thức trên "
-     f"trang của {SHOP_NAME} nhé. 🙏 Còn tư vấn sản phẩm thì mình giúp được ngay đây!"),
+     "trang của {shop} nhé. 🙏 Còn tư vấn sản phẩm thì mình giúp được ngay đây!"),
 
     # Nhờ làm việc ngoài phạm vi (model nhỏ vẫn hay làm luôn dù prompt dặn không) -> từ chối lịch sự; câu có từ mỹ phẩm thì bỏ qua
     (OFF_TASK,
      _P(r".*(giai (giup|ho|dum)|bai toan|phuong trinh|lam (giup |ho )?bai tap|bai tap ve nha|"
         r"viet (giup |ho |dum )?(minh |toi |em )?(mot )?(bai van|doan van|bai tho|bai luan|essay|code|chuong trinh)|"
         r"dich (giup|ho|dum|sang tieng|cau nay)|lap trinh|viet code).*"),
-     f"Mình là trợ lý mỹ phẩm của {SHOP_NAME} nên chỉ hỗ trợ về mỹ phẩm, chăm sóc da, đơn hàng và đặt lịch thôi ạ — phần này mình "
+     "Mình là trợ lý mỹ phẩm của {shop} nên chỉ hỗ trợ về mỹ phẩm, chăm sóc da, đơn hàng và đặt lịch thôi ạ — phần này mình "
      "không làm được. 🙏 Bạn có cần mình tư vấn sản phẩm hay routine chăm sóc da không?"),
 
     # "bớt", "bọt", "bột", "bot" cùng thành "bot" sau khi bỏ dấu: "bớt" phải kèm từ mặc cả (chút / tí / giá / đi / nữa), câu nói về
@@ -86,14 +86,14 @@ SMALLTALK = [   # (nhóm, exact, patterns, câu trả lời soạn sẵn, first_
      {"chao", "hi", "hello", "helo", "hey", "alo", "xin chao", "chao buoi sang", "chao buoi chieu", "chao buoi toi", "co ai khong"},
      _P(r"(xin )?chao( buoi (sang|trua|chieu|toi))?( khong)?", r"h(e|a)?l+o+", r"hi+", r"hey+", r"alo+( alo+)*",
         r"co ai (o day )?(khong|ko|k)( ta| nhi)?", r"cho hoi", r"nghe khong"),
-     f"Chào bạn! 👋 Mình là trợ lý tư vấn mỹ phẩm của {SHOP_NAME}. Bạn đang tìm sản phẩm nào, hay muốn mình tư vấn theo loại da / ngân sách của bạn?", False),
+     "Chào bạn! 👋 Mình là trợ lý tư vấn mỹ phẩm của {shop}. Bạn đang tìm sản phẩm nào, hay muốn mình tư vấn theo loại da / ngân sách của bạn?", False),
 
     ("hỏi về bot",
      {"la ai", "ten gi", "bot ha", "lam duoc gi", "giup duoc gi", "la gi", "gioi thieu ve ban"},
      _P(r"(la ai|la gi|ten (la )?gi|la bot( khong| ha)?|la nguoi hay (bot|may|ai)|la nguoi that (khong|ha)|la ai)",
         r"(lam|giup) duoc (nhung )?gi", r"co the lam (duoc )?gi", r"dung (ai|model|con ai) (gi|nao)",
         r"la (chatgpt|gemini|ai) (ha|khong|a)", r"gioi thieu (ve )?(ban|minh|shop)", r"biet gi"),
-     f"Mình là trợ lý AI của {SHOP_NAME} 🤖 — chuyên tư vấn mỹ phẩm: tìm sản phẩm theo loại da / ngân sách, gợi ý dựa trên lịch sử mua của bạn, "
+     "Mình là trợ lý AI của {shop} 🤖 — chuyên tư vấn mỹ phẩm: tìm sản phẩm theo loại da / ngân sách, gợi ý dựa trên lịch sử mua của bạn, "
      "xây routine chăm sóc da và tra cứu đơn hàng của chính bạn. Bạn muốn bắt đầu từ đâu?", False),
 
     ("cảm ơn",
@@ -206,7 +206,16 @@ PRIORITY_GROUPS = {"khen ngợi", "chê / phàn nàn về bot", "từ chối / �
 _GIBBERISH_REPLY = next(r for g, *_, r, _fo in SMALLTALK if g == "câu quá ngắn / không rõ nghĩa")
 
 def _smalltalk_reply(text: str, first_turn: bool, logged_in: bool = False, orders_via_tool: bool | None = None) -> tuple[str, str] | None:
-    """-> (nhóm, câu trả lời) nếu câu thuộc bộ soạn sẵn; None nếu phải chuyển cho LLM.
+    """-> (nhóm, câu trả lời) nếu câu thuộc bộ soạn sẵn; None nếu phải chuyển cho LLM. `{shop}` trong câu trả lời được thay bằng
+    tên cửa hàng của cài đặt hiện hành (chưa đọc được thì "cửa hàng")."""
+    hit = _match_smalltalk(text, first_turn, logged_in, orders_via_tool)
+    if hit is None or "{shop}" not in hit[1]:
+        return hit
+    return hit[0], hit[1].replace("{shop}", shop_settings.shop_name())
+
+
+def _match_smalltalk(text: str, first_turn: bool, logged_in: bool, orders_via_tool: bool | None) -> tuple[str, str] | None:
+    """Câu soạn sẵn (còn {shop}) khớp với câu của khách.
     logged_in: chỉ True khi có customer_id — nhóm "đơn hàng của tôi" cần dữ liệu riêng của khách,
     khách vãng lai hỏi các câu này phải rơi xuống tầng 3 để LLM mời đăng nhập, không được trả link vô nghĩa.
     orders_via_tool: có tool đơn hàng thật (PostgreSQL qua MCP) -> câu hỏi đơn hàng đi xuống tầng 3 thay vì nhận link soạn sẵn;

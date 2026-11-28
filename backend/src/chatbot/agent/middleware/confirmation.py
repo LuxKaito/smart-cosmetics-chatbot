@@ -12,6 +12,7 @@ from langchain.agents.middleware import HumanInTheLoopMiddleware
 from chatbot.agent.middleware._shared import _norm
 from chatbot.agent.tools.booking import WRITE_TOOLS
 from chatbot.booking.service import format_when
+from chatbot.core import shop_settings
 from chatbot.core.config import SERVICES, get_settings
 
 
@@ -29,13 +30,13 @@ def _when(start: str, service_code: str) -> str:
 def describe_action(tool_call, state=None, runtime=None) -> str:
     """Nội dung thẻ xác nhận hiện cho KHÁCH (không phải cho nhân viên) — dựng từ đúng tham số sắp được thực thi."""
     a, name = tool_call["args"], tool_call["name"]
-    cfg = get_settings().booking
+    settings = shop_settings.current()             # chưa đọc được cài đặt: địa điểm "chưa có thông tin"
     if name == "book_consultation":
         svc = SERVICES.get(a.get("service_code", ""))
         return ("**Bạn xác nhận đặt lịch này nhé?**\n"
                 f"- Dịch vụ: {svc.name if svc else a.get('service_code')}\n"
                 f"- Thời gian: {_when(a.get('start', ''), a.get('service_code', ''))}\n"
-                f"- Địa điểm: {cfg.shop_name} — {cfg.shop_address}\n"
+                f"- Địa điểm: {settings.shop.location if settings else shop_settings.NO_INFO}\n"
                 + (f"- Ghi chú: {a['note']}\n" if a.get("note") else "")
                 + "\nTrả lời **\"xác nhận\"** để đặt, hoặc cho mình biết nếu bạn muốn đổi giờ.")
     if name == "reschedule_my_consultation":

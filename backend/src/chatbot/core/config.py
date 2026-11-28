@@ -9,7 +9,6 @@ from __future__ import annotations
 import os
 import re
 from dataclasses import dataclass
-from datetime import time
 from functools import cached_property, lru_cache
 from pathlib import Path
 from typing import Annotated, Any
@@ -31,17 +30,12 @@ _VERBATIM = {"neo4j_password", "google_api_key", "google_api_keys", "beeknoee_ap
 _LOWERCASE = {"gemini_thinking_level", "embedding_device", "booking_notify_mode", "app_env"}
 
 
-def _hhmm(value: str) -> time:
-    h, m = value.split(":")
-    return time(int(h), int(m))
-
-
 @dataclass(frozen=True)
 class Service:
     code: str
     name: str
     minutes: int
-    prepare: tuple[str, ...] = ()       # "chuẩn bị trước buổi hẹn" — in trong email
+    prepare: tuple[str, ...] = ()       # "chuẩn bị trước buổi hẹn"
 
 
 SERVICES: dict[str, Service] = {
@@ -62,43 +56,21 @@ SERVICES: dict[str, Service] = {
 
 @dataclass(frozen=True)
 class BookingConfig:
-    """Cấu hình đặt lịch ở dạng nghiệp vụ dùng (múi giờ, giờ mở cửa đã phân tích) — lấy qua `get_settings().booking`."""
-    shop_name: str
-    shop_email: str
-    shop_address: str
-    shop_hotline: str
-    shop_maps_url: str
-
+    """Phần kỹ thuật của đặt lịch (múi giờ, kết nối, Google Calendar) — lấy qua `get_settings().booking`.
+    Quy tắc nghiệp vụ (giờ nhận lịch, số chuyên viên, địa chỉ…) do admin sửa trên trang Cài đặt: xem chatbot.core.shop_settings."""
     tz: ZoneInfo
-    open_at: time
-    close_at: time
-    slot_minutes: int
-    consultants: int
-    lead_minutes: int                   # đặt / đổi / huỷ trước ít nhất
-    max_days_ahead: int
-    max_active_per_customer: int
-
     pg_uri: str
 
-    # auto = có token Google thì gửi thật, chưa có thì dry_run (ghi email ra backend/var/outbox/, không gọi Google)
+    # Chỉ điều khiển Google Calendar (thư do dịch vụ mail của cửa hàng gửi): auto = có token Google thì đồng bộ lịch thật,
+    # chưa có thì bỏ qua; dry_run = không gọi Google; live = luôn gọi.
     notify_mode: str
-    # Thư lịch hẹn chỉ gửi tới email khách đã tự xác minh (customers.notify_email). Hai giới hạn cho thư chứa mã xác minh:
-    # mỗi khách tối đa `verify_per_customer_day` thư / ngày, cả cửa hàng tối đa `verify_global_day` thư / ngày.
-    verify_per_customer_day: int
-    verify_global_day: int
     oauth_client_file: Path
     token_file: Path
     calendar_id: str                    # rỗng = đọc calendar.json nằm cạnh token
-    outbox_dir: Path
-
-    @property
-    def address_ready(self) -> bool:
-        return bool(self.shop_address) and "chưa cấu hình" not in self.shop_address
 
     @property
     def live(self) -> bool:
-        # Chưa có địa chỉ cửa hàng thì KHÔNG gửi thư thật: thư xác nhận thiếu địa điểm là thư sai gửi tới khách.
-        if self.notify_mode == "dry_run" or not self.address_ready:
+        if self.notify_mode == "dry_run":
             return False
         if self.notify_mode == "live":
             return True
@@ -162,31 +134,21 @@ class Settings(BaseSettings):
     evaluator_timeout: float = 12                   # giây (Gemini API từ chối deadline < 10 s) — chậm hơn thì coi như lỗi và fail-open
     evaluator_pause: float = 300                    # giây Evaluator nghỉ sau một lỗi quá tải của Google (0 = không nghỉ)
 
-    # Cửa hàng + đặt lịch tư vấn
-    shop_name: str = "LuxBerry Beauty"
-    shop_email: str = "luxberry.shop168@gmail.com"
-    shop_address: str = "(chưa cấu hình SHOP_ADDRESS trong .env)"
-    shop_hotline: str = ""
-    shop_maps_url: str = ""
+    # Cài đặt cửa hàng (tên, địa chỉ, hotline, giờ nhận lịch…) do admin sửa trên trang Cài đặt, đọc qua BFF: GET {SHOP_API_URL}/shop.
+    # Mặc định là BFF trên mạng Docker dùng chung cosmetics-chatbot-link; chạy ngoài Docker thì đặt http://localhost:3300/api/v1.
+    shop_api_url: str = "http://bff:3300/api/v1"
+
+    # Đặt lịch tư vấn: phần kỹ thuật (quy tắc nghiệp vụ nằm trong cài đặt cửa hàng)
     booking_tz: str = "Asia/Ho_Chi_Minh"
-    booking_open: str = "09:00"
-    booking_close: str = "20:00"
-    booking_slot_minutes: int = 30
-    booking_consultants: int = 2
-    booking_lead_minutes: int = 120
-    booking_max_days_ahead: int = 14
-    booking_max_active: int = 2
     booking_pg_uri: str = "postgresql://booking_rw:booking_12345678@127.0.0.1:5433/smart_cosmetics"
-    booking_notify_mode: str = "auto"
-    booking_verify_per_customer_day: int = 5       # thư mã xác minh email mỗi khách được nhận trong một ngày
-    booking_verify_global_day: int = 200           # tổng thư mã xác minh cả cửa hàng gửi trong một ngày (Gmail giới hạn ~500)
+    booking_notify_mode: str = "auto"               # chỉ điều khiển Google Calendar: auto | dry_run | live
     booking_calendar_id: str = ""
     google_oauth_client_file: str = "secrets/google/client_secret.json"     # tương đối so với backend/
     google_token_file: str = "secrets/google/token.json"
 
     # Ứng dụng (FastAPI + Next.js)
-    # Chỉ đúng giá trị "dev" mới mở các đường dẫn thử (/auth/dev-login, /auth/demo-customers) và cho phép chạy tạm khi thiếu
-    # checkpointer bền; mọi giá trị khác là môi trường thật. Mặc định là môi trường thật: quên đặt biến thì không mở gì thêm.
+    # Chỉ đúng giá trị "dev" mới cho phép chạy tạm khi thiếu checkpointer bền; mọi giá trị khác là môi trường thật.
+    # Mặc định là môi trường thật: quên đặt biến thì không nới lỏng gì.
     app_env: str = "production"
     jwt_secret: str = ""                            # bắt buộc, tối thiểu 32 ký tự — server từ chối khởi động nếu thiếu
     jwt_expire_minutes: int = 720
@@ -194,8 +156,7 @@ class Settings(BaseSettings):
     jwt_issuer: str = ""
     jwt_audience: str = ""
     jwt_customer_claim: str = "sub"                 # claim chứa mã khách (KH0169); khác "sub" thì thiếu claim = khách vãng lai
-    frontend_url: str = "http://localhost:3000"
-    demo_customer_ids: Annotated[list[str], NoDecode] = ["KH0169", "KH0164", "KH0018", "KH0401"]     # khách mẫu của GET /auth/demo-customers (chỉ khi APP_ENV=dev)
+    frontend_url: str = "http://localhost:3000"     # chỉ dùng cho CORS; link trong nội dung lấy websiteUrl của cài đặt cửa hàng
     warmup: bool = True                             # nạp sẵn Neo4j + model embedding lúc khởi động (tắt trong test / máy yếu)
 
     # Soi da (AI Skin Mirror)
@@ -228,13 +189,11 @@ class Settings(BaseSettings):
             return field.get_default()
         return value.lower() if name in _LOWERCASE else value
 
-    @field_validator("google_api_keys", "demo_customer_ids", mode="before")
+    @field_validator("google_api_keys", mode="before")
     @classmethod
-    def _split_list(cls, value: Any, info: ValidationInfo) -> Any:
+    def _split_list(cls, value: Any) -> Any:
         if not isinstance(value, str):
             return value
-        if info.field_name == "demo_customer_ids":
-            value = re.split(r"\s+#", value)[0].upper()
         return [k.strip() for k in value.split(",") if k.strip()]
 
     @property
@@ -279,16 +238,9 @@ class Settings(BaseSettings):
     @cached_property
     def booking(self) -> BookingConfig:
         return BookingConfig(
-            shop_name=self.shop_name, shop_email=self.shop_email, shop_address=self.shop_address,
-            shop_hotline=self.shop_hotline, shop_maps_url=self.shop_maps_url,
-            tz=ZoneInfo(self.booking_tz), open_at=_hhmm(self.booking_open), close_at=_hhmm(self.booking_close),
-            slot_minutes=self.booking_slot_minutes, consultants=self.booking_consultants,
-            lead_minutes=self.booking_lead_minutes, max_days_ahead=self.booking_max_days_ahead,
-            max_active_per_customer=self.booking_max_active, pg_uri=self.booking_pg_uri,
-            notify_mode=self.booking_notify_mode, verify_per_customer_day=self.booking_verify_per_customer_day,
-            verify_global_day=self.booking_verify_global_day,
+            tz=ZoneInfo(self.booking_tz), pg_uri=self.booking_pg_uri, notify_mode=self.booking_notify_mode,
             oauth_client_file=BACKEND_DIR / self.google_oauth_client_file, token_file=BACKEND_DIR / self.google_token_file,
-            calendar_id=self.booking_calendar_id, outbox_dir=BACKEND_DIR / "var" / "outbox",
+            calendar_id=self.booking_calendar_id,
         )
 
 
