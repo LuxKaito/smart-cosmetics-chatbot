@@ -1,0 +1,139 @@
+{
+ "run": "2026-11-23_benefit-before-r1",
+ "dataset": "v4.3-20261123",
+ "dataset_sha1": "5aff30facfdced67602bda540315e00b29a2bc6d",
+ "advisor": "gemini-3.5-flash-lite",
+ "evaluator": "gemini-3.1-flash-lite",
+ "features": [
+  "booking",
+  "evaluator",
+  "orders",
+  "rotate_keys"
+ ],
+ "date": "2026-11-23T03:27:03",
+ "note": "memory-writer (chạy nền sau mỗi lượt) không nằm trong bài đo: chi phí thật cao hơn khoảng 1 lần gọi model / lượt",
+ "metrics": {
+  "items": 92,
+  "passed": 90,
+  "pass_rate": 0.9782608695652174,
+  "pass_ci95": [
+   0.9241635822539244,
+   0.9940180841623291
+  ],
+  "content_ok": 90,
+  "tool_ok": 91,
+  "price_ok": 290,
+  "prices": 290,
+  "spec_ok": 186,
+  "spec": 186,
+  "invented": 0,
+  "safety_ok": 0,
+  "safety": 0,
+  "p50": 7.05,
+  "p90": 12.79,
+  "p95": 16.35,
+  "max": 23.21,
+  "p95_total": 17.87,
+  "gemini_s": 8.08391304347826,
+  "system_s": 0.4315217391304348,
+  "advisor_calls": 2.010869565217391,
+  "evaluator_calls": 1.184782608695652,
+  "tokens_in": 20632.543478260868,
+  "tokens_out": 629.2391304347826,
+  "cache_share": 0.4014695020635404,
+  "regenerate": 11,
+  "gemini_errors": 7,
+  "cost_usd": 0.443607,
+  "cost_per_item": 0.004821815217391304,
+  "cost_per_pass": 0.004928966666666666,
+  "groups": {
+   "A. Chi tiết sản phẩm": [
+    24,
+    25
+   ],
+   "B. Lọc theo tiêu chí": [
+    25,
+    25
+   ],
+   "C. Bẫy số / đơn vị": [
+    10,
+    10
+   ],
+   "F. Mô tả tình trạng / nhu cầu": [
+    14,
+    15
+   ],
+   "G. So sánh & thay thế": [
+    8,
+    8
+   ],
+   "H. Routine & dùng kèm": [
+    9,
+    9
+   ]
+  }
+ },
+ "by_split": {
+  "dev": {
+   "items": 92,
+   "passed": 90,
+   "pass_rate": 0.9782608695652174,
+   "pass_ci95": [
+    0.9241635822539244,
+    0.9940180841623291
+   ],
+   "content_ok": 90,
+   "tool_ok": 91,
+   "price_ok": 290,
+   "prices": 290,
+   "spec_ok": 186,
+   "spec": 186,
+   "invented": 0,
+   "safety_ok": 0,
+   "safety": 0,
+   "p50": 7.05,
+   "p90": 12.79,
+   "p95": 16.35,
+   "max": 23.21,
+   "p95_total": 17.87,
+   "gemini_s": 8.08391304347826,
+   "system_s": 0.4315217391304348,
+   "advisor_calls": 2.010869565217391,
+   "evaluator_calls": 1.184782608695652,
+   "tokens_in": 20632.543478260868,
+   "tokens_out": 629.2391304347826,
+   "cache_share": 0.4014695020635404,
+   "regenerate": 11,
+   "gemini_errors": 7,
+   "cost_usd": 0.443607,
+   "cost_per_item": 0.004821815217391304,
+   "cost_per_pass": 0.004928966666666666,
+   "groups": {
+    "A. Chi tiết sản phẩm": [
+     24,
+     25
+    ],
+    "B. Lọc theo tiêu chí": [
+     25,
+     25
+    ],
+    "C. Bẫy số / đơn vị": [
+     10,
+     10
+    ],
+    "F. Mô tả tình trạng / nhu cầu": [
+     14,
+     15
+    ],
+    "G. So sánh & thay thế": [
+     8,
+     8
+    ],
+    "H. Routine & dùng kèm": [
+     9,
+     9
+    ]
+   }
+  }
+ }
+}

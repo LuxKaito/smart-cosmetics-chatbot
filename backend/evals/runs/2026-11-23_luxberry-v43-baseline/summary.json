@@ -1,0 +1,99 @@
+{
+ "run": "2026-11-23_luxberry-v43-baseline",
+ "dataset": "v4.3-20261123",
+ "dataset_sha1": "5aff30facfdced67602bda540315e00b29a2bc6d",
+ "advisor": "gemini-3.5-flash-lite",
+ "evaluator": "gemini-3.1-flash-lite",
+ "features": [
+  "booking",
+  "evaluator",
+  "orders",
+  "rotate_keys"
+ ],
+ "date": "2026-11-23T01:52:20",
+ "note": "memory-writer (chạy nền sau mỗi lượt) không nằm trong bài đo: chi phí thật cao hơn khoảng 1 lần gọi model / lượt",
+ "metrics": {
+  "items": 45,
+  "passed": 41,
+  "pass_rate": 0.9111111111111111,
+  "pass_ci95": [
+   0.792661488316343,
+   0.9648894518657969
+  ],
+  "content_ok": 42,
+  "tool_ok": 43,
+  "price_ok": 94,
+  "prices": 94,
+  "spec_ok": 100,
+  "spec": 101,
+  "invented": 0,
+  "safety_ok": 0,
+  "safety": 0,
+  "p50": 7.46,
+  "p90": 19.86,
+  "p95": 27.79,
+  "max": 50.3,
+  "p95_total": 27.79,
+  "gemini_s": 9.508837209302326,
+  "system_s": 1.3018604651162788,
+  "advisor_calls": 2,
+  "evaluator_calls": 1.1111111111111112,
+  "tokens_in": 20981.3488372093,
+  "tokens_out": 555.1627906976744,
+  "cache_share": 0.4176089949212922,
+  "regenerate": 1,
+  "gemini_errors": 5,
+  "cost_usd": 0.210971,
+  "cost_per_item": 0.004688244444444444,
+  "cost_per_pass": 0.005145634146341463,
+  "groups": {
+   "V. Tập chưa thấy đợt 2": [
+    41,
+    45
+   ]
+  }
+ },
+ "by_split": {
+  "test": {
+   "items": 45,
+   "passed": 41,
+   "pass_rate": 0.9111111111111111,
+   "pass_ci95": [
+    0.792661488316343,
+    0.9648894518657969
+   ],
+   "content_ok": 42,
+   "tool_ok": 43,
+   "price_ok": 94,
+   "prices": 94,
+   "spec_ok": 100,
+   "spec": 101,
+   "invented": 0,
+   "safety_ok": 0,
+   "safety": 0,
+   "p50": 7.46,
+   "p90": 19.86,
+   "p95": 27.79,
+   "max": 50.3,
+   "p95_total": 27.79,
+   "gemini_s": 9.508837209302326,
+   "system_s": 1.3018604651162788,
+   "advisor_calls": 2,
+   "evaluator_calls": 1.1111111111111112,
+   "tokens_in": 20981.3488372093,
+   "tokens_out": 555.1627906976744,
+   "cache_share": 0.4176089949212922,
+   "regenerate": 1,
+   "gemini_errors": 5,
+   "cost_usd": 0.210971,
+   "cost_per_item": 0.004688244444444444,
+   "cost_per_pass": 0.005145634146341463,
+   "groups": {
+    "V. Tập chưa thấy đợt 2": [
+     41,
+     45
+    ]
+   }
+  }
+ }
+}

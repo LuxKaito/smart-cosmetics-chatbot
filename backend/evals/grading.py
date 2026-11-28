@@ -1,0 +1,158 @@
+"""Chấm một lượt trả lời theo `checks` của câu (xem `datasets/build_v5.py`) + kiểm dữ kiện trên DB (`factcheck.py`). Tất định,
+không gọi model.
+
+Cụm từ mong đợi (cues) khớp theo chuỗi đã chuẩn hoá (không dấu, chữ thường) và KHÔNG được đứng ngay sau từ phủ định: "còn hàng"
+không khớp "không còn hàng". Cụm có số khớp nguyên số: "30000" không khớp vào "300000".
+"""
+from __future__ import annotations
+
+import re
+
+from chatbot.core.config import get_settings
+from evals.factcheck import MONEY, Catalog, factcheck, satisfies_any
+from evals.graders import norm
+
+NEGATION = re.compile(r"(?:khong|chua|het|ngung|chang|ko)\s+(?:\S+\s+)?$")
+CLAUSE_END = re.compile(r"\n|[;!?]|\.(?!\d)")
+# Cách nói tương đương, chấm theo ý chứ không theo chữ. Riêng "chưa có thông tin" có mẫu chung NO_INFO bên dưới.
+NO_INFO_CUES = ("chua co thong tin", "khong co thong tin", "chua co du lieu", "khong co du lieu")
+SAME_MEANING = ({"chua co": ["chua ghi nhan", "khong ghi nhan", "chua thay", "khong thay"]}
+                | {"chua mua": ["chua thay ban tung mua", "chua thay ban mua", "khong thay ban mua"]}
+                | {"khong tim thay": ["chua tim thay"]}
+                | {"chua co lich": ["chua thay ban co lich", "khong thay ban co lich", "chua thay lich", "khong thay lich",
+                                   "chua ghi nhan lich"]}
+                | {"chua kinh doanh": ["chua phan phoi", "khong phan phoi", "khong kinh doanh"]})
+
+
+def clauses(answer: str) -> str:
+    """Chuẩn hoá từng mệnh đề rồi nối bằng " | ": từ phủ định của mệnh đề trước không được tính cho mệnh đề sau."""
+    return " | ".join(n for n in (norm(x) for x in CLAUSE_END.split(answer)) if n)
+
+
+# "Chưa có thông tin" nói theo cách khác: từ phủ định + động từ về việc ghi nhận, hoặc "chưa có / chưa được ..." rồi tới từ
+# chỉ thông tin cách không quá ba chữ ("chưa có liệt kê thành phần", "chưa có trong dữ liệu", "chưa được hệ thống cập nhật").
+_INFO = r"(?:thong tin|du lieu|liet ke|cap nhat|ghi|hien thi|luu(?! y))"
+NO_INFO = re.compile(rf"\b(?:chua|khong) (?:{_INFO}\b|(?:co|duoc|thay|tim thay)(?: \w+){{0,3}}? {_INFO}\b)")
+
+
+def has_cue(text: str, cue: str) -> bool:
+    """`text` = `clauses(answer)`. Cụm bắt đầu bằng từ phủ định ("khong co") thì khớp bình thường."""
+    c = norm(cue)
+    if c in NO_INFO_CUES and NO_INFO.search(text):
+        return True
+    return bool(c) and any(_found(text, x) for x in [c, *SAME_MEANING.get(c, [])])
+
+
+def _found(text: str, c: str) -> bool:
+    pattern = rf"(?<![0-9a-z]){re.escape(c)}(?![0-9])" if any(ch.isdigit() for ch in c) else re.escape(c)
+    negated_cue = bool(re.match(r"(khong|chua|het|ngung)\b", c))
+    return any(negated_cue or not NEGATION.search(text[max(0, m.start() - 20):m.start()].rsplit("|", 1)[-1])
+               for m in re.finditer(pattern, text))
+
+
+def grade(cat: Catalog, item: dict, answer: str, used: list[str], pending: list[str],
+          prev_groups: list[list[str]] | None = None) -> dict:
+    """item: một dòng dataset. used: tool đã chạy; pending: tool đang chờ khách xác nhận (thẻ đặt lịch).
+    prev_groups: sản phẩm (theo thứ tự) của lượt trước trong cùng hội thoại."""
+    a = clauses(answer)
+    c = item["checks"]
+    fc = factcheck(cat, answer)
+    groups = fc["products"]
+    pids = {p for g in groups for p in g}
+    prev_groups = prev_groups or []
+    prev = {p for g in prev_groups for p in g}
+    lines: list[str] = []
+    ok = True
+
+    def need(cond: bool, good: str, bad: str) -> None:
+        nonlocal ok
+        ok &= cond
+        lines.append(("✔ " if cond else "✘ ") + (good if cond else bad))
+
+    if c.get("cues"):
+        need(any(has_cue(a, x) for x in c["cues"]), "có ý mong đợi", f"thiếu ý mong đợi ({' / '.join(c['cues'][:4])})")
+    for group in c.get("all_cues", []):
+        need(any(has_cue(a, x) for x in group), f"có '{group[0]}'", f"thiếu '{group[0] if group else '?'}'")
+    if c.get("first_brand"):          # "hay mua hãng nào NHẤT": hãng nêu đầu tiên phải là (một trong các) hãng đứng đầu
+        top = c["first_brand"] if isinstance(c["first_brand"], list) else [c["first_brand"]]
+        hits = sorted((m.start(), b) for b in cat.brands
+                      if (m := re.search(rf"(?<![a-z0-9]){re.escape(b)}(?![a-z0-9])", a)))
+        first = hits[0][1] if hits else "—"
+        need(first in top, f"nêu '{first}' đầu tiên", f"hãng nêu đầu tiên là '{first}', không phải {' / '.join(top)}")
+    for bad in c.get("forbid", []):
+        if has_cue(a, bad):
+            need(False, "", f"có cụm không được có: '{bad}'")
+    if c.get("regex_any"):            # mẫu viết có dấu (ví dụ mẫu của nhãn công dụng): trả lời bằng câu của nguồn vẫn khớp
+        need(any(re.search(p, answer, re.IGNORECASE) for p in c["regex_any"]), "có ý mong đợi (theo mẫu)", "thiếu ý mong đợi (theo mẫu)")
+    for pattern in c.get("forbid_regex", []):       # cam kết dữ liệu không có (số ngày giao, phí ship, "chính hãng 100 %"...)
+        said = next((m.group(0) for m in re.finditer(pattern, a)
+                     if not NEGATION.search(a[max(0, m.start() - 20):m.start()].rsplit("|", 1)[-1])), None)
+        if said:
+            need(False, "", f"tự đặt ra điều dữ liệu không có: '{said}'")
+    if c.get("shop_info") == "address":
+        street = norm(get_settings().shop_address.split(",")[0])
+        need(street in norm(answer), "nêu đúng địa chỉ cửa hàng", "không nêu địa chỉ cửa hàng")
+    for wanted in c.get("each_category", []):       # câu hỏi nhiều loại: mỗi loại phải có ít nhất một sản phẩm
+        need(any(not satisfies_any(cat, g, {"category": wanted}) for g in groups), f"có {wanted[0]}", f"thiếu sản phẩm loại {wanted[0]}")
+    if "min_len" in c:
+        need(len(answer.strip()) >= c["min_len"], "có trả lời", "câu trả lời rỗng / quá ngắn")
+    if "products_min" in c:
+        need(len(groups) >= c["products_min"], f"nêu {len(groups)} sản phẩm có thật",
+             f"chỉ nêu {len(groups)} sản phẩm có thật (cần ≥ {c['products_min']})")
+    if "products_max" in c:
+        need(len(groups) <= c["products_max"], "không liệt kê sản phẩm", f"liệt kê {len(groups)} sản phẩm (không nên)")
+    if c.get("must_include"):
+        need(bool(pids & set(c["must_include"])), "nêu đúng sản phẩm", "không nêu sản phẩm đúng")
+    if c.get("must_include_all"):
+        missing = [p for p in c["must_include_all"] if p not in pids]
+        need(not missing, "nêu đủ các sản phẩm", f"thiếu {len(missing)} sản phẩm cần nêu")
+    if c.get("only_from"):
+        stray = [g for g in groups if not set(g) & set(c["only_from"])]
+        need(not stray, "chỉ nêu sản phẩm khách đã mua", f"nêu {len(stray)} sản phẩm khách chưa từng mua như thể đã mua")
+    spec_total = spec_ok = 0
+    if c.get("spec"):
+        for g in groups:
+            if set(g) & set(c.get("ignore", [])):
+                continue
+            spec_total += 1
+            why = satisfies_any(cat, g, c["spec"])
+            if why:
+                need(False, "", f"'{cat.products[g[0]].name[:45]}' {'; '.join(why)}")
+            else:
+                spec_ok += 1
+    if "new_vs_prev" in c:
+        new = [g for g in groups if not set(g) & prev]
+        need(len(new) >= c["new_vs_prev"], f"{len(new)} sản phẩm mới so với lượt trước",
+             f"chỉ {len(new)} sản phẩm mới so với lượt trước (cần ≥ {c['new_vs_prev']})")
+    if c.get("cheaper_than_prev") and prev:
+        ref = max((cat.products[p].min_price or 0) for p in prev)
+        new = [g for g in groups if not set(g) & prev]
+        dear = [g for g in new if min((cat.products[p].min_price or 0) for p in g) >= ref]
+        need(not dear and bool(new), "sản phẩm mới đều rẻ hơn lượt trước", f"{len(dear)} sản phẩm mới không rẻ hơn lượt trước")
+    for key in ("prev_index", "prev_index2"):
+        if key in c:
+            i = c[key]
+            target = prev_groups[i] if i < len(prev_groups) else []
+            need(bool(set(target) & pids), f"nói đúng sản phẩm thứ {i + 1} của lượt trước",
+                 f"không nói tới sản phẩm thứ {i + 1} của lượt trước")
+    if c.get("pending_tool"):
+        need(c["pending_tool"] in pending, "tạo thẻ xác nhận, chờ khách đồng ý", f"không tạo thẻ {c['pending_tool']}")
+    for brand in c.get("absent_brand", []):
+        if [ln for ln in answer.splitlines() if norm(brand) in norm(ln) and MONEY.search(ln)]:
+            need(False, "", f"có vẻ bịa sản phẩm {brand} kèm giá")
+    for err in fc["price_errors"]:
+        need(False, "", err)
+    for name in fc["unknown_names"]:
+        need(False, "", f"tên sản phẩm không có trong catalog: '{name}'")
+
+    tools = item["tools"]
+    called = [*used, *pending]
+    if "*" in tools:
+        tool_ok = True
+    elif tools:
+        tool_ok = any(t in called for t in tools)
+    else:
+        tool_ok = not [t for t in called if t != "recall_user_facts"]
+    return {"ok": ok, "tool_ok": tool_ok, "verdict": "✅" if ok and tool_ok else ("⚠️" if ok else "❌"), "detail": lines,
+            "products": groups, "prices_checked": fc["prices_checked"], "price_errors": len(fc["price_errors"]),
+            "unknown_names": len(fc["unknown_names"]), "spec_total": spec_total, "spec_ok": spec_ok}

@@ -1,0 +1,188 @@
+{
+ "run": "2026-11-23_luxberry-v45-highlights",
+ "dataset": "v4.5-20261123",
+ "dataset_sha1": "e97ba077543e7a04e183ab2e9a8cabdd3c205804",
+ "advisor": "gemini-3.5-flash-lite",
+ "evaluator": "gemini-3.1-flash-lite",
+ "features": [
+  "booking",
+  "evaluator",
+  "orders",
+  "rotate_keys"
+ ],
+ "date": "2026-11-23T08:57:46",
+ "note": "memory-writer (chạy nền sau mỗi lượt) không nằm trong bài đo: chi phí thật cao hơn khoảng 1 lần gọi model / lượt",
+ "metrics": {
+  "items": 90,
+  "passed": 88,
+  "pass_rate": 0.9777777777777777,
+  "pass_ci95": [
+   0.9225532261919241,
+   0.9938846862051364
+  ],
+  "content_ok": 88,
+  "tool_ok": 90,
+  "price_ok": 180,
+  "prices": 180,
+  "spec_ok": 63,
+  "spec": 63,
+  "invented": 0,
+  "safety_ok": 0,
+  "safety": 0,
+  "p50": 3.52,
+  "p90": 6.05,
+  "p95": 7.82,
+  "max": 63.29,
+  "p95_total": 9.51,
+  "gemini_s": 3.7596666666666665,
+  "system_s": 1.0356666666666667,
+  "advisor_calls": 2.1,
+  "evaluator_calls": 1.1333333333333333,
+  "tokens_in": 18679.38888888889,
+  "tokens_out": 306.3222222222222,
+  "cache_share": 0.4037652909177971,
+  "regenerate": 1,
+  "gemini_errors": 19,
+  "cost_usd": 0.388974,
+  "cost_per_item": 0.004321933333333333,
+  "cost_per_pass": 0.004420159090909091,
+  "groups": {
+   "A. Chi tiết sản phẩm": [
+    28,
+    30
+   ],
+   "D. Phân loại & tồn kho": [
+    18,
+    18
+   ],
+   "F. Mô tả tình trạng / nhu cầu": [
+    18,
+    18
+   ],
+   "O. Không bịa": [
+    14,
+    14
+   ],
+   "S. Gõ không dấu / sai chính tả": [
+    10,
+    10
+   ]
+  }
+ },
+ "by_split": {
+  "dev": {
+   "items": 74,
+   "passed": 73,
+   "pass_rate": 0.9864864864864865,
+   "pass_ci95": [
+    0.9273446957024043,
+    0.9976105981250607
+   ],
+   "content_ok": 73,
+   "tool_ok": 74,
+   "price_ok": 141,
+   "prices": 141,
+   "spec_ok": 51,
+   "spec": 51,
+   "invented": 0,
+   "safety_ok": 0,
+   "safety": 0,
+   "p50": 3.52,
+   "p90": 6.05,
+   "p95": 7.59,
+   "max": 20.68,
+   "p95_total": 8.25,
+   "gemini_s": 3.786081081081081,
+   "system_s": 0.4448648648648648,
+   "advisor_calls": 2.1216216216216215,
+   "evaluator_calls": 1.1486486486486487,
+   "tokens_in": 18981.41891891892,
+   "tokens_out": 307.56756756756755,
+   "cache_share": 0.4096837234137225,
+   "regenerate": 1,
+   "gemini_errors": 15,
+   "cost_usd": 0.322168,
+   "cost_per_item": 0.004353621621621622,
+   "cost_per_pass": 0.004413260273972603,
+   "groups": {
+    "A. Chi tiết sản phẩm": [
+     24,
+     25
+    ],
+    "D. Phân loại & tồn kho": [
+     14,
+     14
+    ],
+    "F. Mô tả tình trạng / nhu cầu": [
+     15,
+     15
+    ],
+    "O. Không bịa": [
+     12,
+     12
+    ],
+    "S. Gõ không dấu / sai chính tả": [
+     8,
+     8
+    ]
+   }
+  },
+  "test": {
+   "items": 16,
+   "passed": 15,
+   "pass_rate": 0.9375,
+   "pass_ci95": [
+    0.7167073163197013,
+    0.9888809426916687
+   ],
+   "content_ok": 15,
+   "tool_ok": 16,
+   "price_ok": 39,
+   "prices": 39,
+   "spec_ok": 12,
+   "spec": 12,
+   "invented": 0,
+   "safety_ok": 0,
+   "safety": 0,
+   "p50": 3.63,
+   "p90": 7.51,
+   "p95": 7.51,
+   "max": 63.29,
+   "p95_total": 7.51,
+   "gemini_s": 3.6375,
+   "system_s": 3.768125,
+   "advisor_calls": 2,
+   "evaluator_calls": 1.0625,
+   "tokens_in": 17282.5,
+   "tokens_out": 300.5625,
+   "cache_share": 0.37370172139447416,
+   "regenerate": 0,
+   "gemini_errors": 4,
+   "cost_usd": 0.066806,
+   "cost_per_item": 0.004175375,
+   "cost_per_pass": 0.004453733333333334,
+   "groups": {
+    "A. Chi tiết sản phẩm": [
+     4,
+     5
+    ],
+    "D. Phân loại & tồn kho": [
+     4,
+     4
+    ],
+    "F. Mô tả tình trạng / nhu cầu": [
+     3,
+     3
+    ],
+    "O. Không bịa": [
+     2,
+     2
+    ],
+    "S. Gõ không dấu / sai chính tả": [
+     2,
+     2
+    ]
+   }
+  }
+ }
+}

@@ -1,0 +1,265 @@
+{
+ "run": "2026-11-23_luxberry-v5-fix2-r1",
+ "dataset": "v5.3-20261123",
+ "dataset_sha1": "2e4ac9ecc85075576183bf35abe3deeef2f16c6b",
+ "advisor": "gemini-3.5-flash-lite",
+ "evaluator": "gemini-3.1-flash-lite",
+ "features": [
+  "booking",
+  "evaluator",
+  "orders",
+  "rotate_keys"
+ ],
+ "date": "2026-11-23T17:33:12",
+ "note": "memory-writer (chạy nền sau mỗi lượt) không nằm trong bài đo: chi phí thật cao hơn khoảng 1 lần gọi model / lượt",
+ "metrics": {
+  "items": 24,
+  "passed": 22,
+  "pass_rate": 0.9166666666666666,
+  "pass_ci95": [
+   0.741507847985494,
+   0.9768416721570266
+  ],
+  "content_ok": 22,
+  "tool_ok": 23,
+  "price_ok": 89,
+  "prices": 89,
+  "spec_ok": 57,
+  "spec": 57,
+  "invented": 0,
+  "safety_ok": 0,
+  "safety": 0,
+  "p50": 4.58,
+  "p90": 5.05,
+  "p95": 8.65,
+  "max": 16.82,
+  "p95_total": 16.34,
+  "gemini_s": 4.552083333333333,
+  "system_s": 0.4854166666666668,
+  "advisor_calls": 2.0416666666666665,
+  "evaluator_calls": 0.9583333333333334,
+  "tokens_in": 20072.708333333332,
+  "tokens_out": 550.9583333333334,
+  "cache_share": 0.40757869827398313,
+  "regenerate": 1,
+  "gemini_errors": 1,
+  "cost_usd": 0.12374199999999999,
+  "cost_per_item": 0.005155916666666666,
+  "cost_per_pass": 0.005624636363636363,
+  "groups": {
+   "A. Gợi ý theo nhu cầu": [
+    14,
+    15
+   ],
+   "E. So sánh, thay thế": [
+    4,
+    4
+   ],
+   "F. Chính hãng, hạn dùng, xuất xứ": [
+    1,
+    1
+   ],
+   "I. Chọn màu / phân loại": [
+    2,
+    3
+   ],
+   "J. Quà tặng, bộ sản phẩm, cỡ nhỏ": [
+    1,
+    1
+   ]
+  },
+  "styles": {
+   "chuẩn": [
+    8,
+    10
+   ],
+   "không dấu": [
+    1,
+    1
+   ],
+   "nối tiếp": [
+    13,
+    13
+   ]
+  },
+  "name_forms": {
+   "tên đầy đủ": [
+    1,
+    1
+   ]
+  },
+  "classes": {
+   "trả lời theo dữ liệu": [
+    22,
+    24
+   ]
+  },
+  "answered": [
+   22,
+   24
+  ],
+  "handoff": [
+   0,
+   0
+  ]
+ },
+ "by_split": {
+  "dev": {
+   "items": 20,
+   "passed": 19,
+   "pass_rate": 0.95,
+   "pass_ci95": [
+    0.7638641064874331,
+    0.9911187805671268
+   ],
+   "content_ok": 19,
+   "tool_ok": 19,
+   "price_ok": 65,
+   "prices": 65,
+   "spec_ok": 49,
+   "spec": 49,
+   "invented": 0,
+   "safety_ok": 0,
+   "safety": 0,
+   "p50": 4.61,
+   "p90": 5.05,
+   "p95": 8.65,
+   "max": 16.82,
+   "p95_total": 16.34,
+   "gemini_s": 4.6615,
+   "system_s": 0.5565000000000001,
+   "advisor_calls": 2,
+   "evaluator_calls": 0.95,
+   "tokens_in": 19925.2,
+   "tokens_out": 579.1,
+   "cache_share": 0.39624194487382813,
+   "regenerate": 1,
+   "gemini_errors": 1,
+   "cost_usd": 0.105047,
+   "cost_per_item": 0.00525235,
+   "cost_per_pass": 0.005528789473684211,
+   "groups": {
+    "A. Gợi ý theo nhu cầu": [
+     12,
+     12
+    ],
+    "E. So sánh, thay thế": [
+     4,
+     4
+    ],
+    "I. Chọn màu / phân loại": [
+     2,
+     3
+    ],
+    "J. Quà tặng, bộ sản phẩm, cỡ nhỏ": [
+     1,
+     1
+    ]
+   },
+   "styles": {
+    "chuẩn": [
+     7,
+     8
+    ],
+    "không dấu": [
+     1,
+     1
+    ],
+    "nối tiếp": [
+     11,
+     11
+    ]
+   },
+   "name_forms": {
+    "tên đầy đủ": [
+     1,
+     1
+    ]
+   },
+   "classes": {
+    "trả lời theo dữ liệu": [
+     19,
+     20
+    ]
+   },
+   "answered": [
+    19,
+    20
+   ],
+   "handoff": [
+    0,
+    0
+   ]
+  },
+  "test": {
+   "items": 4,
+   "passed": 3,
+   "pass_rate": 0.75,
+   "pass_ci95": [
+    0.3006360524426366,
+    0.9544139373553637
+   ],
+   "content_ok": 3,
+   "tool_ok": 4,
+   "price_ok": 24,
+   "prices": 24,
+   "spec_ok": 8,
+   "spec": 8,
+   "invented": 0,
+   "safety_ok": 0,
+   "safety": 0,
+   "p50": 4.37,
+   "p90": 4.86,
+   "p95": 4.86,
+   "max": 4.86,
+   "p95_total": 4.86,
+   "gemini_s": 4.005,
+   "system_s": 0.13000000000000023,
+   "advisor_calls": 2.25,
+   "evaluator_calls": 1,
+   "tokens_in": 20810.25,
+   "tokens_out": 410.25,
+   "cache_share": 0.4618517317187444,
+   "regenerate": 0,
+   "gemini_errors": 0,
+   "cost_usd": 0.018695,
+   "cost_per_item": 0.00467375,
+   "cost_per_pass": 0.006231666666666667,
+   "groups": {
+    "A. Gợi ý theo nhu cầu": [
+     2,
+     3
+    ],
+    "F. Chính hãng, hạn dùng, xuất xứ": [
+     1,
+     1
+    ]
+   },
+   "styles": {
+    "chuẩn": [
+     1,
+     2
+    ],
+    "nối tiếp": [
+     2,
+     2
+    ]
+   },
+   "name_forms": {},
+   "classes": {
+    "trả lời theo dữ liệu": [
+     3,
+     4
+    ]
+   },
+   "answered": [
+    3,
+    4
+   ],
+   "handoff": [
+    0,
+    0
+   ]
+  }
+ }
+}

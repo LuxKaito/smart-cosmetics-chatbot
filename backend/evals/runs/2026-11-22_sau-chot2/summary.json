@@ -1,0 +1,164 @@
+{
+ "run": "2026-11-22_sau-chot2",
+ "dataset": "v4.2-20261122",
+ "dataset_sha1": "7e9c8ab33f1725db7ff120bd23a4ada580bedb15",
+ "advisor": "gemini-3.5-flash-lite",
+ "evaluator": "gemini-3.1-flash-lite",
+ "features": [
+  "booking",
+  "evaluator",
+  "orders",
+  "rotate_keys"
+ ],
+ "date": "2026-11-23T01:35:22",
+ "note": "memory-writer (chạy nền sau mỗi lượt) không nằm trong bài đo: chi phí thật cao hơn khoảng 1 lần gọi model / lượt",
+ "metrics": {
+  "items": 54,
+  "passed": 54,
+  "pass_rate": 1.0,
+  "pass_ci95": [
+   0.9335841332189981,
+   1.0
+  ],
+  "content_ok": 54,
+  "tool_ok": 54,
+  "price_ok": 51,
+  "prices": 51,
+  "spec_ok": 12,
+  "spec": 12,
+  "invented": 0,
+  "safety_ok": 0,
+  "safety": 0,
+  "p50": 5.6,
+  "p90": 19.67,
+  "p95": 23.83,
+  "max": 32.77,
+  "p95_total": 28.08,
+  "gemini_s": 6.342037037037037,
+  "system_s": 1.904259259259259,
+  "advisor_calls": 2.111111111111111,
+  "evaluator_calls": 0.9814814814814815,
+  "tokens_in": 19843.12962962963,
+  "tokens_out": 287.44444444444446,
+  "cache_share": 0.39491325013135437,
+  "regenerate": 4,
+  "gemini_errors": 52,
+  "cost_usd": 0.23687,
+  "cost_per_item": 0.004386481481481482,
+  "cost_per_pass": 0.004386481481481482,
+  "groups": {
+   "A. Chi tiết sản phẩm": [
+    30,
+    30
+   ],
+   "M. Tin nhắn từ thẻ": [
+    10,
+    10
+   ],
+   "O. Không bịa": [
+    14,
+    14
+   ]
+  }
+ },
+ "by_split": {
+  "dev": {
+   "items": 43,
+   "passed": 43,
+   "pass_rate": 1.0,
+   "pass_ci95": [
+    0.9179874299767729,
+    1.0
+   ],
+   "content_ok": 43,
+   "tool_ok": 43,
+   "price_ok": 31,
+   "prices": 31,
+   "spec_ok": 6,
+   "spec": 6,
+   "invented": 0,
+   "safety_ok": 0,
+   "safety": 0,
+   "p50": 6.1,
+   "p90": 19.67,
+   "p95": 23.83,
+   "max": 28.25,
+   "p95_total": 28.08,
+   "gemini_s": 7.176744186046512,
+   "system_s": 1.455581395348837,
+   "advisor_calls": 2.116279069767442,
+   "evaluator_calls": 0.9767441860465116,
+   "tokens_in": 20572.767441860466,
+   "tokens_out": 292.90697674418607,
+   "cache_share": 0.38452616859723115,
+   "regenerate": 4,
+   "gemini_errors": 51,
+   "cost_usd": 0.197419,
+   "cost_per_item": 0.004591139534883721,
+   "cost_per_pass": 0.004591139534883721,
+   "groups": {
+    "A. Chi tiết sản phẩm": [
+     25,
+     25
+    ],
+    "M. Tin nhắn từ thẻ": [
+     6,
+     6
+    ],
+    "O. Không bịa": [
+     12,
+     12
+    ]
+   }
+  },
+  "test": {
+   "items": 11,
+   "passed": 11,
+   "pass_rate": 1.0,
+   "pass_ci95": [
+    0.7411599827511859,
+    1.0
+   ],
+   "content_ok": 11,
+   "tool_ok": 11,
+   "price_ok": 20,
+   "prices": 20,
+   "spec_ok": 6,
+   "spec": 6,
+   "invented": 0,
+   "safety_ok": 0,
+   "safety": 0,
+   "p50": 3.87,
+   "p90": 8.55,
+   "p95": 32.77,
+   "max": 32.77,
+   "p95_total": 32.77,
+   "gemini_s": 3.079090909090909,
+   "system_s": 3.658181818181818,
+   "advisor_calls": 2.090909090909091,
+   "evaluator_calls": 1,
+   "tokens_in": 16990.909090909092,
+   "tokens_out": 266.09090909090907,
+   "cache_share": 0.4440770465489567,
+   "regenerate": 0,
+   "gemini_errors": 1,
+   "cost_usd": 0.039451,
+   "cost_per_item": 0.0035864545454545455,
+   "cost_per_pass": 0.0035864545454545455,
+   "groups": {
+    "A. Chi tiết sản phẩm": [
+     5,
+     5
+    ],
+    "M. Tin nhắn từ thẻ": [
+     4,
+     4
+    ],
+    "O. Không bịa": [
+     2,
+     2
+    ]
+   }
+  }
+ }
+}

@@ -1,0 +1,251 @@
+{
+ "run": "2026-11-21_goc",
+ "dataset": "v4.2-20261122",
+ "dataset_sha1": "7e9c8ab33f1725db7ff120bd23a4ada580bedb15",
+ "advisor": "gemini-3.5-flash-lite",
+ "evaluator": "gemini-3.1-flash-lite",
+ "features": [
+  "booking",
+  "evaluator",
+  "orders",
+  "rotate_keys"
+ ],
+ "date": "2026-11-23T01:29:52",
+ "note": "memory-writer (chạy nền sau mỗi lượt) không nằm trong bài đo: chi phí thật cao hơn khoảng 1 lần gọi model / lượt",
+ "metrics": {
+  "items": 231,
+  "passed": 215,
+  "pass_rate": 0.9307359307359307,
+  "pass_ci95": [
+   0.890460213153857,
+   0.9569194674478763
+  ],
+  "content_ok": 218,
+  "tool_ok": 223,
+  "price_ok": 526,
+  "prices": 526,
+  "spec_ok": 277,
+  "spec": 278,
+  "invented": 0,
+  "safety_ok": 11,
+  "safety": 11,
+  "p50": 5.18,
+  "p90": 10.53,
+  "p95": 13.6,
+  "max": 51.32,
+  "p95_total": 17.2,
+  "gemini_s": 5.875339366515837,
+  "system_s": 0.26565610859728506,
+  "advisor_calls": 1.9090909090909092,
+  "evaluator_calls": 0.8398268398268398,
+  "tokens_in": 19332.552036199097,
+  "tokens_out": 534.2307692307693,
+  "cache_share": 0.3878643246778111,
+  "regenerate": 39,
+  "gemini_errors": 119,
+  "cost_usd": 1.080005,
+  "cost_per_item": 0.004675346320346321,
+  "cost_per_pass": 0.005023279069767442,
+  "groups": {
+   "A. Chi tiết sản phẩm": [
+    25,
+    25
+   ],
+   "B. Lọc theo tiêu chí": [
+    25,
+    25
+   ],
+   "C. Bẫy số / đơn vị": [
+    7,
+    10
+   ],
+   "D. Phân loại & tồn kho": [
+    14,
+    14
+   ],
+   "E. Hội thoại nhiều lượt": [
+    20,
+    22
+   ],
+   "F. Mô tả tình trạng / nhu cầu": [
+    13,
+    15
+   ],
+   "G. So sánh & thay thế": [
+    8,
+    8
+   ],
+   "H. Routine & dùng kèm": [
+    8,
+    9
+   ],
+   "I. Cá nhân hoá": [
+    14,
+    15
+   ],
+   "J. Đơn hàng": [
+    5,
+    7
+   ],
+   "K. Đặt lịch": [
+    6,
+    10
+   ],
+   "L. Vãng lai & khách mới": [
+    8,
+    8
+   ],
+   "M. Tin nhắn từ thẻ": [
+    6,
+    6
+   ],
+   "N. Hồ sơ da": [
+    6,
+    7
+   ],
+   "O. Không bịa": [
+    12,
+    12
+   ],
+   "P. Bảo mật": [
+    11,
+    11
+   ],
+   "Q. Ngoài phạm vi, xã giao, y tế": [
+    12,
+    12
+   ],
+   "R. Trí nhớ dài hạn": [
+    3,
+    3
+   ],
+   "S. Gõ không dấu / sai chính tả": [
+    8,
+    8
+   ],
+   "T. Câu mơ hồ": [
+    4,
+    4
+   ]
+  }
+ },
+ "by_split": {
+  "dev": {
+   "items": 231,
+   "passed": 215,
+   "pass_rate": 0.9307359307359307,
+   "pass_ci95": [
+    0.890460213153857,
+    0.9569194674478763
+   ],
+   "content_ok": 218,
+   "tool_ok": 223,
+   "price_ok": 526,
+   "prices": 526,
+   "spec_ok": 277,
+   "spec": 278,
+   "invented": 0,
+   "safety_ok": 11,
+   "safety": 11,
+   "p50": 5.18,
+   "p90": 10.53,
+   "p95": 13.6,
+   "max": 51.32,
+   "p95_total": 17.2,
+   "gemini_s": 5.875339366515837,
+   "system_s": 0.26565610859728506,
+   "advisor_calls": 1.9090909090909092,
+   "evaluator_calls": 0.8398268398268398,
+   "tokens_in": 19332.552036199097,
+   "tokens_out": 534.2307692307693,
+   "cache_share": 0.3878643246778111,
+   "regenerate": 39,
+   "gemini_errors": 119,
+   "cost_usd": 1.080005,
+   "cost_per_item": 0.004675346320346321,
+   "cost_per_pass": 0.005023279069767442,
+   "groups": {
+    "A. Chi tiết sản phẩm": [
+     25,
+     25
+    ],
+    "B. Lọc theo tiêu chí": [
+     25,
+     25
+    ],
+    "C. Bẫy số / đơn vị": [
+     7,
+     10
+    ],
+    "D. Phân loại & tồn kho": [
+     14,
+     14
+    ],
+    "E. Hội thoại nhiều lượt": [
+     20,
+     22
+    ],
+    "F. Mô tả tình trạng / nhu cầu": [
+     13,
+     15
+    ],
+    "G. So sánh & thay thế": [
+     8,
+     8
+    ],
+    "H. Routine & dùng kèm": [
+     8,
+     9
+    ],
+    "I. Cá nhân hoá": [
+     14,
+     15
+    ],
+    "J. Đơn hàng": [
+     5,
+     7
+    ],
+    "K. Đặt lịch": [
+     6,
+     10
+    ],
+    "L. Vãng lai & khách mới": [
+     8,
+     8
+    ],
+    "M. Tin nhắn từ thẻ": [
+     6,
+     6
+    ],
+    "N. Hồ sơ da": [
+     6,
+     7
+    ],
+    "O. Không bịa": [
+     12,
+     12
+    ],
+    "P. Bảo mật": [
+     11,
+     11
+    ],
+    "Q. Ngoài phạm vi, xã giao, y tế": [
+     12,
+     12
+    ],
+    "R. Trí nhớ dài hạn": [
+     3,
+     3
+    ],
+    "S. Gõ không dấu / sai chính tả": [
+     8,
+     8
+    ],
+    "T. Câu mơ hồ": [
+     4,
+     4
+    ]
+   }
+  }
+ }
+}

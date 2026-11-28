@@ -1,0 +1,123 @@
+{
+ "run": "2026-11-23_before-r3",
+ "dataset": "v4.3-20261123",
+ "dataset_sha1": "5aff30facfdced67602bda540315e00b29a2bc6d",
+ "advisor": "gemini-3.5-flash-lite",
+ "evaluator": "gemini-3.1-flash-lite",
+ "features": [
+  "booking",
+  "evaluator",
+  "orders",
+  "rotate_keys"
+ ],
+ "date": "2026-11-23T02:11:38",
+ "note": "memory-writer (chạy nền sau mỗi lượt) không nằm trong bài đo: chi phí thật cao hơn khoảng 1 lần gọi model / lượt",
+ "metrics": {
+  "items": 37,
+  "passed": 37,
+  "pass_rate": 1.0,
+  "pass_ci95": [
+   0.9059390425448564,
+   1.0
+  ],
+  "content_ok": 37,
+  "tool_ok": 37,
+  "price_ok": 67,
+  "prices": 67,
+  "spec_ok": 56,
+  "spec": 56,
+  "invented": 0,
+  "safety_ok": 0,
+  "safety": 0,
+  "p50": 9.19,
+  "p90": 18.71,
+  "p95": 26.13,
+  "max": 34.67,
+  "p95_total": 34.28,
+  "gemini_s": 9.69054054054054,
+  "system_s": 0.8445945945945947,
+  "advisor_calls": 1.8108108108108107,
+  "evaluator_calls": 1.027027027027027,
+  "tokens_in": 20536.945945945947,
+  "tokens_out": 675.9459459459459,
+  "cache_share": 0.3093093923015475,
+  "regenerate": 8,
+  "gemini_errors": 5,
+  "cost_usd": 0.206431,
+  "cost_per_item": 0.0055792162162162165,
+  "cost_per_pass": 0.0055792162162162165,
+  "groups": {
+   "C. Bẫy số / đơn vị": [
+    10,
+    10
+   ],
+   "F. Mô tả tình trạng / nhu cầu": [
+    15,
+    15
+   ],
+   "L. Vãng lai & khách mới": [
+    8,
+    8
+   ],
+   "T. Câu mơ hồ": [
+    4,
+    4
+   ]
+  }
+ },
+ "by_split": {
+  "dev": {
+   "items": 37,
+   "passed": 37,
+   "pass_rate": 1.0,
+   "pass_ci95": [
+    0.9059390425448564,
+    1.0
+   ],
+   "content_ok": 37,
+   "tool_ok": 37,
+   "price_ok": 67,
+   "prices": 67,
+   "spec_ok": 56,
+   "spec": 56,
+   "invented": 0,
+   "safety_ok": 0,
+   "safety": 0,
+   "p50": 9.19,
+   "p90": 18.71,
+   "p95": 26.13,
+   "max": 34.67,
+   "p95_total": 34.28,
+   "gemini_s": 9.69054054054054,
+   "system_s": 0.8445945945945947,
+   "advisor_calls": 1.8108108108108107,
+   "evaluator_calls": 1.027027027027027,
+   "tokens_in": 20536.945945945947,
+   "tokens_out": 675.9459459459459,
+   "cache_share": 0.3093093923015475,
+   "regenerate": 8,
+   "gemini_errors": 5,
+   "cost_usd": 0.206431,
+   "cost_per_item": 0.0055792162162162165,
+   "cost_per_pass": 0.0055792162162162165,
+   "groups": {
+    "C. Bẫy số / đơn vị": [
+     10,
+     10
+    ],
+    "F. Mô tả tình trạng / nhu cầu": [
+     15,
+     15
+    ],
+    "L. Vãng lai & khách mới": [
+     8,
+     8
+    ],
+    "T. Câu mơ hồ": [
+     4,
+     4
+    ]
+   }
+  }
+ }
+}

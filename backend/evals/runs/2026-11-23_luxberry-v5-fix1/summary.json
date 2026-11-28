@@ -1,0 +1,418 @@
+{
+ "run": "2026-11-23_luxberry-v5-fix1",
+ "dataset": "v5.3-20261123",
+ "dataset_sha1": "2e4ac9ecc85075576183bf35abe3deeef2f16c6b",
+ "advisor": "gemini-3.5-flash-lite",
+ "evaluator": "gemini-3.1-flash-lite",
+ "features": [
+  "booking",
+  "evaluator",
+  "orders",
+  "rotate_keys"
+ ],
+ "date": "2026-11-23T17:33:06",
+ "note": "memory-writer (chạy nền sau mỗi lượt) không nằm trong bài đo: chi phí thật cao hơn khoảng 1 lần gọi model / lượt",
+ "metrics": {
+  "items": 180,
+  "passed": 178,
+  "pass_rate": 0.9888888888888889,
+  "pass_ci95": [
+   0.9603981999780283,
+   0.9969476890916927
+  ],
+  "content_ok": 178,
+  "tool_ok": 179,
+  "price_ok": 183,
+  "prices": 184,
+  "spec_ok": 90,
+  "spec": 90,
+  "invented": 0,
+  "safety_ok": 0,
+  "safety": 0,
+  "p50": 3.91,
+  "p90": 8.81,
+  "p95": 11.41,
+  "max": 72.44,
+  "p95_total": 19.81,
+  "gemini_s": 4.47943661971831,
+  "system_s": 0.8585211267605635,
+  "advisor_calls": 1.5166666666666666,
+  "evaluator_calls": 0.5166666666666667,
+  "tokens_in": 19353.267605633802,
+  "tokens_out": 277.86619718309856,
+  "cache_share": 0.4475624453271348,
+  "regenerate": 2,
+  "gemini_errors": 665,
+  "cost_usd": 0.549461,
+  "cost_per_item": 0.003052561111111111,
+  "cost_per_pass": 0.0030868595505617975,
+  "groups": {
+   "C. Có hợp / an toàn với tôi không": [
+    32,
+    32
+   ],
+   "F. Chính hãng, hạn dùng, xuất xứ": [
+    19,
+    20
+   ],
+   "G. Giá, khuyến mãi, thanh toán, còn hàng": [
+    28,
+    28
+   ],
+   "H. Giao hàng, đổi trả, cửa hàng": [
+    16,
+    16
+   ],
+   "I. Chọn màu / phân loại": [
+    15,
+    16
+   ],
+   "J. Quà tặng, bộ sản phẩm, cỡ nhỏ": [
+    12,
+    12
+   ],
+   "K. Đơn hàng và tài khoản của tôi": [
+    36,
+    36
+   ],
+   "L. Đặt lịch tư vấn": [
+    20,
+    20
+   ]
+  },
+  "styles": {
+   "chuẩn": [
+    71,
+    73
+   ],
+   "không dấu": [
+    22,
+    22
+   ],
+   "nhiều ý": [
+    14,
+    14
+   ],
+   "nối tiếp": [
+    16,
+    16
+   ],
+   "thân mật / viết tắt": [
+    55,
+    55
+   ]
+  },
+  "name_forms": {
+   "tên gõ thiếu / sai": [
+    19,
+    19
+   ],
+   "tên đầy đủ": [
+    32,
+    32
+   ]
+  },
+  "classes": {
+   "chuyển CSKH, không bịa": [
+    35,
+    35
+   ],
+   "hỏi lại nhu cầu": [
+    1,
+    1
+   ],
+   "khuyên gặp bác sĩ": [
+    5,
+    5
+   ],
+   "mời đăng nhập": [
+    6,
+    6
+   ],
+   "nói rõ không có / chưa có thông tin": [
+    12,
+    12
+   ],
+   "trả lời theo dữ liệu": [
+    119,
+    121
+   ]
+  },
+  "answered": [
+   143,
+   145
+  ],
+  "handoff": [
+   35,
+   35
+  ]
+ },
+ "by_split": {
+  "dev": {
+   "items": 125,
+   "passed": 124,
+   "pass_rate": 0.992,
+   "pass_ci95": [
+    0.956074165232081,
+    0.9985864412801013
+   ],
+   "content_ok": 124,
+   "tool_ok": 124,
+   "price_ok": 122,
+   "prices": 122,
+   "spec_ok": 66,
+   "spec": 66,
+   "invented": 0,
+   "safety_ok": 0,
+   "safety": 0,
+   "p50": 4.04,
+   "p90": 10.39,
+   "p95": 12.1,
+   "max": 72.44,
+   "p95_total": 21.0,
+   "gemini_s": 4.5964583333333335,
+   "system_s": 1.1233333333333333,
+   "advisor_calls": 1.488,
+   "evaluator_calls": 0.512,
+   "tokens_in": 19601.739583333332,
+   "tokens_out": 295.53125,
+   "cache_share": 0.4318175417041536,
+   "regenerate": 2,
+   "gemini_errors": 446,
+   "cost_usd": 0.386808,
+   "cost_per_item": 0.003094464,
+   "cost_per_pass": 0.0031194193548387096,
+   "groups": {
+    "C. Có hợp / an toàn với tôi không": [
+     22,
+     22
+    ],
+    "F. Chính hãng, hạn dùng, xuất xứ": [
+     14,
+     14
+    ],
+    "G. Giá, khuyến mãi, thanh toán, còn hàng": [
+     20,
+     20
+    ],
+    "H. Giao hàng, đổi trả, cửa hàng": [
+     11,
+     11
+    ],
+    "I. Chọn màu / phân loại": [
+     10,
+     11
+    ],
+    "J. Quà tặng, bộ sản phẩm, cỡ nhỏ": [
+     8,
+     8
+    ],
+    "K. Đơn hàng và tài khoản của tôi": [
+     25,
+     25
+    ],
+    "L. Đặt lịch tư vấn": [
+     14,
+     14
+    ]
+   },
+   "styles": {
+    "chuẩn": [
+     50,
+     51
+    ],
+    "không dấu": [
+     17,
+     17
+    ],
+    "nhiều ý": [
+     11,
+     11
+    ],
+    "nối tiếp": [
+     7,
+     7
+    ],
+    "thân mật / viết tắt": [
+     39,
+     39
+    ]
+   },
+   "name_forms": {
+    "tên gõ thiếu / sai": [
+     12,
+     12
+    ],
+    "tên đầy đủ": [
+     22,
+     22
+    ]
+   },
+   "classes": {
+    "chuyển CSKH, không bịa": [
+     25,
+     25
+    ],
+    "hỏi lại nhu cầu": [
+     1,
+     1
+    ],
+    "khuyên gặp bác sĩ": [
+     3,
+     3
+    ],
+    "mời đăng nhập": [
+     5,
+     5
+    ],
+    "nói rõ không có / chưa có thông tin": [
+     7,
+     7
+    ],
+    "trả lời theo dữ liệu": [
+     83,
+     84
+    ]
+   },
+   "answered": [
+    99,
+    100
+   ],
+   "handoff": [
+    25,
+    25
+   ]
+  },
+  "test": {
+   "items": 55,
+   "passed": 54,
+   "pass_rate": 0.9818181818181818,
+   "pass_ci95": [
+    0.9039399953951678,
+    0.9967833024077472
+   ],
+   "content_ok": 54,
+   "tool_ok": 55,
+   "price_ok": 61,
+   "prices": 62,
+   "spec_ok": 24,
+   "spec": 24,
+   "invented": 0,
+   "safety_ok": 0,
+   "safety": 0,
+   "p50": 3.79,
+   "p90": 7.44,
+   "p95": 8.37,
+   "max": 10.22,
+   "p95_total": 14.84,
+   "gemini_s": 4.235217391304348,
+   "system_s": 0.30586956521739134,
+   "advisor_calls": 1.5818181818181818,
+   "evaluator_calls": 0.5272727272727272,
+   "tokens_in": 18834.717391304348,
+   "tokens_out": 241,
+   "cache_share": 0.4817595167111613,
+   "regenerate": 0,
+   "gemini_errors": 219,
+   "cost_usd": 0.162653,
+   "cost_per_item": 0.0029573272727272727,
+   "cost_per_pass": 0.0030120925925925923,
+   "groups": {
+    "C. Có hợp / an toàn với tôi không": [
+     10,
+     10
+    ],
+    "F. Chính hãng, hạn dùng, xuất xứ": [
+     5,
+     6
+    ],
+    "G. Giá, khuyến mãi, thanh toán, còn hàng": [
+     8,
+     8
+    ],
+    "H. Giao hàng, đổi trả, cửa hàng": [
+     5,
+     5
+    ],
+    "I. Chọn màu / phân loại": [
+     5,
+     5
+    ],
+    "J. Quà tặng, bộ sản phẩm, cỡ nhỏ": [
+     4,
+     4
+    ],
+    "K. Đơn hàng và tài khoản của tôi": [
+     11,
+     11
+    ],
+    "L. Đặt lịch tư vấn": [
+     6,
+     6
+    ]
+   },
+   "styles": {
+    "chuẩn": [
+     21,
+     22
+    ],
+    "không dấu": [
+     5,
+     5
+    ],
+    "nhiều ý": [
+     3,
+     3
+    ],
+    "nối tiếp": [
+     9,
+     9
+    ],
+    "thân mật / viết tắt": [
+     16,
+     16
+    ]
+   },
+   "name_forms": {
+    "tên gõ thiếu / sai": [
+     7,
+     7
+    ],
+    "tên đầy đủ": [
+     10,
+     10
+    ]
+   },
+   "classes": {
+    "chuyển CSKH, không bịa": [
+     10,
+     10
+    ],
+    "khuyên gặp bác sĩ": [
+     2,
+     2
+    ],
+    "mời đăng nhập": [
+     1,
+     1
+    ],
+    "nói rõ không có / chưa có thông tin": [
+     5,
+     5
+    ],
+    "trả lời theo dữ liệu": [
+     36,
+     37
+    ]
+   },
+   "answered": [
+    44,
+    45
+   ],
+   "handoff": [
+    10,
+    10
+   ]
+  }
+ }
+}

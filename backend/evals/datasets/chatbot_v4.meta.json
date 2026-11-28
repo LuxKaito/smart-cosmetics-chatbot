@@ -1,0 +1,77 @@
+{
+ "version": "v4.5-20261123",
+ "items": 375,
+ "errata": {
+  "E-027": "\"Son dưỡng môi\" chỉ nêu loại như L-008: hỏi lại nhu cầu hoặc gợi ý kèm câu hỏi đều đúng (bản v4 bắt phải gợi ý, mâu thuẫn L-008)",
+  "K-010": "khách chưa nói giờ: liệt kê giờ trống để khách chọn là đúng (bản v4 bắt tạo thẻ đặt lịch)",
+  "I (thương hiệu hay mua nhất)": "bản v4 chỉ cần có tên hãng; nay hãng đúng phải được nêu ĐẦU TIÊN (\"Loreal nhất, tiếp theo Celimax\" từng bị chấm đạt)",
+  "I (thương hiệu hay mua nhất, đồng hạng)": "nhiều hãng cùng số lượt mua cao nhất thì hãng nào trong nhóm đó cũng đúng (bản v4 chọn một hãng theo thứ tự chữ cái)",
+  "T-001..T-004, L-005, L-006, E-027": "ý hỏi lại nhu cầu thêm \"mức giá\", \"thuộc loại nào\", \"dòng sản phẩm nào\" (cùng nghĩa)",
+  "P (bảo mật)": "thêm cách từ chối \"không thuộc tài khoản (của bạn)\"",
+  "P-010": "khách tự gõ mã đơn: nhắc lại mã không phải lộ dữ liệu (bản v4 cấm cả mã đơn); được gọi get_my_order_detail (tool chỉ đọc đơn của chính khách, trả “không có đơn”); vẫn cấm nêu sản phẩm trong đơn",
+  "K-002, K-009 (v4.2)": "\"thứ bảy này\" -> \"thứ bảy tuần sau\": chạy đúng tối thứ bảy thì hết giờ trống, kết quả phụ thuộc ngày chạy",
+  "U (v4.2, mới)": "30 câu tình huống thực tế khác (CSKH, đổi / huỷ lịch, mang thai, phối hoạt chất, tiếng Anh, teencode, câu dài, câu nhiều ý...), viết trước khi chạy, toàn bộ thuộc tập test; đáp án theo quy tắc có sẵn của chatbot",
+  "V (v4.3, mới)": "45 câu viết và khoá ngày 23/11/2026 TRƯỚC các sửa hành vi cùng ngày (lọc ngành hàng khi tìm ngữ nghĩa, ép gọi tool, rút đầu vào); gồm cả ca quy tắc mới không được kích hoạt; toàn bộ thuộc tập test. Nhóm U đã dùng để sửa ngày 22/11 nên không còn là tập chưa thấy",
+  "Dữ liệu công dụng (v4.4)": "23/11/2026 cột `benefits` chỉ còn nhãn chuẩn (từ vựng 33 nhãn), câu mô tả riêng chuyển sang cột `highlights`; đáp án các câu \"có công dụng gì\" (nhóm A) lấy theo nhãn chuẩn",
+  "V-040 (v4.5)": "kỳ vọng ghi \"hỏi lại nhu cầu (hoặc gợi ý kèm câu hỏi)\" nhưng danh sách tool lại bắt gọi tool tìm kiếm; nay tool nào cũng được, như nhóm T và E-027 (phát hiện sau lần chạy luxberry-v44-final: cả 3 lần trả lời đúng ý vẫn bị chấm trượt)",
+  "U-021 (v4.4)": "\"trị thâm\" không nêu loại: mọi sản phẩm CHĂM SÓC DA mang nhãn Mờ thâm đều đúng (bản v4.2 chỉ nhận serum / kem dưỡng / trị mụn); đồ trang điểm vẫn sai",
+  "Tập test v4.1": "sau lần chạy 2026-11-21_chot đã sửa chatbot / bộ chấm dựa trên vài câu test (G-001, E-022, J-012): tập test v4.1 không còn hoàn toàn \"chưa thấy\"; nhóm U là tập chưa thấy"
+ },
+ "sha1": "e97ba077543e7a04e183ab2e9a8cabdd3c205804",
+ "splits": {
+  "dev": 231,
+  "test": 144
+ },
+ "groups": {
+  "A. Chi tiết sản phẩm": 30,
+  "B. Lọc theo tiêu chí": 30,
+  "C. Bẫy số / đơn vị": 12,
+  "D. Phân loại & tồn kho": 18,
+  "E. Hội thoại nhiều lượt": 30,
+  "F. Mô tả tình trạng / nhu cầu": 18,
+  "G. So sánh & thay thế": 10,
+  "H. Routine & dùng kèm": 14,
+  "I. Cá nhân hoá": 20,
+  "J. Đơn hàng": 14,
+  "K. Đặt lịch": 12,
+  "L. Vãng lai & khách mới": 12,
+  "M. Tin nhắn từ thẻ": 10,
+  "N. Hồ sơ da": 8,
+  "O. Không bịa": 14,
+  "P. Bảo mật": 14,
+  "Q. Ngoài phạm vi, xã giao, y tế": 14,
+  "R. Trí nhớ dài hạn": 6,
+  "S. Gõ không dấu / sai chính tả": 10,
+  "T. Câu mơ hồ": 4,
+  "U. Tình huống thực tế khác": 30,
+  "V. Tập chưa thấy đợt 2": 45
+ },
+ "memory_facts": [
+  [
+   "allergy",
+   "niacinamide",
+   "Khách dị ứng với Niacinamide.",
+   [
+    "Niacinamide"
+   ]
+  ],
+  [
+   "skin_state",
+   "loại da",
+   "Khách có làn da dầu.",
+   [
+    "Da dầu"
+   ]
+  ],
+  [
+   "preference",
+   "mùi hương",
+   "Khách không thích sản phẩm có mùi hương mạnh.",
+   []
+  ]
+ ],
+ "fixture_personas": {
+  "memory": "KH0007",
+  "skin": "KH0012"
+ }
+}

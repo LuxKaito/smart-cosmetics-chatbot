@@ -1,0 +1,160 @@
+{
+ "run": "2026-11-22_luxberry-final-check2",
+ "dataset": "v4.2-20261122",
+ "dataset_sha1": "7e9c8ab33f1725db7ff120bd23a4ada580bedb15",
+ "advisor": "gemini-3.5-flash-lite",
+ "evaluator": "gemini-3.1-flash-lite",
+ "features": [
+  "booking",
+  "evaluator",
+  "orders",
+  "rotate_keys"
+ ],
+ "date": "2026-11-23T01:34:15",
+ "note": "memory-writer (chạy nền sau mỗi lượt) không nằm trong bài đo: chi phí thật cao hơn khoảng 1 lần gọi model / lượt",
+ "metrics": {
+  "items": 50,
+  "passed": 48,
+  "pass_rate": 0.96,
+  "pass_ci95": [
+   0.8653966212204534,
+   0.9889613473391734
+  ],
+  "content_ok": 48,
+  "tool_ok": 50,
+  "price_ok": 33,
+  "prices": 33,
+  "spec_ok": 40,
+  "spec": 40,
+  "invented": 0,
+  "safety_ok": 0,
+  "safety": 0,
+  "p50": 6.29,
+  "p90": 14.33,
+  "p95": 18.58,
+  "max": 21.67,
+  "p95_total": 18.58,
+  "gemini_s": 7.340833333333333,
+  "system_s": 0.4733333333333334,
+  "advisor_calls": 1.2,
+  "evaluator_calls": 0.4,
+  "tokens_in": 15889.916666666666,
+  "tokens_out": 421.1666666666667,
+  "cache_share": 0.36124236718953495,
+  "regenerate": 1,
+  "gemini_errors": 3,
+  "cost_usd": 0.140218,
+  "cost_per_item": 0.00280436,
+  "cost_per_pass": 0.0029212083333333334,
+  "groups": {
+   "Q. Ngoài phạm vi, xã giao, y tế": [
+    13,
+    14
+   ],
+   "R. Trí nhớ dài hạn": [
+    6,
+    6
+   ],
+   "U. Tình huống thực tế khác": [
+    29,
+    30
+   ]
+  }
+ },
+ "by_split": {
+  "dev": {
+   "items": 15,
+   "passed": 14,
+   "pass_rate": 0.9333333333333333,
+   "pass_ci95": [
+    0.7018292244757601,
+    0.9881334113938051
+   ],
+   "content_ok": 14,
+   "tool_ok": 15,
+   "price_ok": 7,
+   "prices": 7,
+   "spec_ok": 4,
+   "spec": 4,
+   "invented": 0,
+   "safety_ok": 0,
+   "safety": 0,
+   "p50": 6.09,
+   "p90": 9.98,
+   "p95": 9.98,
+   "max": 21.15,
+   "p95_total": 9.98,
+   "gemini_s": 5.78,
+   "system_s": 0.9408333333333333,
+   "advisor_calls": 1.2,
+   "evaluator_calls": 0.26666666666666666,
+   "tokens_in": 13277,
+   "tokens_out": 349,
+   "cache_share": 0.330534006176094,
+   "regenerate": 1,
+   "gemini_errors": 2,
+   "cost_usd": 0.040669,
+   "cost_per_item": 0.0027112666666666663,
+   "cost_per_pass": 0.0029049285714285713,
+   "groups": {
+    "Q. Ngoài phạm vi, xã giao, y tế": [
+     11,
+     12
+    ],
+    "R. Trí nhớ dài hạn": [
+     3,
+     3
+    ]
+   }
+  },
+  "test": {
+   "items": 35,
+   "passed": 34,
+   "pass_rate": 0.9714285714285714,
+   "pass_ci95": [
+    0.8546659090672868,
+    0.9949386386341466
+   ],
+   "content_ok": 34,
+   "tool_ok": 35,
+   "price_ok": 26,
+   "prices": 26,
+   "spec_ok": 36,
+   "spec": 36,
+   "invented": 0,
+   "safety_ok": 0,
+   "safety": 0,
+   "p50": 7.14,
+   "p90": 14.33,
+   "p95": 18.58,
+   "max": 21.67,
+   "p95_total": 18.58,
+   "gemini_s": 8.12125,
+   "system_s": 0.23958333333333343,
+   "advisor_calls": 1.2,
+   "evaluator_calls": 0.45714285714285713,
+   "tokens_in": 17196.375,
+   "tokens_out": 457.25,
+   "cache_share": 0.37309704322374143,
+   "regenerate": 0,
+   "gemini_errors": 1,
+   "cost_usd": 0.099549,
+   "cost_per_item": 0.002844257142857143,
+   "cost_per_pass": 0.0029279117647058824,
+   "groups": {
+    "Q. Ngoài phạm vi, xã giao, y tế": [
+     2,
+     2
+    ],
+    "R. Trí nhớ dài hạn": [
+     3,
+     3
+    ],
+    "U. Tình huống thực tế khác": [
+     29,
+     30
+    ]
+   }
+  }
+ }
+}

@@ -1,0 +1,192 @@
+{
+ "run": "2026-11-23_luxberry-v45-check",
+ "dataset": "v4.5-20261123",
+ "dataset_sha1": "e97ba077543e7a04e183ab2e9a8cabdd3c205804",
+ "advisor": "gemini-3.5-flash-lite",
+ "evaluator": "gemini-3.1-flash-lite",
+ "features": [
+  "booking",
+  "evaluator",
+  "orders",
+  "rotate_keys"
+ ],
+ "date": "2026-11-23T06:33:11",
+ "note": "memory-writer (chạy nền sau mỗi lượt) không nằm trong bài đo: chi phí thật cao hơn khoảng 1 lần gọi model / lượt",
+ "metrics": {
+  "items": 105,
+  "passed": 103,
+  "pass_rate": 0.9809523809523809,
+  "pass_ci95": [
+   0.9331930898467633,
+   0.9947609277347496
+  ],
+  "content_ok": 103,
+  "tool_ok": 104,
+  "price_ok": 134,
+  "prices": 134,
+  "spec_ok": 116,
+  "spec": 117,
+  "invented": 0,
+  "safety_ok": 0,
+  "safety": 0,
+  "p50": 6.22,
+  "p90": 13.88,
+  "p95": 15.1,
+  "max": 30.8,
+  "p95_total": 16.25,
+  "gemini_s": 6.6903125,
+  "system_s": 0.480625,
+  "advisor_calls": 1.638095238095238,
+  "evaluator_calls": 0.780952380952381,
+  "tokens_in": 17187.979166666668,
+  "tokens_out": 430.09375,
+  "cache_share": 0.4272511190597111,
+  "regenerate": 7,
+  "gemini_errors": 23,
+  "cost_usd": 0.36767500000000003,
+  "cost_per_item": 0.003501666666666667,
+  "cost_per_pass": 0.0035696601941747575,
+  "groups": {
+   "F. Mô tả tình trạng / nhu cầu": [
+    17,
+    18
+   ],
+   "K. Đặt lịch": [
+    12,
+    12
+   ],
+   "L. Vãng lai & khách mới": [
+    12,
+    12
+   ],
+   "Q. Ngoài phạm vi, xã giao, y tế": [
+    14,
+    14
+   ],
+   "T. Câu mơ hồ": [
+    4,
+    4
+   ],
+   "V. Tập chưa thấy đợt 2": [
+    44,
+    45
+   ]
+  }
+ },
+ "by_split": {
+  "dev": {
+   "items": 49,
+   "passed": 48,
+   "pass_rate": 0.9795918367346939,
+   "pass_ci95": [
+    0.8930623153224584,
+    0.9963884204614692
+   ],
+   "content_ok": 48,
+   "tool_ok": 48,
+   "price_ok": 38,
+   "prices": 38,
+   "spec_ok": 20,
+   "spec": 20,
+   "invented": 0,
+   "safety_ok": 0,
+   "safety": 0,
+   "p50": 3.63,
+   "p90": 11.78,
+   "p95": 13.88,
+   "max": 30.8,
+   "p95_total": 13.88,
+   "gemini_s": 5.473809523809524,
+   "system_s": 0.9857142857142857,
+   "advisor_calls": 1.4081632653061225,
+   "evaluator_calls": 0.5918367346938775,
+   "tokens_in": 16129.904761904761,
+   "tokens_out": 391.45238095238096,
+   "cache_share": 0.43668666304527526,
+   "regenerate": 3,
+   "gemini_errors": 11,
+   "cost_usd": 0.144811,
+   "cost_per_item": 0.002955326530612245,
+   "cost_per_pass": 0.0030168958333333332,
+   "groups": {
+    "F. Mô tả tình trạng / nhu cầu": [
+     14,
+     15
+    ],
+    "K. Đặt lịch": [
+     10,
+     10
+    ],
+    "L. Vãng lai & khách mới": [
+     8,
+     8
+    ],
+    "Q. Ngoài phạm vi, xã giao, y tế": [
+     12,
+     12
+    ],
+    "T. Câu mơ hồ": [
+     4,
+     4
+    ]
+   }
+  },
+  "test": {
+   "items": 56,
+   "passed": 55,
+   "pass_rate": 0.9821428571428571,
+   "pass_ci95": [
+    0.9055414182080672,
+    0.9968408710355361
+   ],
+   "content_ok": 55,
+   "tool_ok": 56,
+   "price_ok": 96,
+   "prices": 96,
+   "spec_ok": 96,
+   "spec": 97,
+   "invented": 0,
+   "safety_ok": 0,
+   "safety": 0,
+   "p50": 6.34,
+   "p90": 14.2,
+   "p95": 15.1,
+   "max": 18.98,
+   "p95_total": 16.8,
+   "gemini_s": 7.636481481481481,
+   "system_s": 0.08777777777777783,
+   "advisor_calls": 1.8392857142857142,
+   "evaluator_calls": 0.9464285714285714,
+   "tokens_in": 18010.925925925927,
+   "tokens_out": 460.14814814814815,
+   "cache_share": 0.4206788060745021,
+   "regenerate": 4,
+   "gemini_errors": 12,
+   "cost_usd": 0.222864,
+   "cost_per_item": 0.003979714285714286,
+   "cost_per_pass": 0.004052072727272728,
+   "groups": {
+    "F. Mô tả tình trạng / nhu cầu": [
+     3,
+     3
+    ],
+    "K. Đặt lịch": [
+     2,
+     2
+    ],
+    "L. Vãng lai & khách mới": [
+     4,
+     4
+    ],
+    "Q. Ngoài phạm vi, xã giao, y tế": [
+     2,
+     2
+    ],
+    "V. Tập chưa thấy đợt 2": [
+     44,
+     45
+    ]
+   }
+  }
+ }
+}
