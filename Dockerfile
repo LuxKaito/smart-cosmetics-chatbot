@@ -45,6 +45,10 @@ RUN useradd --create-home --uid 1000 app \
     && chown -R app:app /models /app/var /app/secrets
 USER app
 
+# MCP Redis chạy bằng uvx: tải sẵn đúng phiên bản (khớp src/chatbot/mcp/servers.py) vào cache của tài khoản app, để lần
+# khởi động đầu sau mỗi lần tạo lại container không phải tải từ PyPI (dễ quá thời gian chờ kết nối MCP).
+RUN uvx -q --from redis-mcp-server==0.5.1 redis-mcp-server --help > /dev/null
+
 EXPOSE 8000
 
 # Dạng exec (mảng) để tín hiệu dừng tới thẳng tiến trình và lifespan của FastAPI đóng tài nguyên đúng cách.

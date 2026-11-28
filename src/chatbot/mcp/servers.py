@@ -49,7 +49,7 @@ SERVERS: tuple[ServerSpec, ...] = (
         smoke_args=lambda: {"query": "MATCH (p:Product) RETURN count(p) AS products"},
     ),
     ServerSpec(
-        "redis", "uvx", ("-qq", "--from", "redis-mcp-server@latest", "redis-mcp-server", "--url",
+        "redis", "uvx", ("-qq", "--from", "redis-mcp-server==0.5.1", "redis-mcp-server", "--url",
                          "${REDIS_URL:-redis://:12345678@127.0.0.1:6379/0}"),
         smoke_tool="dbsize",
     ),
