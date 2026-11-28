@@ -1,0 +1,55 @@
+{
+  "mcpServers": {
+    "neo4j": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": [
+        "neo4j-mcp-server"
+      ],
+      "env": {
+        "NEO4J_MCP_URI": "${NEO4J_URI:-bolt://127.0.0.1:7687}",
+        "NEO4J_MCP_USERNAME": "${NEO4J_USERNAME:-neo4j}",
+        "NEO4J_MCP_PASSWORD": "${NEO4J_PASSWORD:-12345678}",
+        "NEO4J_MCP_DATABASE": "${NEO4J_DATABASE:-neo4j}",
+        "NEO4J_MCP_READ_ONLY": "true",
+        "NEO4J_MCP_TELEMETRY": "false"
+      }
+    },
+    "redis": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": [
+        "-qq",
+        "--from",
+        "redis-mcp-server@latest",
+        "redis-mcp-server",
+        "--url",
+        "${REDIS_URL:-redis://:12345678@127.0.0.1:6379/0}"
+      ]
+    },
+    "postgres": {
+      "type": "stdio",
+      "command": "backend/mcp-toolbox/toolbox.exe",
+      "args": [
+        "--config",
+        "backend/mcp-toolbox/tools.yaml",
+        "--stdio"
+      ]
+    },
+    "booking": {
+      "type": "stdio",
+      "command": "uv",
+      "args": [
+        "run",
+        "--directory",
+        "backend",
+        "python",
+        "-m",
+        "chatbot.mcp_servers.booking.server"
+      ],
+      "env": {
+        "PYTHONIOENCODING": "utf-8"
+      }
+    }
+  }
+}

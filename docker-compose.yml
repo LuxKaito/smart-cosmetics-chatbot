@@ -1,0 +1,139 @@
+# Chạy chatbot:       docker compose up -d --build     (khách chat trong frontend_v2 qua BFF; giao diện thử cũ: --profile standalone)
+# Dừng:               docker compose down               (dữ liệu nằm trong volume, không mất)
+# Mật khẩu và khoá API đọc từ file .env cạnh file này (mẫu: .env.example).
+name: cosmetics-chatbot
+
+services:
+  # Knowledge graph + trí nhớ dài hạn. Neo4j Browser: http://localhost:7474
+  neo4j:
+    container_name: cosmetics-chatbot-neo4j
+    restart: unless-stopped
+    image: neo4j:5.26
+    ports:
+      - "127.0.0.1:7474:7474"
+      - "127.0.0.1:7687:7687"
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:-12345678}
+      NEO4J_PLUGINS: '["apoc"]'
+      NEO4J_dbms_security_procedures_unrestricted: apoc.*
+      # Đo khi chạy: heap dùng khoảng 100 MB, dữ liệu khoảng 70 MB, nên trần heap 1G vẫn dư nhiều. Page cache 512M
+      # (bằng mặc định của image) chứa trọn dữ liệu. Tài liệu Neo4j (Docker operations) khuyên biến lỗi hết heap
+      # thành tắt hẳn, để container khởi động lại sạch thay vì chạy tiếp ở trạng thái hỏng.
+      NEO4J_server_memory_heap_max__size: 1G
+      NEO4J_server_memory_pagecache_size: 512M
+      NEO4J_server_jvm_additional: '-XX:+ExitOnOutOfMemoryError'
+    # Heap 1G + page cache 512M + bộ nhớ ngoài heap của JVM và của vector index.
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+    volumes:
+      - neo4j_data:/data
+    healthcheck:
+      test: wget -qO- http://localhost:7474 || exit 1
+      interval: 10s
+      retries: 20
+
+  # Dữ liệu nghiệp vụ (sản phẩm, khách, đơn hàng, lịch hẹn) + hội thoại của LangGraph
+  postgres:
+    container_name: cosmetics-chatbot-postgres
+    restart: unless-stopped
+    image: postgres:18
+    ports:
+      - "127.0.0.1:5433:5432"
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-12345678}
+      POSTGRES_DB: smart_cosmetics
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: pg_isready -U admin -d smart_cosmetics
+      interval: 10s
+      retries: 20
+    networks:
+      default: {}
+      # ai-bridge của cửa hàng ghi khách, đơn, sản phẩm vào đây (tên chatbot-postgres, cổng 5432).
+      shop-link:
+        aliases: [chatbot-postgres]
+
+  # Khoá "mỗi hội thoại chỉ chạy một lượt"; không lưu dữ liệu gốc
+  redis:
+    container_name: cosmetics-chatbot-redis
+    restart: unless-stopped
+    image: redis:8
+    ports:
+      - "127.0.0.1:6379:6379"
+    command: redis-server --requirepass ${REDIS_PASSWORD:-12345678}
+    healthcheck:
+      test: redis-cli -a ${REDIS_PASSWORD:-12345678} ping | grep PONG
+      interval: 10s
+      retries: 20
+
+  # Backend FastAPI + agent; hai MCP server (đơn hàng, đặt lịch) chạy ngay trong container này.
+  # Swagger: http://localhost:8000/docs
+  api:
+    container_name: cosmetics-chatbot-api
+    image: cosmetics/chatbot-api:local
+    # tự bật lại khi Docker khởi động lại; api lỡ chạy trước khi Neo4j sẵn sàng thì tự thử lại sau vài giây
+    restart: unless-stopped
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    env_file: .env
+    environment:        # trong Docker các kho dữ liệu được gọi bằng tên service, không phải địa chỉ ghi trong .env
+      NEO4J_URI: bolt://neo4j:7687
+      POSTGRES_URI: postgresql://admin:${POSTGRES_PASSWORD:-12345678}@postgres:5432/smart_cosmetics
+      POSTGRES_RO_URI: postgresql://chatbot_ro:${POSTGRES_RO_PASSWORD:-chatbot_ro_12345678}@postgres:5432/smart_cosmetics
+      BOOKING_PG_URI: postgresql://booking_rw:${BOOKING_PG_PASSWORD:-booking_12345678}@postgres:5432/smart_cosmetics
+      LANGGRAPH_PG_URI: postgresql://admin:${POSTGRES_PASSWORD:-12345678}@postgres:5432/langgraph
+      REDIS_URL: redis://:${REDIS_PASSWORD:-12345678}@redis:6379/0
+      PRODUCT_IMAGE_DIR: /models/product_images      # `docker compose exec api chatbot build-image-index` dựng chỉ mục vào volume này
+      SKIN_MODEL_DIR: /models/skin                    # tuỳ chọn: model da đặt ở đây được dùng thay bản đi kèm trong image
+      # Ảnh phân tích da lưu trên Cloudflare R2 (R2_* trong .env, đọc qua env_file); không gắn thư mục ảnh vào container.
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - hf_cache:/models                            # model embedding (~2,2 GB), tải một lần
+      - ./backend/secrets:/app/backend/secrets      # token Google để gửi thư xác nhận
+    gpus: all                                       # máy không có GPU NVIDIA thì xoá dòng này
+    depends_on:
+      neo4j:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      default: {}
+      # BFF của cửa hàng gọi API qua tên chatbot-api:8000. Trình duyệt không gọi thẳng API này.
+      shop-link:
+        aliases: [chatbot-api]
+
+  # Giao diện thử nghiệm cũ, có bộ chọn khách để chat thay (chỉ chạy được khi APP_ENV=dev).
+  # Cửa hàng dùng frontend_v2 (Smart-Cosmetics-Frontend) với tài khoản thật của khách, nên mặc định không chạy.
+  # Chỉ bật khi cần so sánh:  docker compose --profile standalone up -d web
+  web:
+    profiles: [standalone]
+    container_name: cosmetics-chatbot-web
+    image: cosmetics/chatbot-web:local
+    restart: unless-stopped
+    build: ./frontend
+    environment:
+      BACKEND_URL: http://api:8000
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - api
+
+networks:
+  default: {}
+  # Mạng nối với backend cửa hàng, chỉ gồm api, postgres của chatbot và bff, ai-bridge của cửa hàng. Không dùng chung
+  # mạng cosmetics-net vì hai bên đều có dịch vụ tên postgres và redis. Compose nào chạy trước thì tạo mạng.
+  shop-link:
+    name: cosmetics-chatbot-link
+
+volumes:
+  neo4j_data:
+  postgres_data:
+  hf_cache:

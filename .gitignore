@@ -1,0 +1,28 @@
+# bí mật và dữ liệu cục bộ
+.env
+backend/secrets/
+backend/var/
+# công cụ / bản dựng
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+node_modules/
+.next/
+backend/mcp-toolbox/toolbox.exe
+.superpowers/
+.playwright-mcp/
+frontend/public/mediapipe/
+
+# dữ liệu và kết quả huấn luyện mô hình (lớn, tải lại được)
+ml/skin/data/
+ml/skin/runs/
+ml/skin/.venv/
+ml/skin/.venv-mp/
+ml/vision/data/
+ml/vision/runs/
+*.tsbuildinfo
+
+# Bản sao lưu dữ liệu (có thông tin khách gốc): giữ trên máy, không đưa lên git
+data/backup-*/

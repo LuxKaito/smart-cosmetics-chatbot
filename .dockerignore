@@ -1,0 +1,13 @@
+# Dùng khi dựng image backend từ gốc repo (backend/Dockerfile): chỉ gửi cho Docker những gì image cần.
+*
+!backend/
+!data/seed/
+backend/.venv/
+backend/mcp-toolbox/toolbox.exe
+backend/secrets/
+backend/var/
+backend/tests/
+backend/evals/
+**/__pycache__/
+**/.pytest_cache/
+**/.ruff_cache/
