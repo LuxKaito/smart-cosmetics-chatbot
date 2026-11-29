@@ -7,7 +7,7 @@ Interactive schema: `GET /docs` (Swagger UI) and `GET /openapi.json`.
 ## Server settings that decide what is exposed
 
 - `APP_ENV`: only the exact value `dev` allows the in-memory conversation store fallback described below. There are no dev-only routes.
-- `SHOP_API_URL` (default `http://bff:3300/api/v1`): the shop's BFF. Shop name, address, hotline, maps link, website and the booking rules (opening hours, slot length, consultants, lead time, days ahead, active appointments per customer) are read from `GET {SHOP_API_URL}/shop` and kept for 5 minutes; on an error the last good copy is used. Until one copy has been read, answers say the information is not available and booking returns `SETTINGS_UNAVAILABLE` (503).
+- `SHOP_API_URL` (default `http://bff:3300/api/v1`): the shop's BFF. Shop name, address, hotline, maps link, website, shipping fees and free-shipping threshold, payment methods and the booking rules (services, opening hours, slot length, consultants, lead time, days ahead, active appointments per customer) are read from the public `GET {SHOP_API_URL}/shop`; running vouchers from `GET /vouchers`; the return policy from the `POLICY` post `GET /content/posts/chinh-sach-doi-tra`. Each is kept for 5 minutes; on an error the last good copy is used. Until one copy has been read, answers say the information is not available and booking replies `SETTINGS_UNAVAILABLE`. Bookings themselves go to `{SHOP_API_URL}/internal/booking/*` (see "Booking").
 - `JWT_SECRET`: required, at least 32 characters. The server refuses to start without it (the error names the variable and how to generate a value).
 - **Who issues tokens.** Nothing in this repository issues tokens over HTTP: the shop's BFF signs them. The contract those tokens must meet is in "Integrating with the CRM backend" at the end of this document. Tests mint tokens with `chatbot.core.security.create_access_token`.
 - `JWT_ISSUER`, `JWT_AUDIENCE`, `JWT_CUSTOMER_CLAIM`: optional, describe the CRM's tokens (see the same section). Unset means: no `iss` / `aud` check, customer id read from `sub`.
@@ -15,10 +15,10 @@ Interactive schema: `GET /docs` (Swagger UI) and `GET /openapi.json`.
 
 ## Conventions
 
-- **Auth**: `Authorization: Bearer <access_token>` on every endpoint except `/health` and `/ready`.
+- **Auth**: `Authorization: Bearer <access_token>` on every endpoint except `/health` and `/ready`. `/internal/*` takes a service token (`role: "service"`) instead of a customer token.
 - **Errors**: every 4xx/5xx has exactly this body, nothing else (no `detail`):
   ```json
-  {"code": "NOT_FOUND", "message": "Không tìm thấy lịch hẹn này trong tài khoản của bạn. ..."}
+  {"code": "THREAD_NOT_FOUND", "message": "Không tìm thấy hội thoại này."}
   ```
   `message` is Vietnamese and safe to show to the customer; branch on `code`.
 - **CORS**: only the origin in the server setting `FRONTEND_URL` (default `http://localhost:3000`); allowed headers `Authorization`, `Content-Type`. Because the chat endpoints are `POST`, read the stream with `fetch` + `ReadableStream` (not `EventSource`, which cannot send `POST`/headers).
@@ -39,10 +39,9 @@ Interactive schema: `GET /docs` (Swagger UI) and `GET /openapi.json`.
 | GET | `/memory` | bearer, customer | | 200 `[{id, kind, text, since, about}]`: what the assistant currently remembers about the caller (`kind`: `allergy` / `skin_state` / `preference` / `goal` / `feedback`) | 401 `LOGIN_REQUIRED` for guests |
 | DELETE | `/memory/{fact_id}` | bearer, customer | | 204 | 401, 404 `MEMORY_NOT_FOUND` (also for another customer's memory) |
 | DELETE | `/memory` | bearer, customer | | 200 `{deleted: n}`: forgets everything about the caller | 401 |
-| GET | `/appointments` | bearer, customer | | 200 `[AppointmentSummary]` (upcoming, confirmed) | 401 `LOGIN_REQUIRED` for guests |
-| GET | `/appointments/{appointment_id}` | bearer, customer | | 200 `AppointmentDetail` | 401 `LOGIN_REQUIRED` for guests; 404 `NOT_FOUND` (unknown id **or another customer's**) |
+| POST | `/internal/kg/products` | bearer, service | `{product_ids: ["SP000001", ...]}` (1..200) | 200 `{updated, deactivated, missing}`: re-reads those products from PostgreSQL into the knowledge graph without rebuilding it (same as `chatbot sync-kg`) | 401, 403 `FORBIDDEN` (customer or guest token), 409 `KG_NAME_CONFLICT`, 422 |
 
-Status codes used: 200, 204 (the three DELETEs), 401, 404, 409, 422, 500 (`INTERNAL_ERROR`), 503 (`/ready`; `SKIN_MODEL_MISSING`; `IMAGE_INDEX_MISSING`; `SETTINGS_UNAVAILABLE`). Error codes: `UNAUTHORIZED` (no token), `INVALID_TOKEN`, `TOKEN_EXPIRED`, `LOGIN_REQUIRED`, `THREAD_NOT_FOUND`, `NO_PENDING_CONFIRMATION`, `THREAD_BUSY`, `VALIDATION_ERROR`, `NOT_FOUND`, `INTERNAL_ERROR`, plus the booking domain codes (`NOT_FOUND`, `SLOT_TAKEN` 409, `TOO_LATE` 409, ...). Any 401 carries `WWW-Authenticate: Bearer`.
+Status codes used: 200, 204 (the DELETEs), 401, 403, 404, 409, 422, 500 (`INTERNAL_ERROR`), 503 (`/ready`; `SKIN_MODEL_MISSING`; `IMAGE_INDEX_MISSING`). Error codes: `UNAUTHORIZED` (no token), `INVALID_TOKEN`, `TOKEN_EXPIRED`, `LOGIN_REQUIRED`, `FORBIDDEN`, `THREAD_NOT_FOUND`, `NO_PENDING_CONFIRMATION`, `THREAD_BUSY`, `MEMORY_NOT_FOUND`, `KG_NAME_CONFLICT`, `VALIDATION_ERROR`, `NOT_FOUND`, `INTERNAL_ERROR`, plus the skin / vision codes below. Booking problems are not HTTP errors here (see "Booking"). Any 401 carries `WWW-Authenticate: Bearer`.
 
 Validation: `message` 1..2000 chars; `thread_id` (body and path) must match `^[A-Za-z0-9_-]{1,64}$` (no colon) else 422 `VALIDATION_ERROR`.
 
@@ -51,7 +50,7 @@ Validation: `message` 1..2000 chars; `thread_id` (body and path) must match `^[A
 1. The customer logs in on the shop (smart-cosmetics-frontend); the BFF signs an HS256 JWT with `JWT_SECRET` and forwards every chatbot call with it.
 2. `GET /auth/me` tells who the token belongs to. When a request returns 401 (`TOKEN_EXPIRED` / `INVALID_TOKEN`) the BFF signs a new token.
 
-The token's `sub` is the customer id (`KH0169`) or `guest:<random>` for a guest (see the token contract below). Guests can chat (the advisor invites them to log in for personal data and booking) but get 401 `LOGIN_REQUIRED` on `/appointments`.
+The token's `sub` is the customer id (`KH0169`) or `guest:<random>` for a guest (see the token contract below). Guests can chat (the advisor invites them to log in for personal data and booking) but get 401 `LOGIN_REQUIRED` on `/memory`.
 
 ### Thread namespacing (security rule)
 
@@ -159,7 +158,7 @@ data: {"thread_id": "smoke-1", "answer": "Dựa trên gu mua sắm của bạn t
 
 ### Captured example 3: booking card, then approve
 
-Captured from the test server (scripted model, real database; `ms` of the first `final` abbreviated). `POST /chat/stream` as KH0010, `{"message":"đặt lịch soi da","thread_id":"demo-1"}`:
+Captured from the test server (scripted model, real database; `ms` of the first `final` abbreviated). Captured when the chatbot still kept appointments itself; today the approved call goes to the shop's booking service through the BFF, and the stream looks the same. `POST /chat/stream` as KH0010, `{"message":"đặt lịch soi da","thread_id":"demo-1"}`:
 
 ```
 event: meta
@@ -212,55 +211,38 @@ data: {"thread_id": "demo-1", "answer": "Đã xử lý yêu cầu đặt lịch.
 - `pending` is `null` when no card is waiting; otherwise render `pending.actions[*].description` as the confirmation card (same objects as the `interrupt` event) and answer it with `/decision`.
 - A thread paused at a card has the customer's message but not yet an assistant message for it.
 
-## Appointments
+## Booking (handled by the shop, not by this API)
 
-`GET /appointments` returns upcoming confirmed appointments of the logged-in customer (max 20), ordered by start time:
+The chatbot has no appointment routes and no appointment tables any more (migration 0014 dropped `appointments` and
+`notification_outbox`). Appointments belong to the shop's `booking` service (`booking_db`); the storefront shows them through
+the BFF's own `/appointments/*` routes. The advisor books for the customer inside the chat:
 
-```json
-[{
-  "appointment_id": "LH-20261015-001",
-  "status": "confirmed",
-  "service_code": "soi_da",
-  "service": "Soi da & tư vấn chăm sóc da 1:1",
-  "start": "2026-10-15T10:00+07:00",
-  "end": "2026-10-15T10:30+07:00",
-  "when": "Thứ Năm, 15/10/2026 · 10:00–10:30",
-  "date_label": "15/10/2026",
-  "time_label": "10:00 – 10:30",
-  "minutes": 30,
-  "location": "<shop.name> — <shop.address> (from the shop settings; \"\" while they cannot be read)",
-  "note": ""
-}]
-```
+- The five booking tools (`find_consultation_slots`, `book_consultation`, `list_my_consultations`, `reschedule_my_consultation`,
+  `cancel_my_consultation`) call the booking MCP server (`chatbot.mcp_servers.booking.server`), which calls the BFF at
+  `SHOP_API_URL` with `Authorization: Bearer <the customer's token for this chat turn>`. The BFF verifies that token itself
+  (its `CHATBOT_JWT_SECRET` = the chatbot's `JWT_SECRET`) and takes the customer code from it; the chatbot never sends a customer id.
+  The token never reaches the model, the logs or the tool results.
 
-`GET /appointments/{appointment_id}` (the id is case-insensitive):
+| Tool action | BFF call |
+|---|---|
+| services on offer | `GET /internal/booking/services` (no token, e.g. a guest: public `GET /appointments/services`) |
+| free slots on a day | `GET /internal/booking/slots?service=<code>&date=YYYY-MM-DD` (no token: public `GET /appointments/slots`) |
+| the customer's appointments | `GET /internal/booking/my`, `GET /internal/booking/get/{code}` |
+| book | `POST /internal/booking/create` with `{serviceCode, startsAt, note?}` |
+| reschedule | `PATCH /internal/booking/reschedule/{code}` with `{startsAt}` |
+| cancel | `PATCH /internal/booking/cancel/{code}` with `{reason}` (empty reason: "Khách huỷ qua trợ lý AI") |
 
-```json
-{
-  "appointment_id": "LH-20261015-001",
-  "status": "confirmed",
-  "service_code": "soi_da",
-  "service": "Soi da & tư vấn chăm sóc da 1:1",
-  "date_label": "15/10/2026",
-  "weekday": "Thứ Năm",
-  "time_label": "10:00 – 10:30",
-  "start": "2026-10-15T10:00+07:00",
-  "end": "2026-10-15T10:30+07:00",
-  "minutes": 30,
-  "location": "<shop.name> — <shop.address> (from the shop settings; \"\" while they cannot be read)",
-  "customer_name": "Trần Phương Trang",
-  "note": "",
-  "gcal_url": "https://calendar.google.com/calendar/render?action=TEMPLATE&text=...",
-  "maps_url": "https://www.google.com/maps/search/?api=1&query=...",
-  "stage": "confirmed"
-}
-```
-
-`status` is the stored status (`confirmed`, `cancelled`, ...). `stage` is the display stage: `confirmed` (booked, before the appointment day), `upcoming` (the appointment day), `completed`, `cancelled`. Unknown id and another customer's id both give 404:
-
-```json
-{"code": "NOT_FOUND", "message": "Không tìm thấy lịch hẹn này trong tài khoản của bạn. Gọi list_my_consultations để xem mã lịch đúng."}
-```
+- The three write tools stop at a confirmation card first (`interrupt`, see above). Reads are retried once on a network error;
+  a write is retried only when it could not be sent at all. When a write may have reached the shop (timeout, 5xx), the tool
+  says the outcome is unknown and the advisor checks `list_my_consultations` before answering.
+- Write tools return `{"appointment": {...}, "notification": {"email": "queued" | "no_email_on_file"}}`: `queued` means the shop
+  will e-mail the account address. The shop's `booking` service writes an outbox row in the same transaction, publishes the Kafka
+  `appointment-notification` event, and the shop's `mail` service sends the confirmation, change, cancellation and day-before
+  reminder e-mails. The customer's name, e-mail and phone number never leave `chatbot.booking.views`.
+- Booking rules (services, opening hours, slot length, consultants, lead time, days ahead, active appointments per customer)
+  come from `GET {SHOP_API_URL}/shop`. BFF errors become tool messages with codes such as `PAST`, `TOO_SOON`, `TOO_LATE`,
+  `TOO_FAR`, `OUTSIDE_HOURS`, `SLOT_TAKEN`, `OVERLAP_SELF`, `TOO_MANY`, `NOT_ACTIVE`, `NOT_FOUND`, `UNKNOWN_SERVICE`,
+  `SETTINGS_UNAVAILABLE`; they surface in the advisor's chat answer, not as HTTP errors of this API.
 
 ## Skin analysis ("Phân tích da")
 
@@ -271,7 +253,7 @@ The server sorts face photos by head yaw (straight up to 18, otherwise left / ri
 (YCrCb skin pixels >= 25 % of the photo, largest patch >= 15 %) or it is refused as `QUALITY_NOT_SKIN`. Every photo first goes
 through an on-server safety classifier (AdamCodd/vit-base-nsfw-detector, int8 ONNX bundled in `models/skin/`, blocks at
 p >= 0.8; on 62 ACNE04 photos, 62 cheek crops and 200 FFHQ faces the highest score was 0.51): an unsafe photo stops the whole
-analysis with `422 UNSAFE_IMAGE`. Images are never forwarded to a third-party AI service. **Photos are kept only with the customer's consent** (`keep_photos: true` on `/answers`; default `false`). A draft keeps its photos temporarily; when the result is produced without consent the photos and the face outline are deleted and only the numbers remain (`has_photo: false`, `photos` still lists the captured angles). Kept photos are re-encoded, stored per owner in the private Cloudflare R2 bucket set by `R2_*` (without R2 in `SKIN_PHOTO_DIR`) and deleted with the analysis; drafts and guest records older than 24 h are purged when the next analysis starts; a refused request
+analysis with `422 UNSAFE_IMAGE`. Images are never forwarded to a third-party AI service. **Photos are kept only with the customer's consent** (`keep_photos: true` on `/answers`; default `false`). A draft keeps its photos temporarily; when the result is produced without consent the photos and the face outline are deleted and only the numbers remain (`has_photo: false`, `photos` still lists the captured angles). Kept photos are re-encoded, stored per owner in the private Cloudflare R2 bucket set by `R2_*` (bucket `luxberry`, keys under `R2_PREFIX` = `chatbot/skin-photos/`; `SKIN_PHOTO_DIR` replaces R2 only for tests and offline runs, and with neither set saving a photo fails) and deleted with the analysis; drafts and guest records older than 24 h are purged when the next analysis starts; a refused request
 stores nothing. **Only three things stop an analysis:** a photo with no visible skin (`422 QUALITY_NOT_SKIN`), an unsafe
 photo (`422 UNSAFE_IMAGE`) and an unreadable image / invalid landmarks (`422 BAD_IMAGE` / `BAD_LANDMARKS`); the body adds
 `photo` = the 0-based position of that photo. Everything else is analysed anyway: a dark, glary, blurry, low-resolution or
@@ -359,10 +341,6 @@ named the right product for only 21 % of in-catalogue products, a wrong one for 
 would have been called "in stock" — hence the candidate list. The Hasaki set is small (±15 points); CLIP's better top-5 there is
 within that noise, while on the synthetic set DINOv2 is far ahead. CLIP rows come from the same protocol run before the switch.
 
-Booking rules the UI may want to explain come from the shop settings (`GET /shop` of the BFF, `booking` group): slot length, opening and closing time, lead time, days ahead and active appointments per customer. Violations surface as the advisor's chat answer (the tool result is explained by the model), not as HTTP errors.
-
-Notification after a write: booking, rescheduling and cancelling write one row to `notification_outbox` in the same transaction as the appointment (only when something actually changed; a repeated call writes nothing). `payload` is the shop's `appointment-notification` event without `outboxId` (`kind`, `appointmentId`, `customerCode`, `customerName`, `email`, `serviceName`, `startsAt`, `endsAt` (ISO 8601 with offset), `previousStartsAt`, `previousEndsAt`, `note`, `cancelReason`). The shop's ai-bridge publishes pending rows to Kafka and the shop's `mail` service sends the e-mail to the account e-mail (`customers.email`). A customer without an e-mail gets a `skipped` row and `appointments.email_status = skipped`. The booking tools report `notification: {email: "queued" | "no_email_on_file", calendar: "synced" | "failed" | "pending" | "skipped"}`; the calendar part is the shop's Google Calendar (`appointments.calendar_status`), retried by `chatbot notify-retry`.
-
 ## Integrating with the CRM backend
 
 The CRM backend (NestJS: a BFF in front of TCP microservices) reaches the chatbot over plain HTTP. Nothing in the chatbot
@@ -398,7 +376,7 @@ with `JWT_CUSTOMER_CLAIM=customer_code`, `JWT_ISSUER=cosmetics-bff`, `JWT_AUDIEN
   for a developer machine; another host cannot reach them.)
 - Forward the customer's `Authorization: Bearer <jwt>` header unchanged. The chatbot never accepts a customer id from a
   body or a query string.
-- JSON endpoints (`/auth/me`, `/chat/threads/{id}`, `/appointments`, ...) are ordinary request/response calls.
+- JSON endpoints (`/auth/me`, `/chat/threads/{id}`, `/memory`, ...) are ordinary request/response calls.
 - The two chat endpoints answer with `text/event-stream`. The BFF must pass the upstream body through as a stream, not
   buffer it, and send `Cache-Control: no-cache, no-transform` and `X-Accel-Buffering: no` to the browser.
   A NestJS controller doing this:
@@ -428,5 +406,7 @@ async stream(@Req() req: Request, @Res() res: Response, @Body() body: { message:
 
 The chatbot reads customers, orders and products from its own PostgreSQL and from the Neo4j graph built from it
 (`chatbot seed`, `chatbot build-kg`). A CRM that owns this data writes it into the chatbot's PostgreSQL with the role
-`app_rw` (read / write on the business tables; password from `POSTGRES_APP_PASSWORD` at migration time) and re-runs
-`chatbot build-kg` when products change. The customer code in the token must exist in the `customers` table.
+`app_rw` (read / write on the business tables; password from `POSTGRES_APP_PASSWORD` at migration time; the shop's ai-bridge
+does this) and calls `POST /internal/kg/products` (or `chatbot sync-kg --codes ...`) when products change; `chatbot build-kg`
+rebuilds the whole graph. The customer code in the token must exist in the `customers` table. Appointments are not part of
+this data: they live in the shop's `booking` service.

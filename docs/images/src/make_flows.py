@@ -2,7 +2,7 @@
 đen vào / xanh ra / tím nét đứt cho việc chạy nền). Hai hình đầy đủ, khối màu đánh số (kiểu B) nằm ở `make_full.py`, dùng lại
 bảng màu và các hàm vẽ của tệp này.
 
-Nội dung lấy từ mã nguồn và docs/3-cong-nghe-va-luong-chay.md (mục 4–5): 19 công cụ (12 + 2 + 5), 3 trợ lý AI trên 2 mô hình,
+Nội dung lấy từ mã nguồn và docs/3-cong-nghe-va-luong-chay.md (mục 4–5): 20 công cụ (13 + 2 + 5), 3 trợ lý AI trên 2 mô hình,
 thứ tự Advisor -> kiểm bằng luật -> Evaluator. Hình học + chữ nằm ở `FLOWS` và cũng được ghi ra `flow-spec.json` để video
 (Remotion) vẽ đúng cùng một hình.
 
@@ -36,22 +36,22 @@ def edge(step, pts, kind="main", label="", at=None):
 CHAT = {
     "title": ("Chatbot", "một tin nhắn đi qua những đâu?"),
     "title_b": "Một tin nhắn đi qua chatbot LuxBerry như thế nào",
-    "facts": "10 bước · 3 trợ lý AI · 19 công cụ",
+    "facts": "10 bước · 3 trợ lý AI · 20 công cụ",
     "group": {"rect": [520, 372, 805, 360], "label": "Công cụ và dữ liệu thật", "label_at": [1070, 716, 240]},
     "nodes": {
         "khach": box(40, 170, 170, 110, "Khách", "gõ câu hỏi"),
-        "web": box(250, 170, 180, 110, "Trang chat", "Next.js · gắn\nphiên đăng nhập"),
+        "web": box(250, 170, 180, 110, "Trang chat", "BFF cửa hàng\ngắn phiên"),
         "api": box(470, 170, 200, 110, "Máy chủ API", "FastAPI · xác thực\nkhoá hội thoại"),
         "chan": box(710, 170, 220, 110, "Lớp chặn bằng luật", "bảo mật · chào hỏi\nkhông gọi AI"),
         "advisor": box(975, 155, 240, 140, "Advisor", "Gemini 3.5 Flash-Lite\nchọn công cụ\nviết câu trả lời"),
         "luat": box(1330, 155, 240, 140, "Kiểm bằng luật", "giá và tên sản phẩm\nphải khớp dữ liệu\nkhông gọi AI"),
-        "t_sp": box(540, 400, 290, 104, "Sản phẩm và gợi ý", "routine · hồ sơ da · trí nhớ\n12 công cụ"),
+        "t_sp": box(540, 400, 290, 104, "Sản phẩm và gợi ý", "routine · hồ sơ da · trí nhớ\nthông tin cửa hàng · 13 công cụ"),
         "t_don": box(860, 400, 180, 104, "Đơn hàng", "2 công cụ\nchỉ đọc"),
-        "t_lich": box(1065, 400, 250, 116, "Đặt lịch", "5 công cụ · chờ khách\nbấm Xác nhận · thêm vào\nlịch Apple hoặc Google"),
+        "t_lich": box(1065, 400, 250, 116, "Đặt lịch", "5 công cụ · chờ khách\nbấm Xác nhận\nqua backend cửa hàng"),
         "evaluator": box(1345, 400, 230, 116, "Evaluator", "Gemini 3.1 Flash-Lite\nchấm kết quả tìm\nvà câu trả lời"),
         "neo4j": box(540, 610, 290, 104, "Neo4j", "đồ thị tri thức\n+ trí nhớ dài hạn"),
         "pg": box(860, 610, 180, 104, "PostgreSQL", "qua MCP\nToolbox"),
-        "mcp": box(1065, 610, 250, 104, "MCP đặt lịch", "PostgreSQL · Gmail\nlịch Google cửa hàng"),
+        "mcp": box(1065, 610, 250, 104, "MCP đặt lịch", "gọi BFF cửa hàng\nghi lịch, gửi thư"),
         "memory": box(110, 600, 360, 116, "Memory-writer (chạy nền)", "sau khi trả lời, ghi điều đáng nhớ:\ndị ứng, tình trạng da, sở thích"),
     },
     "edges": [

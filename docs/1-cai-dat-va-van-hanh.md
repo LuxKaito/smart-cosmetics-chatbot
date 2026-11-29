@@ -1,6 +1,6 @@
 # Cài đặt và vận hành — Chatbot LuxBerry Beauty
 
-> Hướng dẫn từng bước: chuẩn bị, khởi động bằng Docker, nạp dữ liệu, kiểm tra hệ thống đang chạy đúng, kết nối Google và xử lý sự cố.
+> Hướng dẫn từng bước: chuẩn bị, khởi động bằng Docker, nạp dữ liệu, kiểm tra hệ thống đang chạy đúng, đặt lịch qua backend của cửa hàng và xử lý sự cố.
 > Khung đỏ đánh số trong ảnh ứng với các bước trong phần chữ ngay bên dưới ảnh. Mọi lệnh chạy trên PowerShell, từ thư mục gốc của repo.
 > Khách chat trong frontend của cửa hàng (chatbot không có giao diện riêng); công nghệ và luồng chạy xem tài liệu 3.
 
@@ -31,7 +31,7 @@ Mở `.env` và điền ba chỗ đánh dấu:
 
 1. **`GOOGLE_API_KEY`** — khoá Gemini lấy ở https://aistudio.google.com/apikey. Có nhiều khoá thì điền thêm `GOOGLE_API_KEYS=khoá1,khoá2,…`: chatbot tự chuyển sang khoá khác khi một khoá hết hạn mức.
 2. **`JWT_SECRET`** — chuỗi ngẫu nhiên dài ít nhất 32 ký tự, dùng để ký phiên đăng nhập. Thiếu thì backend không khởi động. Tạo bằng `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
-3. **`SHOP_API_URL`** — địa chỉ BFF của cửa hàng để đọc cài đặt cửa hàng (tên, địa chỉ, hotline, giờ nhận lịch tư vấn) mà admin sửa ở trang **Cài đặt**. Trong Docker `docker-compose.yml` tự đặt `http://bff:3300/api/v1` (mạng `cosmetics-chatbot-link`); chạy ngoài Docker dùng `http://localhost:3300/api/v1`. Chưa đọc được cài đặt thì chatbot nói "chưa có thông tin" và tạm không nhận đặt lịch; đọc được rồi thì giữ 5 phút, BFF lỗi thì dùng bản gần nhất.
+3. **`SHOP_API_URL`** — địa chỉ BFF của cửa hàng. Chatbot đọc ở đây cài đặt cửa hàng mà admin sửa ở trang **Cài đặt** (`GET /shop`: tên, địa chỉ, hotline, phí giao hàng, ngưỡng miễn phí giao hàng, thanh toán, giờ nhận lịch, dịch vụ tư vấn), voucher đang chạy (`GET /vouchers`), bài chính sách đổi trả (loại `POLICY`), và gọi `/internal/booking/*` để đặt / đổi / huỷ lịch hẹn (mục 9). Trong Docker `docker-compose.yml` tự đặt `http://bff:3300/api/v1` (mạng `cosmetics-chatbot-link`); chạy ngoài Docker dùng `http://localhost:3300/api/v1`. Chưa đọc được cài đặt thì chatbot nói "chưa có thông tin" và tạm không nhận đặt lịch; đọc được rồi thì giữ 5 phút, BFF lỗi thì dùng bản gần nhất.
 
 Backend chỉ nhận token do BFF của cửa hàng ký (cùng `JWT_SECRET`); không có trang đăng nhập thử riêng.
 
@@ -77,7 +77,7 @@ Cột `PORTS`: mọi cổng chỉ mở trên `127.0.0.1`, tức chỉ máy này 
 |---|---|---|
 | `api` | backend FastAPI + agent; hai MCP server của agent chạy bên trong | http://localhost:8000/docs |
 | `neo4j` | knowledge graph + trí nhớ dài hạn | http://localhost:7474 |
-| `postgres` | sản phẩm, khách, đơn hàng, lịch hẹn, hội thoại | `127.0.0.1:5433` |
+| `postgres` | sản phẩm, khách, đơn hàng, các lần phân tích da, hội thoại (lịch hẹn nằm ở dịch vụ `booking` của cửa hàng) | `127.0.0.1:5433` |
 | `redis` | khoá "mỗi hội thoại chỉ chạy một lượt" | `127.0.0.1:6379` |
 
 ### 4.2 Backend đã sẵn sàng
@@ -89,7 +89,7 @@ curl.exe http://localhost:8000/api/v1/ready
 
 ![Backend sẵn sàng](images/huong-dan/term-04-api-ready.png)
 
-1. Dòng `API sẵn sàng` xuất hiện khi backend đã nạp xong model embedding, các model ảnh và gọi thử MCP server đặt lịch (MCP Toolbox cho đơn hàng được khởi động ở lần gọi tool đơn hàng đầu tiên). Lần khởi động đầu tiên có thể mất vài phút. Ảnh chụp từ bản cũ: dòng `[booking]` nay ghi "thư chỉ gửi tới email khách đã xác minh".
+1. Dòng `API sẵn sàng` xuất hiện khi backend đã nạp xong model embedding, các model ảnh và gọi thử MCP server đặt lịch (MCP Toolbox cho đơn hàng được khởi động ở lần gọi tool đơn hàng đầu tiên). Lần khởi động đầu tiên có thể mất vài phút. Ảnh chụp từ bản cũ, khi chatbot còn tự giữ lịch hẹn: dòng `[booking]` trong ảnh nay không còn.
 2. `/api/v1/ready` trả bốn mục `true`: PostgreSQL, Neo4j, Redis và nơi lưu hội thoại. Mục nào `false` là kho đó chưa sẵn sàng.
 
 Xong bước này thì chat trong frontend của cửa hàng (http://localhost:3000, đăng nhập tài khoản cửa hàng).
@@ -109,7 +109,7 @@ docker compose restart api
 
 ![Nạp dữ liệu](images/huong-dan/term-05-nap-du-lieu.png)
 
-1. `migrate` tạo bảng PostgreSQL, ba tài khoản cơ sở dữ liệu (`chatbot_ro`, `booking_rw`, `app_rw`), database `langgraph` và bảng lưu hội thoại.
+1. `migrate` tạo bảng PostgreSQL (migration 0001–0015), ba tài khoản cơ sở dữ liệu (`chatbot_ro`, `booking_rw`, `app_rw`), database `langgraph` và bảng lưu hội thoại. `booking_rw` là tài khoản của pool API (hội thoại, phân tích da, thẻ sản phẩm); tên giữ từ thời chatbot tự giữ lịch hẹn.
 2. `seed` nạp 2.288 sản phẩm (catalog Lâm Thảo) cùng 5.188 phân loại, 400 khách hàng, 1.429 đơn hàng từ Excel và JSON vào PostgreSQL. Sản phẩm, phân loại và dòng hàng được xoá rồi nạp lại mỗi lần chạy; khách và đơn được ghi đè theo mã. (Ảnh chụp từ bản dữ liệu cũ nên ghi 6.463 sản phẩm.)
 
 `data/seed/` đã được chuẩn bị sẵn. Chỉ khi đổi file nguồn `data/LamThao_Data.json` mới cần chạy lại bước chuẩn bị, trên máy (image Docker chỉ chứa `data/seed/`), rồi `docker compose up -d --build api` để image nhận file mới trước khi `seed`:
@@ -200,50 +200,46 @@ uv run chatbot check-keys         # thử từng khoá Gemini (thêm --prune đ�
 
 ![Kết quả kiểm tra](images/huong-dan/term-06-kiem-tra.png)
 
-1. `pytest`: mọi test phải đạt (`passed`); ngày 24/11/2026 là 799 test (ảnh chụp từ bản cũ ghi 436). Bộ test tạo rồi xoá lịch hẹn thật của các khách thử KH0001–KH0015, nên nó từ chối chạy nếu `.env` trỏ tới cơ sở dữ liệu không nằm trên máy này.
+1. `pytest`: mọi test phải đạt (`passed`); ngày 24/11/2026 là 799 test (ảnh chụp từ bản cũ ghi 436). Bộ test ghi rồi xoá dữ liệu thật của các khách thử KH0001–KH0015, nên nó từ chối chạy nếu `.env` trỏ tới cơ sở dữ liệu không nằm trên máy này. Test đặt lịch đặt rồi huỷ lịch thật của KH0010–KH0015 ở dịch vụ `booking` qua BFF: cần BFF đang chạy ở `SHOP_API_URL` và `JWT_SECRET` / `JWT_ISSUER` / `JWT_AUDIENCE` trùng `CHATBOT_JWT_*` của backend; thư đi vào Mailpit khi `MAIL_HOST` của backend để trống.
 2. `mcp-check`: bốn dòng ✅ cho bốn MCP server.
 
 Các bài đo chất lượng có gọi Gemini (tốn hạn mức) nằm ở `evals/`; cách chạy và chi phí xem tài liệu 3, mục 6.
 
 ---
 
-## 9. Thư lịch hẹn và Google Calendar
+## 9. Lịch hẹn tư vấn và thư lịch hẹn
 
-**Thư lịch hẹn** (xác nhận, đổi giờ, huỷ) do dịch vụ `mail` của cửa hàng gửi, cùng người gửi với mọi thư khác của LuxBerry. Chatbot
-không gửi thư: mỗi lần đặt / đổi / huỷ, chatbot ghi một dòng vào bảng `notification_outbox` CÙNG transaction với lịch hẹn; ai-bridge
-của cửa hàng đọc các dòng đang chờ, phát Kafka `appointment-notification`, rồi `mail` gửi thư tới **email tài khoản cửa hàng** của khách
-(`customers.email`). Khách không có email vẫn đặt lịch được, chỉ không có thư (`email_status = skipped`); trợ lý nói lịch đã được ghi
-nhận và khách xem lại trong trang Lịch hẹn. Trạng thái thư trên mỗi lịch hẹn: `pending` (chờ ai-bridge) → `queued` (đã giao cho `mail`).
+Lịch hẹn tư vấn tại cửa hàng là nghiệp vụ của dịch vụ **`booking`** trong backend của cửa hàng (TCP 4407, database `booking_db`).
+Chatbot không có bảng lịch hẹn, hàng đợi thư hay kết nối Google Calendar nào; không cần tài khoản Google hay file khoá nào cho phần này.
 
-**Google Calendar** của shop: mỗi lịch hẹn được ghi lên một lịch phụ để nhân viên xem (`calendar_status`: pending, synced, failed,
-skipped). Chưa kết nối Google thì đặt lịch vẫn chạy, chỉ không có sự kiện trên lịch (`skipped`). Chatbot **không dùng mật khẩu Google**;
-thay vào đó là hai file JSON trong `secrets/google/`:
-
-| File | Là gì | Lấy ở đâu |
+| Bước | Ai làm | Ghi chú |
 |---|---|---|
-| `client_secret.json` | danh tính của ứng dụng với Google | tải ở bước 6 dưới đây, dùng mãi |
-| `token.json` | sự đồng ý của tài khoản shop cho ứng dụng ghi lịch do ứng dụng tạo và xem giờ bận | sinh ra ở bước 7 sau khi đăng nhập |
+| Khách hỏi giờ trống, đặt, xem, đổi, huỷ | Advisor gọi năm tool đặt lịch (`find_consultation_slots`, `book_consultation`, `list_my_consultations`, `reschedule_my_consultation`, `cancel_my_consultation`) | ba tool ghi dừng ở thẻ xác nhận cho tới khi khách đồng ý |
+| Chuyển yêu cầu cho cửa hàng | MCP server đặt lịch (`chatbot.mcp_servers.booking.server`) gọi BFF `{SHOP_API_URL}/internal/booking/*` | gửi kèm `Authorization: Bearer <token khách>` — chính token mà BFF đã ký cho lượt chat; BFF tự kiểm chữ ký (`CHATBOT_JWT_SECRET` của backend, trùng `JWT_SECRET` của chatbot) và lấy mã khách từ token |
+| Xếp chỗ, chống trùng giờ | dịch vụ `booking` | mỗi lịch giữ một ghế (chuyên viên) suốt thời lượng; các lệnh ghi của cùng một ngày chạy lần lượt dưới khoá của ngày đó |
+| Gửi thư | dịch vụ `booking` ghi outbox cùng transaction với lịch hẹn → Kafka `appointment-notification` → dịch vụ `mail` | thư xác nhận, đổi giờ, huỷ và nhắc trước 1 ngày, gửi tới email tài khoản cửa hàng của khách, người gửi `luxberry.shop168@gmail.com`; khi `MAIL_HOST` của backend để trống thì thư đi vào Mailpit (máy dev) |
 
-Các bước, làm một lần:
+Đường dẫn BFF mà chatbot dùng:
 
-1. Vào https://console.cloud.google.com bằng tài khoản Google của shop (email cửa hàng trong trang Cài đặt), tạo một project.
-2. **APIs & Services → Library**: bật **Google Calendar API**.
-3. **Google Auth Platform → Get started**: điền tên ứng dụng, email hỗ trợ; Audience chọn **External**.
-4. **Google Auth Platform → Audience**: giữ **Testing**; ở **Test users** thêm tài khoản shop.
-5. **Google Auth Platform → Data Access**: thêm bốn quyền `calendar.app.created`, `calendar.freebusy`, `userinfo.email`, `openid`.
-6. **Google Auth Platform → Clients → Create client → Desktop app**: tải file JSON về, lưu thành `secrets/google/client_secret.json`.
-7. Chạy trên máy thật (lệnh mở trình duyệt để đăng nhập nên không chạy trong container được; BFF phải đang chạy để lệnh đọc email cửa hàng), rồi khởi động lại backend:
+| Việc | Đường dẫn |
+|---|---|
+| Dịch vụ đang nhận lịch | `GET /internal/booking/services` (khách vãng lai: `GET /appointments/services` công khai) |
+| Giờ trống trong một ngày | `GET /internal/booking/slots?service=…&date=YYYY-MM-DD` (khách vãng lai: `GET /appointments/slots`) |
+| Lịch của khách | `GET /internal/booking/my`, `GET /internal/booking/get/{mã}` |
+| Đặt | `POST /internal/booking/create` (`{serviceCode, startsAt, note?}`) |
+| Đổi giờ | `PATCH /internal/booking/reschedule/{mã}` (`{startsAt}`) |
+| Huỷ | `PATCH /internal/booking/cancel/{mã}` (`{reason}`) |
 
-```powershell
-uv run chatbot google-auth
-docker compose restart api
-```
+Mã lịch hẹn có dạng `LH-YYYYMMDD-NNN`; lịch chép từ thời chatbot tự giữ lịch hẹn giữ mã `LB-…`. Dịch vụ tư vấn, giờ nhận lịch, số
+chuyên viên, thời gian đặt trước tối thiểu và số lịch tối đa mỗi khách do admin sửa ở trang **Cài đặt** của cửa hàng (chatbot đọc qua
+`GET {SHOP_API_URL}/shop`). Khách không có email vẫn đặt lịch được, chỉ không có thư; trợ lý nói lịch đã được ghi nhận và khách xem lại
+trong trang Lịch hẹn của cửa hàng. Thư có link "Thêm vào Google Calendar" dạng mẫu sự kiện, không cần kết nối API của Google.
 
-Token cũ có thêm quyền `gmail.send` vẫn dùng được (chatbot chỉ xin lại các quyền lịch khi làm mới). Ở chế độ Testing, `token.json` hết hạn
-sau 7 ngày: khi lịch ngừng đồng bộ, chạy lại bước 7. Lịch hẹn chưa đồng bộ được (`calendar_status` pending / failed) thì đồng bộ bù bằng
-`docker compose exec api chatbot notify-retry`.
+Khi BFF không trả lời giữa chừng một thao tác ghi, MCP server không gửi lại (không biết lịch đã được ghi hay chưa); trợ lý xem lại
+danh sách lịch của khách rồi mới trả lời.
 
-Muốn khỏi đăng nhập lại Google mỗi 7 ngày: **Google Auth Platform → Audience**, chuyển ứng dụng sang **In production** (Google có thể hiện cảnh báo "ứng dụng chưa được xác minh"; vì chỉ tài khoản cửa hàng đăng nhập nên vẫn bấm tiếp được).
+Hệ đang chạy có lịch hẹn cũ trong bảng `appointments` của chatbot thì phải chép sang `booking_db` (`tools/dev/migrate-appointments.mjs
+--apply` của backend) **trước** khi chạy `chatbot migrate` tới bản 0014: migration này xoá bảng `appointments` và `notification_outbox`.
 
 ---
 
@@ -258,7 +254,7 @@ Muốn khỏi đăng nhập lại Google mỗi 7 ngày: **Google Auth Platform �
 | `postgres` | sáu câu SQL cố định qua MCP Toolbox (tài khoản chỉ đọc) |
 | `booking` | năm tool đặt lịch |
 
-`postgres` và `booking` cũng là hai MCP server mà agent của chatbot dùng; trong Docker chúng chạy bên trong container `api`. Mở IDE ở gốc repo để đường dẫn trong `.mcp.json` đúng. Bảng màu node cho Neo4j Browser nằm ở `docs/neo4j-style.grass` (cách nạp: tài liệu 2, mục 10).
+`postgres` và `booking` cũng là hai MCP server mà agent của chatbot dùng; trong Docker chúng chạy bên trong container `api`. Mở IDE ở gốc repo để đường dẫn trong `.mcp.json` đúng. Bảng màu node cho Neo4j Browser nằm ở `docs/neo4j-style.grass` (kéo thả file vào Neo4j Browser ở http://localhost:7474).
 
 ---
 
@@ -272,11 +268,11 @@ Muốn khỏi đăng nhập lại Google mỗi 7 ngày: **Google Auth Platform �
 | `port is already allocated` ở cổng 3000, 8000, 5433… | chương trình hoặc container khác đang giữ cổng | `docker ps` xem container nào giữ cổng, dừng nó rồi chạy lại |
 | Chatbot trả lời "không tìm thấy sản phẩm" cho mọi câu, `/ready` vẫn 200 | cơ sở dữ liệu trống (máy mới, `down -v`, Docker Desktop bị reset) | làm lại bước 4 |
 | Câu hỏi đơn hàng trả lời "hệ thống đang lỗi" | mật khẩu `POSTGRES_RO_PASSWORD` không khớp tài khoản `chatbot_ro`, hoặc chưa chạy `migrate` | `docker compose logs api`; chạy `chatbot migrate` |
-| Đặt lịch xong nhưng không có thư | tài khoản khách không có email (`email_status = skipped`); hoặc ai-bridge / Kafka / `mail` của cửa hàng chưa chạy (dòng `notification_outbox` còn `pending`) | xem `notification_outbox` (`status`, `last_error`) và log ai-bridge, `mail` của cửa hàng |
-| Lịch hẹn không hiện trên Google Calendar | chưa kết nối Google, hoặc `token.json` hết hạn sau 7 ngày (log có `invalid_grant`) | làm lại mục 9 bước 7, rồi `chatbot notify-retry` |
+| Đặt lịch xong nhưng không có thư | tài khoản khách không có email; hoặc dịch vụ `booking` / Kafka / `mail` của cửa hàng chưa chạy | xem outbox trong `booking_db` và log của `booking`, `mail` (backend); máy dev: thư nằm trong Mailpit khi `MAIL_HOST` trống |
+| Trợ lý báo phiên đăng nhập hết hạn khi đặt lịch, hoặc hệ thống đặt lịch không trả lời | BFF từ chối token khách (`JWT_SECRET` của chatbot khác `CHATBOT_JWT_SECRET` của backend, hoặc lệch `iss` / `aud`); hoặc BFF / `booking` chưa chạy | kiểm tra khoá JWT hai bên, `SHOP_API_URL` và mạng `cosmetics-chatbot-link`; log BFF có dòng "Từ chối token chatbot ở /internal/booking" |
 | Trợ lý nói chưa có thông tin cửa hàng, không đặt được lịch (`SETTINGS_UNAVAILABLE`) | chatbot chưa đọc được `GET {SHOP_API_URL}/shop` của BFF | bật BFF; kiểm tra `SHOP_API_URL` và mạng `cosmetics-chatbot-link` |
 | Gemini báo lỗi 402 / 403 với một khoá | khoá hết tiền trả trước hoặc project bị từ chối | kiểm tra khoá trong AI Studio; chatbot tự bỏ qua khoá lỗi và dùng khoá khác |
 | `/api/v1/ready` trả 503 | một kho dữ liệu chưa sẵn sàng; thân trả về ghi rõ kho nào `false` | `docker compose ps`, khởi động lại kho đó |
 | "Chức năng phân tích da đang bảo trì" | thiếu file model trong `models/skin/` | `chatbot skin-models` để xem file nào thiếu |
 | "Tìm sản phẩm bằng ảnh đang bảo trì" | chưa dựng chỉ mục ảnh | `chatbot build-image-index` |
-| Ảnh phân tích da đã lưu biến mất sau khi dựng lại container | chưa cấu hình R2 nên ảnh nằm trong container | điền bốn biến `R2_*` trong `.env` |
+| Lưu ảnh phân tích da báo lỗi | thiếu một trong bốn biến `R2_*` (container không gắn thư mục ảnh) | điền đủ `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` trong `.env`, rồi `docker compose up -d` |

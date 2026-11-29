@@ -1,5 +1,5 @@
 """Năm hình chi tiết, cùng kiểu khối màu đánh số với hai hình đầy đủ (`make_full.py`, dùng lại `draw_full`):
-  chi-tiet-cong-cu      19 công cụ: lọc nhóm, Advisor chọn, gắn mã khách, nơi lấy dữ liệu
+  chi-tiet-cong-cu      20 công cụ: lọc nhóm, Advisor chọn, gắn mã khách, nơi lấy dữ liệu
   chi-tiet-mcp          MCP: đơn hàng qua MCP Toolbox, đặt lịch qua MCP đặt lịch, bốn MCP của người lập trình
   chi-tiet-ai           ba trợ lý AI trong một câu trả lời: tìm lai, chấm, kiểm, viết lại, ghi nhớ, khi Google lỗi
   chi-tiet-phep-do-da   bên trong các phép đo của Phân tích da (mụn, nếp nhăn, độ đỏ, bóng dầu)
@@ -25,11 +25,11 @@ def mid_y(nd):
     return nd["y"] + nd["h"] / 2
 
 
-# 1. Mười chín công cụ
+# 1. Hai mươi công cụ
 GY = [340, 486, 632, 778]                                  # bốn nhóm luôn có, mỗi khối cao 134
 t = {
     "q": n(40, 170, 330, 96, "Câu hỏi của khách", "đã qua lớp chặn bằng luật", "khach", YELLOW),
-    "scope": n(40, 306, 330, 130, "Lọc nhóm công cụ", "bằng luật, không gọi AI\n12 công cụ luôn có · đơn hàng,\nđặt lịch: khi 10 tin gần nhắc tới", "chan", RED),
+    "scope": n(40, 306, 330, 130, "Lọc nhóm công cụ", "bằng luật, không gọi AI\n13 công cụ luôn có · đơn hàng,\nđặt lịch: khi 10 tin gần nhắc tới", "chan", RED),
     "adv": n(40, 476, 330, 140, "Advisor", "Gemini 3.5 Flash-Lite\nchỉ thấy công cụ được lộ\nchọn công cụ, điền tham số", "advisor", VIOLET, "trợ lý AI 1"),
     "jwt": n(420, 170, 540, 104, "Phiên đăng nhập (JWT)", "mã khách lấy từ vé đăng nhập\nAI không thấy, không sửa được", "web", BLUE_T),
     "safe": n(1030, 170, 530, 104, "Vì sao an toàn", "AI chỉ chọn công cụ, không tự viết Cypher hay SQL\nkhông công cụ nào nhận mã khách từ AI", "luat", RED),
@@ -38,7 +38,7 @@ t = {
     "g_cn": n(420, GY[1], 540, 134, "Cá nhân hoá", "hồ sơ, đã mua, gợi ý riêng, mua kèm, routine\nget_my_profile · get_my_purchases\n"
               "recommend_for_me · build_my_routine\nsuggest_complementary_products", "khach", GREEN, "5 công cụ"),
     "g_tn": n(420, GY[2], 540, 134, "Trí nhớ", "nhớ lại dị ứng, sở thích khách từng kể\nrecall_user_facts", "memory", GREEN, "1 công cụ"),
-    "g_da": n(420, GY[3], 540, 134, "Hồ sơ da", "kết quả Phân tích da gần nhất và routine\nget_my_skin_profile", "s_kq", GREEN, "1 công cụ"),
+    "g_da": n(420, GY[3], 540, 134, "Hồ sơ da · cửa hàng", "kết quả Phân tích da gần nhất · get_my_skin_profile\nphí ship, voucher, đổi trả, thanh toán\nget_shop_policies", "s_kq", GREEN, "2 công cụ"),
     "g_don": n(420, 984, 540, 104, "Đơn hàng", "danh sách đơn, chi tiết một đơn\nget_my_orders · get_my_order_detail", "t_don", GREEN, "2 công cụ"),
     "g_lich": n(420, 1104, 540, 140, "Đặt lịch", "tìm giờ, đặt, xem, đổi, huỷ lịch\nfind_consultation_slots · book_consultation\n"
                 "list_my_consultations · cancel_my_consultation\nreschedule_my_consultation", "t_lich", GREEN, "5 công cụ"),
@@ -47,10 +47,10 @@ t = {
     "d_cn": n(1030, GY[1], 530, 134, "Neo4j · khách và đơn", "khách → đã mua → sản phẩm\nsản phẩm hay được mua cùng nhau\nhồ sơ mua sắm của khách", "neo4j", TEAL),
     "d_tn": n(1030, GY[2], 530, 134, "Neo4j · trí nhớ", "ghi nhớ dài hạn: dị ứng, tình trạng da,\nsở thích, mục tiêu · bản cũ hết hiệu lực\nchứ không bị xoá",
               "neo4j", TEAL),
-    "d_da": n(1030, GY[3], 530, 134, "Neo4j · hồ sơ da", "bản tóm tắt lần Phân tích da gần nhất\nvà routine đã lưu · chỉ khách đã đăng nhập", "neo4j", TEAL),
+    "d_da": n(1030, GY[3], 530, 134, "Neo4j · hồ sơ da · BFF", "Neo4j: lần Phân tích da gần nhất, routine\nBFF cửa hàng: GET /shop, /vouchers,\nbài chính sách đổi trả (loại POLICY)", "neo4j", TEAL),
     "d_tb": n(1030, 984, 530, 104, "MCP Toolbox → PostgreSQL", "câu SQL viết sẵn, gọi theo tên\ntài khoản chatbot_ro chỉ đọc", "pg", TEAL),
     "d_bk": n(1030, 1104, 530, 140, "MCP đặt lịch", "tìm giờ, xem lịch: chạy ngay\nđặt, đổi, huỷ: chờ khách bấm Xác nhận\n"
-              "ghi PostgreSQL (chống trùng giờ) · Gmail\nlịch Google của cửa hàng", "mcp", TEAL),
+              "gọi BFF /internal/booking bằng token khách\ncửa hàng ghi lịch, gửi thư", "mcp", TEAL),
 }
 ROWS_Y = [mid_y(t[k]) for k in ("g_sp", "g_cn", "g_tn", "g_da", "g_don", "g_lich")]
 tool_edges = [
@@ -65,9 +65,9 @@ tool_edges = [
       "dữ liệu thật trả về cho Advisor để viết câu trả lời", (1100, 1306), (1580, 940)),
 ]
 TOOLS = {
-    "height": 1340, "title": "19 công cụ: trợ lý lấy dữ liệu ở đâu", "facts": "6 bước · 12 + 7 công cụ · Neo4j và 2 MCP",
+    "height": 1340, "title": "20 công cụ: trợ lý lấy dữ liệu ở đâu", "facts": "6 bước · 13 + 7 công cụ · Neo4j, BFF và 2 MCP",
     "groups": [(405, 320, 570, 622), (405, 964, 570, 310)],
-    "group_labels": [((760, 927, 200), "12 công cụ luôn có"), ((710, 1259, 250), "7 công cụ chỉ hiện khi cần")],
+    "group_labels": [((760, 927, 200), "13 công cụ luôn có"), ((710, 1259, 250), "7 công cụ chỉ hiện khi cần")],
     "nodes": t, "edges": tool_edges,
     "steps": ["Câu hỏi đã qua lớp chặn", "Lọc nhóm công cụ theo câu hỏi", "Advisor chọn công cụ, điền tham số", "Tự gắn mã khách từ phiên",
               "Chạy truy vấn viết sẵn", "Dữ liệu thật trả về Advisor"],
@@ -91,13 +91,13 @@ m = {
     "o_out": col(4, 176, 120, "Kết quả", "DH000305 · Hoàn thành\n165.000đ\ntrợ lý viết thành lời", "s_kq", TEAL),
     "b_q": col(0, 406, 120, "Khách hỏi", "“Đặt lịch soi da\nchiều mai”", "khach", YELLOW),
     "b_find": col(1, 406, 120, "find_consultation_slots", "tìm giờ trống\nchạy ngay, không cần\nkhách xác nhận", "t_lich", GREEN, "Advisor gọi"),
-    "b_mcp": col(2, 406, 120, "MCP đặt lịch", "tự viết · tiến trình con\ncủa máy chủ API · đọc giờ\ntrống trong PostgreSQL", "mcp", TEAL),
+    "b_mcp": col(2, 406, 120, "MCP đặt lịch", "tự viết · tiến trình con\ncủa máy chủ API · hỏi giờ\ntrống ở BFF cửa hàng", "mcp", TEAL),
     "b_slots": col(3, 406, 120, "Giờ trống", "6 khung giờ chiều mai\ntrợ lý đưa ra cho khách", "s_kq", TEAL),
     "c_pick": col(0, 600, 150, "Khách chọn giờ", "“12:00 nhé”", "khach", YELLOW),
     "c_book": col(1, 600, 150, "book_consultation", "AI soạn lịch hẹn\nchưa ghi gì", "t_lich", GREEN, "Advisor gọi"),
     "c_hitl": col(2, 600, 150, "Chờ khách Xác nhận", "lượt chat dừng lại\nthẻ xác nhận hiện ra\n“Chưa” thì không ghi gì", "chan", RED),
-    "c_mcp": col(3, 600, 150, "MCP đặt lịch", "ghi lịch hẹn vào PostgreSQL\nràng buộc của bảng chặn\nhai người trùng giờ", "mcp", TEAL),
-    "c_out": col(4, 600, 150, "Sau khi ghi", "Gmail: thư xác nhận\nlịch Google cửa hàng\nkhách: nút Thêm vào lịch\n(Apple hoặc Google)", "s_kq", TEAL),
+    "c_mcp": col(3, 600, 150, "MCP đặt lịch", "gọi BFF /internal/booking\nbằng token của khách\nbooking chặn trùng giờ", "mcp", TEAL),
+    "c_out": col(4, 600, 150, "Sau khi ghi", "dịch vụ mail của\ncửa hàng gửi thư\nxác nhận, nhắc\ntrước 1 ngày", "s_kq", TEAL),
     "d_neo": n(60, 870, 330, 90, "neo4j", "xem, truy vấn đồ thị tri thức", "neo4j", GREY),
     "d_redis": n(410, 870, 330, 90, "redis", "xem khoá hội thoại, bộ nhớ tạm", "api", GREY),
     "d_pg": n(60, 976, 330, 90, "postgres", "xem bảng dữ liệu PostgreSQL", "pg", GREY),
@@ -126,9 +126,9 @@ MCP = {
                      ((270, 1081, 474), "4 MCP cho trợ lý lập trình · không nằm trong luồng khách")],
     "nodes": m, "edges": mcp_edges,
     "steps": ["Khách hỏi, Advisor gọi công cụ đơn hàng", "Gắn mã khách, gửi sang MCP Toolbox", "Chạy câu SQL viết sẵn, chỉ đọc",
-              "Trả đúng đơn của khách này", "Khách xin đặt lịch, Advisor tìm giờ", "MCP đặt lịch đọc giờ trống", "Trả các khung giờ trống",
-              "Khách chọn giờ", "Advisor soạn lịch hẹn", "Dừng lại, hiện thẻ xác nhận", "Khách bấm Xác nhận, MCP ghi lịch",
-              "Gửi thư, ghi lịch Google, Thêm vào lịch"],
+              "Trả đúng đơn của khách này", "Khách xin đặt lịch, Advisor tìm giờ", "MCP đặt lịch hỏi giờ trống ở BFF", "Trả các khung giờ trống",
+              "Khách chọn giờ", "Advisor soạn lịch hẹn", "Dừng lại, hiện thẻ xác nhận", "Khách bấm Xác nhận, MCP gọi BFF",
+              "Cửa hàng ghi lịch, gửi thư"],
     "step_cols": 2, "steps_at": (800, 846, 760, 250),
     "legend": [("main", "yêu cầu đi vào"), ("back", "kết quả trả về")], "legend_at": (1180, 120),
 }

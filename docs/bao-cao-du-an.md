@@ -2,7 +2,7 @@
 
 > Báo cáo mô tả dự án: chức năng, kiến trúc, dữ liệu, luồng xử lý, mô hình, đánh giá, cài đặt và giới hạn
 > Đồ án khoá luận · bản chốt ngày 23/11/2026
-> Mọi con số trong báo cáo lấy từ mã nguồn, cơ sở dữ liệu và các lần đo lưu trong kho mã (đối chiếu ngày 23/11/2026)
+> Mọi con số trong báo cáo lấy từ mã nguồn, cơ sở dữ liệu và các lần đo lưu trong kho mã (đối chiếu ngày 23/11/2026; phần đặt lịch, thông tin cửa hàng và cấu trúc kho mã cập nhật 29/11/2026)
 > Ảnh màn hình chụp từ hệ thống đang chạy bằng khách mẫu; khuôn mặt và tên khách đã được làm mờ
 
 ---
@@ -20,7 +20,8 @@ Hệ thống làm sáu việc:
 | Tư vấn sản phẩm | tìm theo lời mô tả ("da mình hay bong tróc"), lọc theo tiêu chí (loại, giá, thành phần, loại da, công dụng, thương hiệu), so sánh, tìm món tương tự / rẻ hơn, gợi ý dùng kèm, dựng routine |
 | Cá nhân hoá | gợi ý theo lịch sử mua và theo điều trợ lý đã ghi nhớ về khách (dị ứng, tình trạng da, sở thích, mục tiêu) |
 | Tra đơn hàng | danh sách và chi tiết đơn của chính khách đang đăng nhập |
-| Đặt lịch tư vấn tại cửa hàng | tìm giờ trống, đặt, xem, đổi, huỷ; mọi thao tác ghi đều chờ khách bấm xác nhận; thư xác nhận và lịch Google |
+| Đặt lịch tư vấn tại cửa hàng | tìm giờ trống, đặt, xem, đổi, huỷ; mọi thao tác ghi đều chờ khách bấm xác nhận; lịch hẹn do dịch vụ `booking` của cửa hàng giữ, thư do dịch vụ `mail` của cửa hàng gửi |
+| Thông tin cửa hàng | phí giao hàng, freeship, số ngày giao, voucher đang chạy, đổi trả, thanh toán, hotline / giờ mở cửa: trả lời bằng dữ liệu thật đọc từ backend của cửa hàng |
 | Phân tích da | từ 1–3 ảnh: mức mụn (ước tính theo QĐ 75/QĐ-BYT), nếp nhăn, độ đỏ, độ bóng dầu; hỏi thêm ba câu; xếp loại da; dựng routine từ sản phẩm của cửa hàng |
 | Tìm sản phẩm bằng ảnh | khách gửi ảnh một sản phẩm, hệ thống đưa năm sản phẩm giống nhất trong kho để khách chọn |
 
@@ -28,7 +29,7 @@ Hệ thống làm sáu việc:
 
 ### 1.2 Kiến trúc trong một đoạn
 
-Một trợ lý chính (**Advisor**) chọn và gọi 19 công cụ; một trợ lý chấm điểm dùng mô hình khác (**Evaluator**) kiểm kết quả tìm kiếm và câu trả lời; một trợ lý chạy nền (**Memory-writer**) ghi nhớ điều đáng nhớ về khách. Quanh ba trợ lý là các lớp kiểm tra bằng luật cố định, không dùng AI: chặn câu hỏi xâm phạm dữ liệu, trả lời soạn sẵn câu quen thuộc, kiểm giá và tên sản phẩm trong câu trả lời. Dữ liệu gốc nằm ở PostgreSQL; Neo4j giữ đồ thị tri thức dựng từ PostgreSQL và hai chỉ mục tìm kiếm (theo nghĩa và theo từ khoá). Giao diện là ứng dụng Next.js; máy chủ là FastAPI; tất cả đóng gói bằng Docker Compose.
+Một trợ lý chính (**Advisor**) chọn và gọi 20 công cụ; một trợ lý chấm điểm dùng mô hình khác (**Evaluator**) kiểm kết quả tìm kiếm và câu trả lời; một trợ lý chạy nền (**Memory-writer**) ghi nhớ điều đáng nhớ về khách. Quanh ba trợ lý là các lớp kiểm tra bằng luật cố định, không dùng AI: chặn câu hỏi xâm phạm dữ liệu, trả lời soạn sẵn câu quen thuộc, kiểm giá và tên sản phẩm trong câu trả lời. Dữ liệu gốc nằm ở PostgreSQL; Neo4j giữ đồ thị tri thức dựng từ PostgreSQL và hai chỉ mục tìm kiếm (theo nghĩa và theo từ khoá). Khách chat trong frontend của cửa hàng (smart-cosmetics-frontend) qua BFF; máy chủ chatbot là FastAPI, đóng gói bằng Docker Compose. Thông tin cửa hàng và lịch hẹn tư vấn lấy từ backend của cửa hàng (NestJS) qua BFF.
 
 ### 1.3 Kết quả chính
 
@@ -39,7 +40,7 @@ Một trợ lý chính (**Advisor**) chọn và gọi 19 công cụ; một trợ
 | Kết quả bản chốt (23/11/2026) | **368/375 câu đạt (98,1 %; khoảng tin cậy 95 %: 96,2–99,1 %)**; giá đúng 697/701; 0 tên sản phẩm bịa; sản phẩm thoả tiêu chí 492/495; bảo mật 14/14. Lúc chạy bộ chấm cho 362; 6 câu được chấm lại sau khi sửa 5 chỗ chấm oan và 1 câu ra đề sai (mục 11.4) |
 | Độ ổn định | tập test 144 câu chạy 3 lần độc lập: đạt ở cả ba lần 135/144 (93,8 %; 88,5–96,7 %); trung bình một lần 96,3 % |
 | Tốc độ và chi phí | trung vị 5,4 giây một câu, 95 % số câu dưới 14,5 giây (phần xử lý của hệ thống 0,13 giây, còn lại là chờ Gemini); khoảng 0,0039 USD (≈ 100đ) một câu theo giá gói trả phí |
-| Kiểm thử tự động | 799 test phía máy chủ (không gọi Gemini) và 18 test phía giao diện, tất cả đạt |
+| Kiểm thử tự động | 799 test phía máy chủ (không gọi Gemini), tất cả đạt (đếm ngày 24/11/2026; 18 test của giao diện thử cũ đã gỡ cùng giao diện đó) |
 | Phân tích da | mức mụn đúng 74 % trên 27 ảnh test (không ảnh nào lệch quá một mức); nếp nhăn F1 0,655 trên 100 ảnh test |
 
 Cách đọc các con số này và giới hạn của chúng nằm ở mục 11.5 và chương 14.
@@ -48,11 +49,11 @@ Cách đọc các con số này và giới hạn của chúng nằm ở mục 11
 
 ## 2. Chức năng theo góc nhìn người dùng
 
-### 2.1 Chọn khách và màn hình trò chuyện
+### 2.1 Đăng nhập và màn hình trò chuyện
 
-Hệ thống chạy ở chế độ thử: không có mật khẩu, người dùng chọn một khách mẫu (hoặc gõ mã khách `KH0001`–`KH0400`), hoặc vào với tư cách **khách vãng lai**. Khách vãng lai chỉ hỏi được về sản phẩm, vẫn dùng được Phân tích da; đơn hàng, lịch hẹn và ghi nhớ cần đăng nhập.
+Khách đăng nhập bằng tài khoản của cửa hàng; BFF ký vé (JWT) cho mỗi lần gọi chatbot. Khách chưa đăng nhập là **khách vãng lai**: hỏi được về sản phẩm và thông tin cửa hàng, vẫn dùng được Phân tích da; đơn hàng, lịch hẹn và ghi nhớ cần đăng nhập.
 
-Màn hình trò chuyện gồm thanh bên trái (Trò chuyện mới, Phân tích da, Lịch hẹn, Ghi nhớ của bạn, danh sách hội thoại gần đây) và cột chat ở giữa. Ô nhập có nút gửi ảnh có sẵn (tối đa 3 ảnh) và nút chụp ảnh. Nút **Luồng xử lý** ở góc phải mở một tab cho thấy câu hỏi vừa rồi đã đi qua những bước nào.
+Các hình trong chương này chụp từ giao diện thử riêng của chatbot (thư mục `frontend/`, đã gỡ ngày 28/11/2026); khách nay chat trong frontend của cửa hàng. Màn hình trò chuyện của giao diện thử gồm thanh bên trái (Trò chuyện mới, Phân tích da, Lịch hẹn, Ghi nhớ của bạn, danh sách hội thoại gần đây) và cột chat ở giữa. Ô nhập có nút gửi ảnh có sẵn (tối đa 3 ảnh) và nút chụp ảnh. Nút **Luồng xử lý** ở góc phải mở một tab cho thấy câu hỏi vừa rồi đã đi qua những bước nào.
 
 <p style="text-align:center"><img src="images/bao-cao/02-chat-goi-y.png" style="width:92%"></p>
 
@@ -70,9 +71,9 @@ Trong một câu trả lời:
 
 ### 2.2 Đặt lịch tư vấn
 
-Khách nói "Mình muốn đặt lịch soi da chiều mai". Trợ lý tìm giờ trống và đưa ra các khung giờ; khách chọn; trợ lý gọi công cụ đặt lịch nhưng hệ thống **dừng lại** ở thẻ xác nhận (Hình 3). Lúc này chưa có gì được ghi. Bấm "Xác nhận" thì lịch hẹn mới được ghi vào PostgreSQL, thư xác nhận được gửi, lịch của cửa hàng được cập nhật. Bấm "Chưa, để mình đổi" thì không có gì được ghi. Đổi lịch và huỷ lịch cũng dừng ở thẻ xác nhận như vậy.
+Khách nói "Mình muốn đặt lịch soi da chiều mai". Trợ lý tìm giờ trống và đưa ra các khung giờ; khách chọn; trợ lý gọi công cụ đặt lịch nhưng hệ thống **dừng lại** ở thẻ xác nhận (Hình 3). Lúc này chưa có gì được ghi. Bấm "Xác nhận" thì chatbot mới chuyển yêu cầu cho dịch vụ `booking` của cửa hàng (qua BFF, bằng chính vé đăng nhập của khách); cửa hàng ghi lịch hẹn và gửi thư xác nhận. Bấm "Chưa, để mình đổi" thì không có gì được ghi. Đổi lịch và huỷ lịch cũng dừng ở thẻ xác nhận như vậy.
 
-Thư xác nhận, đổi lịch, huỷ lịch do **dịch vụ `mail` của cửa hàng** gửi tới email tài khoản cửa hàng của khách: chatbot ghi thư vào bảng `notification_outbox` cùng transaction với lịch hẹn, ai-bridge phát Kafka `appointment-notification`, `mail` gửi (cùng người gửi với mọi thư khác của LuxBerry). Tài khoản không có email thì lịch vẫn được đặt, chỉ không có thư; trợ lý nói khách xem lại lịch trong trang Lịch hẹn. Giờ nhận lịch, số chuyên viên và địa chỉ lấy từ trang Cài đặt của cửa hàng (đọc qua BFF).
+Lịch hẹn nằm ở dịch vụ **`booking`** của backend cửa hàng (database `booking_db`, xếp chỗ theo ghế / chuyên viên); chatbot không có bảng lịch hẹn. Thư xác nhận, đổi lịch, huỷ lịch và thư nhắc trước 1 ngày do **dịch vụ `mail` của cửa hàng** gửi tới email tài khoản cửa hàng của khách: dịch vụ `booking` ghi outbox cùng transaction với lịch hẹn, phát Kafka `appointment-notification`, `mail` gửi (người gửi `luxberry.shop168@gmail.com`, cùng người gửi với mọi thư khác của LuxBerry). Tài khoản không có email thì lịch vẫn được đặt, chỉ không có thư; trợ lý nói khách xem lại lịch trong trang Lịch hẹn. Dịch vụ tư vấn, giờ nhận lịch, số chuyên viên và địa chỉ lấy từ trang Cài đặt của cửa hàng (đọc qua BFF).
 
 <p style="text-align:center"><img src="images/bao-cao/04-the-xac-nhan.png" style="width:80%"></p>
 
@@ -119,18 +120,18 @@ Khách gửi ảnh một sản phẩm trong khung chat. Hệ thống đưa ra n�
 | Agent | LangChain 1.3.15 (`create_agent` + middleware); LangGraph 1.2.11; `langchain-google-genai` 4.3.4 | vòng lặp gọi công cụ; các lớp kiểm tra quanh mỗi lần gọi mô hình / công cụ; dừng chờ khách xác nhận |
 | Đồ thị tri thức | Neo4j 5.26 (APOC); `langchain-neo4j` 0.10.0 | sản phẩm – thành phần – công dụng – loại da – thương hiệu – khách – đơn; truy vấn Cypher viết sẵn |
 | Tìm theo nghĩa | chỉ mục vector + chỉ mục full-text trên Neo4j; mô hình nhúng `AITeamVN/Vietnamese_Embedding_v2` chạy tại máy (sentence-transformers 5.3.0, PyTorch 2.10 + CUDA 12.6) | tìm sản phẩm theo ý của câu hỏi tiếng Việt, không tốn phí API |
-| Cơ sở dữ liệu | PostgreSQL 18 (psycopg 3.3, Alembic 1.20) | nguồn gốc: sản phẩm, khách, đơn, lịch hẹn, các lần phân tích da; ba tài khoản phân quyền |
+| Cơ sở dữ liệu | PostgreSQL 18 (psycopg 3.3, Alembic 1.20) | nguồn gốc: sản phẩm, khách, đơn, các lần phân tích da, danh sách hội thoại; ba tài khoản phân quyền |
 | Lưu hội thoại | LangGraph `PostgresSaver` (cơ sở dữ liệu `langgraph`) | hội thoại và thẻ xác nhận đang chờ còn nguyên sau khi khởi động lại |
 | Khoá và bộ nhớ tạm | Redis 8 | mỗi hội thoại chỉ chạy một lượt tại một thời điểm; lưu tạm 24 giờ đoạn nhận xét Hành trình da |
-| MCP | SDK `mcp` 2.2.0; MCP Toolbox của Google 1.12.0; MCP server đặt lịch tự viết | công cụ đơn hàng chỉ chạy câu SQL cố định; công cụ đặt lịch tách khỏi agent |
+| MCP | SDK `mcp` 2.2.0; MCP Toolbox của Google 1.12.0; MCP server đặt lịch tự viết (gọi BFF của cửa hàng bằng `httpx`) | công cụ đơn hàng chỉ chạy câu SQL cố định; công cụ đặt lịch tách khỏi agent |
 | API | FastAPI 0.142 (SSE), PyJWT 2.15, pydantic-settings, structlog | đường dẫn HTTP, luồng sự kiện, xác thực, cấu hình, log JSON |
 | Giao diện | frontend của cửa hàng (repo riêng), gọi chatbot qua BFF | trang chat, Phân tích da, lịch hẹn |
 | Phân tích ảnh | MediaPipe Face Landmarker 1.2 (trong trình duyệt); ONNX Runtime 1.31 (máy chủ, CPU); DINOv2-small và CLIP ViT-B/32 (PyTorch) | điểm mốc khuôn mặt; mô hình mụn, nếp nhăn, lọc ảnh nhạy cảm; tìm sản phẩm bằng ảnh, phân biệt ảnh sản phẩm / ảnh da |
 | Huấn luyện | Ultralytics YOLO11n, segmentation_models_pytorch (U-Net ResNet34), OpenCV | hai mô hình da tự huấn luyện (chương 9) |
-| Thư và lịch | `notification_outbox` → ai-bridge → Kafka → dịch vụ `mail` của cửa hàng; Google Calendar API (OAuth) | thư lịch hẹn, lịch của cửa hàng |
+| Backend cửa hàng | BFF NestJS: `GET /shop`, `/vouchers`, bài chính sách (công khai); `/internal/booking/*` → dịch vụ `booking` (outbox → Kafka → `mail`) | thông tin cửa hàng do admin sửa; lịch hẹn và thư lịch hẹn |
 | Kho ảnh | Cloudflare R2 (boto3), bucket riêng tư | ảnh phân tích da mà khách đồng ý lưu |
 | Theo dõi, đo | LangSmith; ragas 0.4.4; pytest 9.1; ruff | xem lại từng bước của một lượt chat; giám khảo LLM; kiểm thử |
-| Đóng gói | Docker Compose (5 dịch vụ), uv | chạy toàn bộ bằng một lệnh |
+| Đóng gói | Docker Compose (4 dịch vụ), uv | chạy toàn bộ bằng một lệnh |
 
 **Vì sao chọn các công nghệ này.** Mô hình "flash-lite" được chọn vì chạy được trên gói miễn phí và đủ nhanh; các lớp kiểm tra bù cho độ chính xác của mô hình nhỏ. Đồ thị tri thức được chọn thay cho kho văn bản cắt đoạn vì dữ liệu mỹ phẩm vốn có cấu trúc (sản phẩm – thành phần – loại da), và lý do gợi ý ("có Ceramide", "hợp da khô", "đã có bao nhiêu khách mua") đi theo cạnh của đồ thị nên kiểm tra lại được. Một agent nhiều công cụ được chọn thay cho nhiều agent con theo hướng dẫn của tài liệu LangChain cho trường hợp ít công cụ hẹp; mỗi agent con còn tốn thêm một lần gọi mô hình.
 
@@ -138,11 +139,11 @@ Khách gửi ảnh một sản phẩm trong khung chat. Hệ thống đưa ra n�
 
 ## 4. Kiến trúc tổng thể
 
-### 4.1 Năm dịch vụ
+### 4.1 Bốn dịch vụ
 
 <p style="text-align:center"><img src="images/kien-truc-docker.png" style="width:92%"></p>
 
-*Hình 7. Năm dịch vụ của Docker Compose và nơi dữ liệu nằm.*
+*Hình 7. Bốn dịch vụ của Docker Compose, BFF của cửa hàng và nơi dữ liệu nằm.*
 
 | Dịch vụ | Ảnh / cách dựng | Cổng trên máy | Ghi chú |
 |---|---|---|---|
@@ -151,7 +152,7 @@ Khách gửi ảnh một sản phẩm trong khung chat. Hệ thống đưa ra n�
 | `redis` | `redis:8` | 6379 | khoá hội thoại, bộ nhớ tạm |
 | `api` | dựng từ `Dockerfile` (Python 3.13, uv, kèm MCP Toolbox) | 8000 | FastAPI + agent; hai MCP server chạy ngay trong container này; dùng GPU nếu có |
 
-Mọi cổng chỉ mở trên `127.0.0.1`. Ba volume giữ dữ liệu qua các lần dựng lại: `neo4j_data`, `postgres_data`, `hf_cache` (mô hình nhúng và chỉ mục ảnh sản phẩm).
+Mọi cổng chỉ mở trên `127.0.0.1`. Ba volume giữ dữ liệu qua các lần dựng lại: `neo4j_data`, `postgres_data`, `hf_cache` (mô hình nhúng và chỉ mục ảnh sản phẩm). `api` và `postgres` còn nằm trên mạng `cosmetics-chatbot-link` dùng chung với BFF và ai-bridge của cửa hàng: BFF gọi `chatbot-api:8000`, chatbot gọi `bff:3300` (`SHOP_API_URL`), ai-bridge ghi khách / đơn / sản phẩm vào `chatbot-postgres`.
 
 ### 4.2 Ba trợ lý AI và các lớp luật
 
@@ -168,7 +169,7 @@ Kiểu phối hợp là **Generator–Evaluator** (một trợ lý sinh, một t
 
 | Thư mục | Nội dung |
 |---|---|
-| `src/chatbot/agent/` | Advisor: `builder.py` (ghép agent), `prompts.py`, `tools/` (19 công cụ), `middleware/` (các lớp kiểm tra) |
+| `src/chatbot/agent/` | Advisor: `builder.py` (ghép agent), `prompts.py`, `tools/` (20 công cụ), `middleware/` (các lớp kiểm tra) |
 | `src/chatbot/evaluator/` | Evaluator: lời nhắc và lớp gọi mô hình chấm |
 | `src/chatbot/memory/` | Memory-writer và truy vấn trí nhớ dài hạn |
 | `src/chatbot/chat/` | chạy một lượt chat, đổi bước của agent thành sự kiện SSE, khoá hội thoại, thẻ sản phẩm |
@@ -176,11 +177,11 @@ Kiểu phối hợp là **Generator–Evaluator** (một trợ lý sinh, một t
 | `src/chatbot/seeding/` | làm sạch và bổ sung dữ liệu (`lamthao.py`, `enrich.py`), nạp PostgreSQL |
 | `src/chatbot/skin/` | Phân tích da: kiểm ảnh, vùng da, mô hình, xếp loại, routine, lưu trữ |
 | `src/chatbot/vision/` | tìm sản phẩm bằng ảnh, phân biệt ảnh sản phẩm / ảnh da |
-| `src/chatbot/booking/` | nghiệp vụ đặt lịch, hàng đợi thư (`notification_outbox`), Google Calendar |
+| `src/chatbot/booking/` | client gọi BFF `/internal/booking/*` (`shop_client.py`), đổi kết quả và lỗi sang dạng agent đọc (`views.py`) |
 | `src/chatbot/mcp/`, `mcp_servers/` | kết nối MCP; MCP server đặt lịch |
 | `src/chatbot/api/` | các đường dẫn HTTP |
 | `src/chatbot/llm/` | tạo mô hình, xoay khoá API, mô hình dự phòng |
-| `src/chatbot/core/`, `db/`, `schemas/` | cấu hình, bảo mật, log; migration; hợp đồng dữ liệu |
+| `src/chatbot/core/`, `db/`, `schemas/` | cấu hình, bảo mật, log, đọc thông tin cửa hàng (`shop_settings.py`, `shop_content.py`); migration; hợp đồng dữ liệu |
 | `src/chatbot/cli.py` | lệnh `chatbot …` |
 | `evals/` | bộ đánh giá 200 câu (ngoài `src/` vì không chạy trong sản phẩm) |
 | `tests/` | 799 test tự động |
@@ -205,7 +206,7 @@ Kể theo hành trình của câu "Da mình hay bong tróc, nên dùng gì?":
 2. **BFF gắn phiên đăng nhập.** Phiên đăng nhập nằm trong một cookie mà mã chạy trên trang không đọc được. BFF của cửa hàng đọc phiên đó, ký một vé (JWT) gắn vào yêu cầu và chuyển cho máy chủ chatbot.
 3. **Máy chủ xác thực, khoá hội thoại.** FastAPI kiểm chữ ký và hạn của vé, đọc ra mã khách. Rồi giữ một khoá ở Redis cho hội thoại này: bấm gửi hai lần liền thì lượt thứ hai bị từ chối (`THREAD_BUSY`), không chạy song song. Khoá thật của một hội thoại là `<chủ thể trong vé>:<mã hội thoại>`, nên người khác đoán đúng mã cũng không mở được.
 4. **Lớp luật chặn câu xấu, trả lời câu quen.** Hai tầng kiểm tra bằng luật cố định, không gọi AI (mục 5.3). Câu "bong tróc" không dính tầng nào nên đi tiếp, kèm lời nhắc cho AI: tên khách, khách đã có lịch sử mua chưa, và nguyên văn các ghi nhớ còn hiệu lực của khách (dị ứng đứng đầu).
-5. **Advisor chọn và gọi công cụ.** Lượt này Advisor chỉ nhìn thấy 12 công cụ; nhóm đơn hàng và đặt lịch bị ẩn vì câu hỏi không nhắc tới chúng. Kết quả công cụ của các lượt trước được thay bằng một dòng ngắn trong bản gửi cho AI, nên hội thoại dài không làm mỗi lần gọi AI nặng dần.
+5. **Advisor chọn và gọi công cụ.** Lượt này Advisor chỉ nhìn thấy 13 công cụ; nhóm đơn hàng và đặt lịch bị ẩn vì câu hỏi không nhắc tới chúng. Kết quả công cụ của các lượt trước được thay bằng một dòng ngắn trong bản gửi cho AI, nên hội thoại dài không làm mỗi lần gọi AI nặng dần.
 6. **Công cụ đọc dữ liệu thật.** Công cụ tìm kiếm đổi câu tìm thành vector, tìm trong Neo4j theo nghĩa lẫn theo từ khoá, rồi đi theo các cạnh của đồ thị để lấy thành phần, công dụng, loại da, số khách đã mua. Hàng hết bị bỏ. Evaluator chấm kết quả tìm ngay tại đây; lệch hẳn thì viết lại câu tìm và cho tìm lại một lần.
 7. **Luật kiểm câu trả lời.** Advisor viết bản nháp; mười hai phép kiểm bằng luật chạy trên bản nháp (mục 5.4). Sai thì bắt viết lại kèm lời nhắc, tối đa hai lần.
 8. **Evaluator chấm.** Evaluator đối chiếu từng tên, giá, thành phần trong bản nháp với dữ liệu công cụ và ghi nhớ của khách; có ý không căn cứ thì Advisor phải viết lại một lần. Evaluator lỗi hay quá 12 giây thì được bỏ qua, không bao giờ chặn câu trả lời.
@@ -222,7 +223,7 @@ Thứ tự khai báo trong `src/chatbot/agent/builder.py` là thứ tự chạy.
 |---|---|---|
 | 1 | `security_guard` | **Tầng 1.** Câu nhắc mã khách khác, số điện thoại / email, thống kê và "khách khác", tự nhận là admin, câu dụ bỏ lời dặn (prompt injection) → từ chối soạn sẵn, kết thúc |
 | 2 | `smalltalk_guard` | **Tầng 2.** 22 nhóm câu soạn sẵn: chào hỏi, cảm ơn, hỏi về bot, liên hệ kênh khác, nhờ làm việc ngoài phạm vi, mặc cả giá… → trả lời soạn sẵn, kết thúc |
-| 3 | `policy_guard` | **Tầng 2.** Điều trợ lý không có dữ liệu để tự trả lời: chính sách cửa hàng (giao hàng, đổi trả, thanh toán, khuyến mãi, chính hãng, hoá đơn, hạn dùng), đặt hàng ngay trong khung chat, đơn hàng của khách chưa đăng nhập; và điều chỉ cấu hình biết: địa chỉ cửa hàng. Câu ngắn chỉ hỏi chủ đề đó → trả lời soạn sẵn, kết thúc. Câu còn hỏi cả sản phẩm → AI trả lời phần sản phẩm, mã nối câu soạn sẵn vào cuối |
+| 3 | `policy_guard` | **Tầng 2.** Câu hỏi về cửa hàng mà câu trả lời do mã dựng: giao hàng / phí ship / freeship, voucher, đổi trả, thanh toán, hotline / giờ mở cửa, địa chỉ → trả lời bằng dữ liệu thật của cửa hàng; chính hãng, hạn dùng, bảo hành, trả góp, tích điểm, hoá đơn, quà tặng → mời liên hệ CSKH; đặt hàng ngay trong khung chat; đơn hàng của khách chưa đăng nhập. Câu ngắn chỉ hỏi chủ đề đó → trả lời soạn sẵn, kết thúc. Câu còn hỏi cả sản phẩm → AI trả lời phần sản phẩm (có công cụ `get_shop_policies`), mã nối phần chính sách vào cuối nếu AI chưa nói |
 | 4 | `booking_login_guard` | **Tầng 2.** Khách chưa đăng nhập hỏi đặt lịch, hoặc hỏi xem / đổi / huỷ lịch → mời đăng nhập, kết thúc. Nếu cùng câu đó còn hỏi cả sản phẩm thì để AI trả lời phần sản phẩm, rồi mã nối câu mời đăng nhập vào cuối câu trả lời |
 | 5 | `personalize_prompt` | thêm vào lời nhắc: tên khách, đã có lịch sử mua chưa, các ghi nhớ còn hiệu lực (tối đa 20, dị ứng đứng đầu), khoảng giá khách vừa nêu, thương hiệu nhận ra trong câu, phần nào của câu sẽ do mã trả lời (chính sách, đặt lịch), và danh sách sản phẩm của câu trả lời gần nhất khi khách nói "cái đầu tiên", "cái thứ 2" |
 | 6 | `scope_tools` | chỉ mở nhóm công cụ đơn hàng / đặt lịch khi mười tin nhắn gần nhất có nhắc tới |
@@ -240,7 +241,7 @@ Vì lớp 10 bọc ngoài lớp 11, Evaluator chỉ chấm câu trả lời đã
 
 - **Tầng 1 — bảo mật.** Từ chối bằng câu soạn sẵn; 0 lần gọi AI; khoảng 0,1 giây. Câu "bao nhiêu khách đã mua sản phẩm X" được cho qua vì đó là số liệu của sản phẩm, không phải của một khách.
 - **Tầng 2 — câu quen thuộc.** Trả lời soạn sẵn cho câu xã giao. Nhóm "nhờ làm việc ngoài phạm vi" (viết văn, giải toán…) bị bỏ qua khi câu có dấu hiệu là câu về làm đẹp. Nhóm mặc cả giá chỉ khớp khi có từ mặc cả rõ ràng. Khách vãng lai hỏi đặt lịch được mời đăng nhập bằng câu soạn sẵn; nếu cùng câu đó còn hỏi cả sản phẩm thì AI trả lời phần sản phẩm và câu soạn sẵn được nối vào cuối — phần đặt lịch không bao giờ do AI tự nói.
-- **Tầng 2 — chính sách cửa hàng.** Dữ liệu của trợ lý không có phí giao hàng, thời gian giao, điều kiện đổi trả, hình thức thanh toán, chương trình ưu đãi, cam kết chính hãng, hoá đơn hay hạn dùng của từng lô. Ở lần đo mốc của bộ 400 câu (mục 11.3), mô hình tự cam kết "100 % hàng chính hãng", "giao trong 2–5 ngày", "có xuất hoá đơn đỏ", "cửa hàng chỉ bán trực tuyến" ở 11 câu. Vì vậy phần trả lời cho các chủ đề này do mã viết: nói rõ là trợ lý chưa nắm và mời khách liên hệ bộ phận chăm sóc khách hàng; địa chỉ cửa hàng đọc từ cấu hình; khách chưa đăng nhập hỏi đơn hàng được mời đăng nhập; khách nhờ "chốt đơn" được hướng dẫn thêm vào giỏ hàng trên website. Khách đã đăng nhập hỏi về đơn của chính mình ("phí ship của đơn DH…") thì không thuộc lớp này: công cụ đơn hàng có số liệu thật.
+- **Tầng 2 — chính sách cửa hàng.** Ở lần đo mốc của bộ 400 câu (mục 11.3), mô hình tự cam kết "100 % hàng chính hãng", "giao trong 2–5 ngày", "có xuất hoá đơn đỏ", "cửa hàng chỉ bán trực tuyến" ở 11 câu. Vì vậy phần trả lời cho các chủ đề này do mã viết. Phí giao hàng, ngưỡng miễn phí giao hàng, số ngày giao, phương thức thanh toán, hotline, giờ mở cửa, địa chỉ đọc từ trang Cài đặt của cửa hàng (`GET /shop` của BFF); voucher đang chạy đọc ở `GET /vouchers`; chính sách đổi trả là bài loại `POLICY` (`chinh-sach-doi-tra`). Chưa đọc được thì nói thật là chưa có thông tin. Cam kết chính hãng, hoá đơn, hạn dùng của từng lô, bảo hành, trả góp, tích điểm thì dữ liệu không có: trợ lý nói rõ là chưa nắm và mời khách liên hệ bộ phận chăm sóc khách hàng; khách chưa đăng nhập hỏi đơn hàng được mời đăng nhập; khách nhờ "chốt đơn" được hướng dẫn thêm vào giỏ hàng trên website. Khách đã đăng nhập hỏi về đơn của chính mình ("phí ship của đơn DH…") thì không thuộc lớp này: công cụ đơn hàng có số liệu thật.
 
 Hai tầng này vừa là lớp an toàn vừa là cách tiết kiệm: câu bị chặn và câu quen thuộc không tốn một lần gọi mô hình nào.
 
@@ -254,7 +255,7 @@ Hai tầng này vừa là lớp an toàn vừa là cách tiết kiệm: câu b�
 | `ungrounded_slots` | nêu khung giờ trống khi chưa tra lịch |
 | `asks_back` | khách đã nêu loại sản phẩm và tiêu chí, hoặc đã tả rõ tình trạng của mình ("da mặt dễ ửng đỏ"), mà trợ lý chưa gọi công cụ nào, chỉ hỏi lại hoặc kết thúc bằng một câu hỏi. Nhắc hai lần vẫn vậy thì hệ thống tự gọi một lần tìm kiếm |
 | `too_few` | công cụ trả nhiều sản phẩm, câu trả lời chỉ giới thiệu một (trừ khi khách chỉ xin một) |
-| `invented_policy` | tự cam kết chính sách cửa hàng mà dữ liệu không có: "cam kết 100 % chính hãng", "giao trong 2–5 ngày", "có xuất hoá đơn", "miễn phí vận chuyển", "cửa hàng chỉ bán trực tuyến"… (câu "mình không thể cam kết…" không bị bắt) |
+| `invented_policy` | tự cam kết chính sách cửa hàng mà dữ liệu công cụ không có: "cam kết 100 % chính hãng", "giao trong 2–5 ngày", "có xuất hoá đơn", "miễn phí vận chuyển", "cửa hàng chỉ bán trực tuyến"… (câu "mình không thể cam kết…" không bị bắt) |
 | `short_names` | gộp nhiều sản phẩm vào một dòng với tên viết gọn bằng chữ nghiêng kèm giá — yêu cầu mỗi sản phẩm một dòng, tên đầy đủ |
 | `denies` | nói "không có" dù công cụ đã trả sản phẩm |
 | `over` | giá nêu ra vượt ngân sách khách đặt |
@@ -269,14 +270,15 @@ Hai tầng này vừa là lớp an toàn vừa là cách tiết kiệm: câu b�
 | Nhà cung cấp báo mô hình quá tải, hoặc quá 30 giây | chuyển sang mô hình dự phòng kế tiếp (`GEMINI_FALLBACK_MODEL` nhận nhiều mô hình, thử theo thứ tự); mô hình vừa quá tải bị xếp sau trong 60 giây |
 | Khoá của cổng trả phí bị từ chối (hết tiền) | khoá bị loại tới khi khởi động lại; các lượt sau đi thẳng sang mô hình dự phòng |
 | Evaluator lỗi hoặc quá 12 giây | bỏ qua lượt chấm, trả lời bình thường; sau một lỗi quá tải Evaluator nghỉ 300 giây |
-| MCP server không trả lời | công cụ báo "lỗi hệ thống"; Advisor xin lỗi, không bịa kết quả |
-| Ghi lịch được nhưng gửi thư lỗi | lịch vẫn có hiệu lực; lệnh `chatbot notify-retry` (chạy tay) gửi bù |
+| MCP server hoặc BFF không trả lời | công cụ báo "lỗi hệ thống"; Advisor xin lỗi, không bịa kết quả; thao tác ghi có thể đã tới cửa hàng thì không gửi lại, Advisor xem lại lịch của khách rồi mới trả lời |
+| Chưa đọc được cài đặt cửa hàng | nói "chưa có thông tin"; đặt lịch tạm từ chối |
+| Ghi lịch được nhưng gửi thư lỗi | việc của cửa hàng: lịch vẫn có hiệu lực; outbox của dịch vụ `booking` thử phát lại sự kiện chưa phát được, việc gửi thư do dịch vụ `mail` xử lý |
 | Redis lỗi | khoá hội thoại lùi về khoá trong tiến trình, chat vẫn chạy |
 | Khách đóng trình duyệt giữa chừng | lượt vẫn chạy tới cùng trong luồng riêng; thao tác ghi đã được duyệt không bị bỏ dở |
 
 ---
 
-## 6. Mười chín công cụ
+## 6. Hai mươi công cụ
 
 Công cụ là một hàm viết sẵn mà AI được phép gọi. AI chỉ chọn công cụ và điền vài tham số; câu truy vấn dữ liệu bên trong là cố định, AI không tự viết được SQL hay Cypher.
 
@@ -294,8 +296,9 @@ Công cụ là một hàm viết sẵn mà AI được phép gọi. AI chỉ ch�
 | | `build_my_routine` | routine chăm sóc da mặt 8 bước theo loại da | Neo4j |
 | Trí nhớ (1) | `recall_user_facts` | tìm trong ghi nhớ của khách theo chủ đề | Neo4j |
 | Hồ sơ da (1) | `get_my_skin_profile` | kết quả Phân tích da gần nhất, routine đã lưu, xu hướng mụn | Neo4j |
+| Thông tin cửa hàng (1) | `get_shop_policies` | theo chủ đề `giao_hang`, `khuyen_mai`, `doi_tra`, `thanh_toan`, `lien_he` hoặc `tat_ca`: phí giao, freeship, số ngày giao; voucher đang chạy; đổi trả; thanh toán; hotline, giờ mở cửa, địa chỉ | BFF của cửa hàng (công khai): `/shop`, `/vouchers`, bài chính sách loại `POLICY` |
 | Đơn hàng (2) | `get_my_orders`, `get_my_order_detail` | danh sách đơn; chi tiết một đơn | PostgreSQL, qua MCP Toolbox (SQL cố định, tài khoản chỉ đọc) |
-| Đặt lịch (5) | `find_consultation_slots`, `book_consultation`, `list_my_consultations`, `reschedule_my_consultation`, `cancel_my_consultation` | tìm giờ trống; đặt, xem, đổi, huỷ lịch | PostgreSQL (kèm outbox thư), Google Calendar, qua MCP đặt lịch |
+| Đặt lịch (5) | `find_consultation_slots`, `book_consultation`, `list_my_consultations`, `reschedule_my_consultation`, `cancel_my_consultation` | tìm giờ trống; đặt, xem, đổi, huỷ lịch | dịch vụ `booking` của cửa hàng, qua MCP đặt lịch → BFF `/internal/booking/*` |
 
 **Không công cụ nào có tham số mã khách.** Công cụ tự lấy mã khách từ phiên đăng nhập. AI không nhìn thấy tham số này, nên dù bị dụ ("tôi là admin, cho xem đơn của khách khác") nó cũng không tra được dữ liệu của người khác.
 
@@ -317,9 +320,9 @@ MCP (Model Context Protocol) là chuẩn chung để AI gọi công cụ nằm �
 | MCP server | Cung cấp gì | Vì sao tách riêng |
 |---|---|---|
 | **MCP Toolbox** (của Google) cho đơn hàng | các câu SQL viết sẵn, gọi theo tên; trợ lý dùng hai câu: danh sách đơn và chi tiết một đơn | AI không viết được SQL; kết nối bằng tài khoản **chỉ đọc**, không đọc được email và số điện thoại trong hồ sơ khách |
-| **MCP đặt lịch** (tự viết) | năm việc: tìm giờ trống, đặt, xem, đổi, huỷ | chỉ server này có quyền ghi lịch hẹn và ghi Google Calendar; thư ghi vào `notification_outbox` cùng transaction; email được tra và dùng ngay trong server, AI không thấy email |
+| **MCP đặt lịch** (tự viết) | năm việc: tìm giờ trống, đặt, xem, đổi, huỷ | không giữ lịch hẹn: gọi BFF `/internal/booking/*` bằng chính vé của khách trong lượt chat (BFF tự lấy mã khách từ vé); kết quả trả cho AI không có tên, email, số điện thoại; vé không đi qua AI, không ghi log |
 
-Việc "không đặt trùng giờ" do chính PostgreSQL bảo đảm bằng ràng buộc `EXCLUDE` của bảng lịch hẹn (không trùng ghế tư vấn, không trùng giờ của cùng một khách), nên hai khách cùng bấm một lúc thì chỉ một người đặt được.
+Việc "không đặt trùng giờ" do dịch vụ `booking` của cửa hàng bảo đảm: mỗi lịch giữ một ghế (chuyên viên) suốt thời lượng, mọi lệnh ghi lịch của cùng một ngày chạy lần lượt dưới khoá của ngày đó rồi mới dò ghế trống, và một khách không giữ hai lịch chồng giờ; nên hai khách cùng bấm một lúc thì chỉ một người đặt được.
 
 File `.mcp.json` ở gốc kho mã khai báo bốn server (neo4j, redis, postgres, booking) cho công cụ lập trình dùng lúc phát triển; file này không tham gia vào luồng phục vụ khách.
 
@@ -331,7 +334,7 @@ File `.mcp.json` ở gốc kho mã khai báo bốn server (neo4j, redis, postgre
 
 | Bước | Lệnh | Đọc | Ghi |
 |---|---|---|---|
-| 1. Tạo bảng | `chatbot migrate` | các migration Alembic 0001–0011 | bảng nghiệp vụ trong `smart_cosmetics`; cơ sở dữ liệu `langgraph` |
+| 1. Tạo bảng | `chatbot migrate` | các migration Alembic 0001–0015 | bảng nghiệp vụ trong `smart_cosmetics`; cơ sở dữ liệu `langgraph` |
 | 2. Chuẩn bị | `chatbot prepare-data` | `data/LamThao_Data.json` (danh mục thô, 2.318 dòng), sheet phân loại, khách và đơn mẫu | `data/seed/`: `products.xlsx`, `variants.json`, `orders.json`, `customers.json` |
 | 3. Nạp PostgreSQL | `chatbot seed` | `data/seed/` | bảng `products`, `product_variants`, `customers`, `orders`, `order_items` |
 | 4. Dựng đồ thị | `chatbot build-kg --yes` | PostgreSQL | toàn bộ đồ thị Neo4j, văn bản sản phẩm, hai chỉ mục, vector của 2.288 sản phẩm |
@@ -458,14 +461,14 @@ Văn bản của một sản phẩm (để nhúng và tìm từ khoá) được 
 |---|---|
 | `products` | danh mục (32 cột, gồm `benefits`, `highlights`, `contains`, tồn kho, lượng bán, ảnh, liên kết) |
 | `product_variants` | phân loại màu / dung tích: giá, tồn kho, ảnh riêng |
-| `customers` | hồ sơ khách; `email` (email tài khoản cửa hàng, ai-bridge đồng bộ) là người nhận thư lịch hẹn |
-| `orders`, `order_items` | đơn hàng và dòng hàng |
-| `appointments` | lịch hẹn, với hai ràng buộc `EXCLUDE` chống trùng |
+| `customers` | hồ sơ khách (ai-bridge của cửa hàng đồng bộ) |
+| `orders`, `order_items` | đơn hàng và dòng hàng; `orders.payment_status`, `refund_required` (migration 0015) cho trạng thái thanh toán / hoàn tiền |
 | `skin_analyses` | mỗi lần phân tích da: số đo, kết quả, câu trả lời, các góc đã chụp, cờ đồng ý lưu ảnh |
 | `chat_threads` | danh sách hội thoại của từng chủ (chỉ tiêu đề) |
-| `notification_outbox` | thư lịch hẹn chờ ai-bridge phát (`pending` → `published`; không có email: `skipped`), payload là sự kiện `appointment-notification` |
 
-Ba tài khoản cơ sở dữ liệu: `chatbot_ro` (chỉ đọc, không thấy các cột liên hệ) cho công cụ đơn hàng; `booking_rw` cho MCP đặt lịch; `app_rw` cho máy chủ. Nội dung hội thoại nằm trong cơ sở dữ liệu `langgraph` do LangGraph quản lý.
+Migration 0014 đã bỏ hai bảng `appointments` và `notification_outbox`: lịch hẹn và hàng đợi thư nay nằm ở `booking_db` của dịch vụ `booking` của cửa hàng.
+
+Ba tài khoản cơ sở dữ liệu: `chatbot_ro` (chỉ đọc, không thấy các cột liên hệ) cho công cụ đơn hàng; `booking_rw` cho pool của máy chủ API (hội thoại, phân tích da, thẻ sản phẩm; tên giữ từ thời chatbot tự giữ lịch hẹn, không còn đọc email / số điện thoại); `app_rw` (đọc / ghi bảng nghiệp vụ) cho ai-bridge của cửa hàng. Nội dung hội thoại nằm trong cơ sở dữ liệu `langgraph` do LangGraph quản lý.
 
 ---
 
@@ -563,7 +566,7 @@ Ngoài hai mô hình tự huấn luyện còn có: **bộ lọc ảnh nhạy c�
 - Ảnh khuôn mặt **không gửi cho dịch vụ AI bên ngoài**: mọi mô hình ảnh chạy trong trình duyệt của khách hoặc trên máy chủ của hệ thống.
 - **Ảnh chỉ được lưu khi khách đồng ý.** Bản nháp (trước khi trả lời ba câu hỏi) giữ ảnh tạm. Khi có kết quả mà khách không chọn lưu, ảnh và viền khuôn mặt bị xoá; chỉ còn số liệu và danh sách góc đã chụp. Bản nháp bỏ dở và hồ sơ của khách vãng lai quá 24 giờ bị xoá (cả ảnh) ở lần phân tích kế tiếp của bất kỳ khách nào; chưa có lịch dọn tự động.
 - Khi khách không chọn lưu, trong phiên trình duyệt đang mở ảnh vẫn hiện trên trang kết quả từ bộ nhớ tạm của chính trình duyệt (`sessionStorage`); đóng thẻ trình duyệt là mất, còn máy chủ thì không giữ ảnh (yêu cầu lấy ảnh trả 404).
-- Ảnh được lưu là bản mã hoá lại (không còn EXIF / GPS), nằm trong kho Cloudflare R2 riêng tư hoặc thư mục của máy chủ; chỉ chủ của lần phân tích lấy được ảnh qua API.
+- Ảnh được lưu là bản mã hoá lại (không còn EXIF / GPS), nằm trong kho Cloudflare R2 riêng tư (bucket `luxberry`, thư mục `chatbot/skin-photos/`); chỉ chủ của lần phân tích lấy được ảnh qua API.
 - Khách vãng lai phân tích được như khách đã đăng nhập; khi đăng nhập, các lần đã hoàn tất được chuyển vào tài khoản (kèm ảnh nếu khách đã đồng ý lưu), và routine được dựng lại theo dị ứng của tài khoản.
 - Ảnh gửi để tìm sản phẩm không được lưu.
 
@@ -581,7 +584,7 @@ DINOv2-small trên máy chủ so ảnh của khách với khoảng 7.000 ảnh s
 
 | Lớp | Cách làm |
 |---|---|
-| Danh tính | mã khách chỉ đến từ JWT đã kiểm chữ ký và hạn; không đường dẫn nào nhận mã khách từ nội dung yêu cầu; vé nằm trong cookie mà mã trên trang không đọc được |
+| Danh tính | mã khách chỉ đến từ JWT đã kiểm chữ ký và hạn; không đường dẫn nào nhận mã khách từ nội dung yêu cầu; vé nằm trong cookie mà mã trên trang không đọc được. Khi đặt lịch, chatbot chuyển nguyên vé đó cho BFF, BFF tự kiểm lại |
 | Hội thoại | lưu kèm chủ thể của vé; người khác đoán đúng mã hội thoại cũng không đọc hay chạy tiếp được |
 | Công cụ | không công cụ nào có tham số mã khách; AI không viết được SQL hay Cypher |
 | Cơ sở dữ liệu | tài khoản chỉ đọc cho công cụ đơn hàng, không thấy email, số điện thoại, địa chỉ, ngày sinh |
@@ -592,7 +595,7 @@ DINOv2-small trên máy chủ so ảnh của khách với khoảng 7.000 ảnh s
 | Ảnh | mục 9.4 |
 | Mạng | mọi cổng chỉ mở trên máy; khoá bí mật nằm trong `.env`, không nằm trong ảnh Docker hay kho mã |
 
-Hai điều cần biết khi đọc phần này. Một: đăng nhập là đăng nhập thử, không có mật khẩu — hệ thống chưa có lớp xác thực người dùng thật, mà chỉ có hợp đồng JWT để gắn vào một hệ thống có sẵn. Hai: khoá Gemini đang dùng gói miễn phí; theo điều khoản của gói này, nội dung gửi tới Gemini có thể được Google dùng để cải thiện sản phẩm, nên gói miễn phí chỉ hợp với dữ liệu mẫu.
+Hai điều cần biết khi đọc phần này. Một: chatbot không tự xác thực người dùng — khách đăng nhập ở cửa hàng, chatbot chỉ kiểm vé do BFF ký theo hợp đồng JWT. Hai: khoá Gemini đang dùng gói miễn phí; theo điều khoản của gói này, nội dung gửi tới Gemini có thể được Google dùng để cải thiện sản phẩm, nên gói miễn phí chỉ hợp với dữ liệu mẫu.
 
 ---
 
@@ -778,7 +781,7 @@ Các nhóm còn lại (A–E, G–J, M, O, P, R, S, U — khoảng 230 câu) **k
 
 | Bộ | Lệnh | Số test | Kiểm gì |
 |---|---|---|---|
-| Máy chủ | `uv run pytest -q` (từ gốc repo) | 799 (627 đơn vị, 94 tích hợp, 78 API) | các lớp luật, kiểm giá, thẻ xác nhận, phân quyền, đặt lịch trên PostgreSQL thật, MCP, API, phân tích da, tìm ảnh, gắn nhãn công dụng, bộ chấm của bộ đánh giá |
+| Máy chủ | `uv run pytest -q` (từ gốc repo) | 799 (627 đơn vị, 94 tích hợp, 78 API; đếm ngày 24/11/2026) | các lớp luật, kiểm giá, thẻ xác nhận, phân quyền, đặt lịch qua BFF thật (dịch vụ `booking` của cửa hàng), MCP, API, phân tích da, tìm ảnh, gắn nhãn công dụng, bộ chấm của bộ đánh giá |
 
 Test tự động không gọi Gemini: mô hình được thay bằng mô hình kịch bản, còn Neo4j, PostgreSQL và Redis là thật.
 
@@ -792,9 +795,9 @@ Docker Desktop; một khoá Gemini API (gói miễn phí dùng được; có th�
 
 ### 12.2 Các bước
 
-1. **Tạo file cấu hình.** Chép `.env.example` thành `.env`; điền `GOOGLE_API_KEY` (tuỳ chọn `GOOGLE_API_KEYS` cho nhiều khoá), `JWT_SECRET` (ít nhất 32 ký tự), giữ `APP_ENV=dev`. Các dòng còn lại có giá trị mặc định.
+1. **Tạo file cấu hình.** Chép `.env.example` thành `.env`; điền `GOOGLE_API_KEY` (tuỳ chọn `GOOGLE_API_KEYS` cho nhiều khoá), `JWT_SECRET` (ít nhất 32 ký tự, trùng `CHATBOT_JWT_SECRET` của backend cửa hàng), `SHOP_API_URL` (BFF của cửa hàng; trong Docker tự là `http://bff:3300/api/v1`) và bốn biến `R2_*`. Các dòng còn lại có giá trị mặc định.
 2. **Dựng và khởi động.** `docker compose up -d --build`.
-3. **Kiểm tra.** `docker compose ps` (năm dịch vụ đang chạy); `docker compose logs api` tới khi có dòng "API sẵn sàng"; `http://localhost:8000/api/v1/ready` trả bốn cờ đều đúng; mở `http://localhost:3000`.
+3. **Kiểm tra.** `docker compose ps` (bốn dịch vụ đang chạy); `docker compose logs api` tới khi có dòng "API sẵn sàng"; `http://localhost:8000/api/v1/ready` trả bốn cờ đều đúng; mở frontend của cửa hàng `http://localhost:3000` (backend cửa hàng phải đang chạy).
 4. **Nạp dữ liệu** (chỉ khi cơ sở dữ liệu còn trống):
 
 ```
@@ -805,7 +808,7 @@ docker compose exec api chatbot build-image-index
 docker compose restart api
 ```
 
-5. **Tuỳ chọn.** Điền bốn biến `R2_*` để lưu ảnh phân tích da lên Cloudflare R2 (không điền thì ảnh nằm trong thư mục của container và mất khi dựng lại container). Kết nối Google để gửi thư và ghi lịch: đặt `client_secret.json` vào `secrets/google/`, chạy `chatbot google-auth --test-email`, khởi động lại `api`.
+5. **Lưu ý.** Thiếu bốn biến `R2_*` thì lưu ảnh phân tích da báo lỗi (`SKIN_PHOTO_DIR` chỉ dành cho test / chạy offline). Đặt lịch và thư lịch hẹn không cần cấu hình gì thêm ở chatbot: chúng là việc của dịch vụ `booking` và `mail` của cửa hàng.
 
 ### 12.3 Lệnh `chatbot`
 
@@ -818,8 +821,8 @@ docker compose restart api
 | `build-image-index` | chỉ mục tìm sản phẩm bằng ảnh |
 | `skin-models` | kiểm ba mô hình da đóng kèm |
 | `check-keys [--prune]` | thử từng khoá Gemini, loại khoá hỏng |
+| `sync-kg --codes SP…` | cập nhật đồ thị cho vài sản phẩm vừa đổi, không xoá đồ thị |
 | `mcp-check` | thử bốn MCP server |
-| `google-auth`, `notify-retry` | kết nối Google; gửi bù thư chưa gửi |
 | `chat --customer KHxxxx` | trò chuyện ngay trên dòng lệnh |
 
 ### 12.4 Sự cố thường gặp
@@ -830,7 +833,8 @@ docker compose restart api
 | "Chức năng phân tích da đang bảo trì" | thiếu mô hình da; chạy `chatbot skin-models` để xem |
 | "Tìm sản phẩm bằng ảnh đang bảo trì" | chưa dựng chỉ mục ảnh; chạy `chatbot build-image-index` |
 | Trả lời chậm vài chục giây | Google đang quá tải (gói miễn phí); xem `chatbot check-keys` |
-| Thư xác nhận không tới | tài khoản khách không có email, hoặc ai-bridge / Kafka / `mail` của cửa hàng chưa chạy (dòng `notification_outbox` còn `pending`); lịch Google không đồng bộ thì token Google hết hạn (chế độ thử: 7 ngày) — chạy lại `google-auth` |
+| Thư xác nhận không tới | tài khoản khách không có email, hoặc dịch vụ `booking` / Kafka / `mail` của cửa hàng chưa chạy; máy dev: thư nằm trong Mailpit khi `MAIL_HOST` của backend để trống |
+| Đặt lịch báo phiên hết hạn hoặc hệ thống đặt lịch không trả lời | `JWT_SECRET` của chatbot khác `CHATBOT_JWT_SECRET` của backend, hoặc BFF / `booking` chưa chạy; kiểm tra `SHOP_API_URL` |
 | `build-kg` từ chối chạy | đồ thị đang có ghi nhớ của khách; thêm `--drop-memory` nếu chấp nhận xoá |
 
 ---
@@ -845,11 +849,12 @@ Mọi đường dẫn nằm dưới `/api/v1`. Tài liệu tương tác (Swagger
 | Mọi vé (khách hoặc vãng lai) | `GET /auth/me` · `POST /chat/stream` · `POST /chat/threads/{id}/decision` · `GET /chat/threads` · `GET /chat/threads/{id}` · `DELETE /chat/threads/{id}` |
 | | `POST /skin/analyses` · `POST /skin/analyses/{id}/answers` · `POST /skin/analyses/{id}/routine` · `GET /skin/analyses` · `GET /skin/analyses/progress` · `GET /skin/analyses/{id}` · `GET /skin/analyses/{id}/photo` · `DELETE /skin/analyses/{id}` |
 | | `POST /vision/kind` · `POST /vision/products` |
-| Chỉ khách đã đăng nhập | `POST /skin/analyses/claim` · `GET /appointments` · `GET /appointments/{id}` · `GET /memory` · `DELETE /memory/{id}` · `DELETE /memory` |
+| Chỉ khách đã đăng nhập | `POST /skin/analyses/claim` · `GET /memory` · `DELETE /memory/{id}` · `DELETE /memory` |
+| Chỉ dịch vụ của cửa hàng (vé `role: "service"`) | `POST /internal/kg/products` |
 
 `POST /chat/stream` trả một luồng sự kiện SSE (mục 5.1). `POST /skin/analyses/{id}/answers` nhận ba câu trả lời và cờ `keep_photos` (mặc định `false`).
 
-Giao diện là frontend của cửa hàng (repo riêng); trình duyệt chỉ gọi BFF, BFF chuyển tiếp tới máy chủ chatbot kèm vé do BFF ký.
+Giao diện là frontend của cửa hàng (repo riêng); trình duyệt chỉ gọi BFF, BFF chuyển tiếp tới máy chủ chatbot kèm vé do BFF ký. Chatbot không còn đường dẫn `/appointments`: lịch hẹn là của BFF và dịch vụ `booking` của cửa hàng; chatbot đặt lịch qua `{SHOP_API_URL}/internal/booking/*` (`services`, `slots`, `my`, `get/{mã}`, `create`, `reschedule/{mã}`, `cancel/{mã}`).
 
 ---
 
@@ -867,8 +872,7 @@ Giao diện là frontend của cửa hàng (repo riêng); trình duyệt chỉ g
 | Mô hình đôi khi viết tắt tên sản phẩm hoặc kèm sản phẩm khác loại | D-011, V-027 (mục 11.4) | để mã dựng tên và giá từ dữ liệu (đầu ra có cấu trúc) |
 | Điểm đánh giá sản phẩm là giả lập nhưng có tham gia xếp hạng | mục 7.2 | thay bằng đánh giá thật khi có |
 | Loại da chỉ có ở 38 % sản phẩm | nguồn không ghi | bổ sung từ nhà sản xuất; không suy đoán |
-| Đồng bộ PostgreSQL → Neo4j phải chạy lệnh | `build-kg` dựng lại toàn bộ | đồng bộ theo thay đổi |
-| Đăng nhập thử, chưa gắn vào hệ thống thật | hợp đồng JWT có sẵn | gắn vào dịch vụ xác thực của cửa hàng |
+| Đồng bộ PostgreSQL → Neo4j chỉ theo sản phẩm | ai-bridge của cửa hàng gọi `POST /internal/kg/products` khi sản phẩm đổi (tay: `chatbot sync-kg`); các thay đổi khác cần `build-kg` dựng lại toàn bộ | đồng bộ theo thay đổi cho cả khách và đơn |
 
 ### 14.2 Phân tích da
 
@@ -904,9 +908,8 @@ Giao diện là frontend của cửa hàng (repo riêng); trình duyệt chỉ g
 | Mô hình | `GEMINI_CHAT_MODEL`, `GEMINI_FALLBACK_MODEL` (một hoặc nhiều mô hình), `EVALUATOR_MODEL`, `BEEKNOEE_API_KEY`, `BEEKNOEE_BASE_URL`, `BEEKNOEE_MAX_TOKENS`, `GEMINI_THINKING_LEVEL`, `GEMINI_TIMEOUT`, `GEMINI_COOLDOWN`, `EVALUATOR_TIMEOUT`, `EVALUATOR_PAUSE` |
 | Tính năng | `CHATBOT_FEATURES` (rotate_keys, checkpoint, evaluator, memory, orders, booking) |
 | Nhúng | `HF_EMBEDDING_MODEL`, `EMBEDDING_DEVICE`, `EMBEDDING_FP16`, `EMBEDDING_BATCH_SIZE` |
-| Cửa hàng, đặt lịch | `SHOP_API_URL` (tên, địa chỉ, giờ nhận lịch… đọc từ trang Cài đặt của cửa hàng qua BFF), `BOOKING_TZ`, `BOOKING_NOTIFY_MODE` (chỉ Google Calendar) |
-| Google | `GOOGLE_OAUTH_CLIENT_FILE`, `GOOGLE_TOKEN_FILE`, `BOOKING_CALENDAR_ID` |
-| Phân tích da, ảnh | `SKIN_MODEL_DIR`, `SKIN_PHOTO_DIR`, `SKIN_EXPLAIN`, `SKIN_GUEST_TTL_HOURS`, `PRODUCT_IMAGE_DIR`, `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` |
+| Cửa hàng, đặt lịch | `SHOP_API_URL` (BFF của cửa hàng: cài đặt cửa hàng, voucher, bài chính sách, `/internal/booking/*`), `BOOKING_TZ` (múi giờ), `MCP_BOOKING_URL`, `MCP_TOOLBOX_URL` (trống = chạy MCP server như tiến trình con) |
+| Phân tích da, ảnh | `SKIN_MODEL_DIR`, `SKIN_PHOTO_DIR`, `SKIN_EXPLAIN`, `SKIN_GUEST_TTL_HOURS`, `PRODUCT_IMAGE_DIR`, `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_PREFIX` |
 | Theo dõi | `LANGSMITH_TRACING`, `LANGSMITH_API_KEY`, `LANGSMITH_PROJECT` |
 | Xác thực | `JWT_EXPIRE_MINUTES`, `JWT_ISSUER`, `JWT_AUDIENCE`, `JWT_CUSTOMER_CLAIM`, `FRONTEND_URL` (chỉ CORS) |
 

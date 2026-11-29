@@ -34,7 +34,7 @@ services:
       interval: 10s
       retries: 20
 
-  # Dữ liệu nghiệp vụ (sản phẩm, khách, đơn hàng, lịch hẹn) + hội thoại của LangGraph
+  # Dữ liệu nghiệp vụ (sản phẩm, khách, đơn hàng, phân tích da) + hội thoại của LangGraph; lịch hẹn nằm ở dịch vụ booking của cửa hàng
   postgres:
     container_name: cosmetics-chatbot-postgres
     restart: unless-stopped
@@ -70,7 +70,8 @@ services:
       interval: 10s
       retries: 20
 
-  # Backend FastAPI + agent; hai MCP server (đơn hàng, đặt lịch) chạy ngay trong container này.
+  # Backend FastAPI + agent; hai MCP server (đơn hàng, đặt lịch) chạy ngay trong container này. MCP đặt lịch gọi BFF
+  # /internal/booking/* của cửa hàng (SHOP_API_URL) bằng token khách.
   # Swagger: http://localhost:8000/docs
   api:
     container_name: cosmetics-chatbot-api
@@ -88,7 +89,7 @@ services:
       BOOKING_PG_URI: postgresql://booking_rw:${BOOKING_PG_PASSWORD:-booking_12345678}@postgres:5432/smart_cosmetics
       LANGGRAPH_PG_URI: postgresql://admin:${POSTGRES_PASSWORD:-12345678}@postgres:5432/langgraph
       REDIS_URL: redis://:${REDIS_PASSWORD:-12345678}@redis:6379/0
-      # Cài đặt cửa hàng (tên, địa chỉ, giờ nhận lịch…) đọc từ BFF qua mạng cosmetics-chatbot-link
+      # BFF của cửa hàng qua mạng cosmetics-chatbot-link: cài đặt cửa hàng, voucher, chính sách đổi trả, đặt lịch /internal/booking/*
       SHOP_API_URL: http://bff:3300/api/v1
       PRODUCT_IMAGE_DIR: /models/product_images      # `docker compose exec api chatbot build-image-index` dựng chỉ mục vào volume này
       SKIN_MODEL_DIR: /models/skin                    # tuỳ chọn: model da đặt ở đây được dùng thay bản đi kèm trong image
@@ -97,7 +98,6 @@ services:
       - "127.0.0.1:8000:8000"
     volumes:
       - hf_cache:/models                            # model embedding (~2,2 GB), tải một lần
-      - ./secrets:/app/secrets                      # token Google để đồng bộ lịch hẹn lên Google Calendar
     gpus: all                                       # máy không có GPU NVIDIA thì xoá dòng này
     depends_on:
       neo4j:
@@ -108,7 +108,7 @@ services:
         condition: service_healthy
     networks:
       default: {}
-      # BFF của cửa hàng gọi API qua tên chatbot-api:8000; API đọc cài đặt cửa hàng ở bff:3300. Trình duyệt không gọi thẳng API này.
+      # BFF của cửa hàng gọi API qua tên chatbot-api:8000; API gọi BFF ở bff:3300 (cài đặt cửa hàng, đặt lịch). Trình duyệt không gọi thẳng API này.
       shop-link:
         aliases: [chatbot-api]
 

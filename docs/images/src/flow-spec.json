@@ -10,7 +10,7 @@
     "một tin nhắn đi qua những đâu?"
    ],
    "title_b": "Một tin nhắn đi qua chatbot LuxBerry như thế nào",
-   "facts": "10 bước · 3 trợ lý AI · 19 công cụ",
+   "facts": "10 bước · 3 trợ lý AI · 20 công cụ",
    "group": {
     "rect": [
      520,
@@ -40,7 +40,7 @@
      "w": 180,
      "h": 110,
      "name": "Trang chat",
-     "sub": "Next.js · gắn\nphiên đăng nhập"
+     "sub": "BFF cửa hàng\ngắn phiên"
     },
     "api": {
      "x": 470,
@@ -80,7 +80,7 @@
      "w": 290,
      "h": 104,
      "name": "Sản phẩm và gợi ý",
-     "sub": "routine · hồ sơ da · trí nhớ\n12 công cụ"
+     "sub": "routine · hồ sơ da · trí nhớ\nthông tin cửa hàng · 13 công cụ"
     },
     "t_don": {
      "x": 860,
@@ -96,7 +96,7 @@
      "w": 250,
      "h": 116,
      "name": "Đặt lịch",
-     "sub": "5 công cụ · chờ khách\nbấm Xác nhận · thêm vào\nlịch Apple hoặc Google"
+     "sub": "5 công cụ · chờ khách\nbấm Xác nhận\nqua backend cửa hàng"
     },
     "evaluator": {
      "x": 1345,
@@ -128,7 +128,7 @@
      "w": 250,
      "h": 104,
      "name": "MCP đặt lịch",
-     "sub": "PostgreSQL · Gmail\nlịch Google cửa hàng"
+     "sub": "gọi BFF cửa hàng\nghi lịch, gửi thư"
     },
     "memory": {
      "x": 110,

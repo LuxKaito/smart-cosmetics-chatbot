@@ -46,12 +46,12 @@
 </head>
 <body>
 <div class="page">
-  <h1>Chatbot LuxBerry Beauty — năm service trong Docker</h1>
+  <h1>Chatbot LuxBerry Beauty — bốn service trong Docker</h1>
   <p class="sub">Một lệnh <code>docker compose up -d --build</code> dựng và chạy tất cả. Mọi cổng chỉ mở trên <code>127.0.0.1</code> của máy đang chạy.</p>
 
   <div class="outside">
-    <div class="box rose"><span class="tag">Người dùng</span><h3>Trình duyệt → http://localhost:3000</h3><p>Giao diện: chọn khách, chat, Phân tích da, xem lịch hẹn.</p></div>
-    <div class="box grey"><span class="tag">Dịch vụ ngoài</span><h3>Gemini · Gmail · Google Calendar · LangSmith</h3><p>Container <b>api</b> gọi qua Internet.</p></div>
+    <div class="box rose"><span class="tag">Người dùng</span><h3>Trình duyệt → frontend cửa hàng (localhost:3000)</h3><p>Khách đăng nhập tài khoản cửa hàng: chat, Phân tích da, lịch hẹn.</p></div>
+    <div class="box grey"><span class="tag">Dịch vụ ngoài</span><h3>Gemini · LangSmith · Cloudflare R2</h3><p>Container <b>api</b> gọi qua Internet.</p></div>
   </div>
   <div class="down">▼</div>
 
@@ -60,11 +60,11 @@
 
     <div class="lane">Ứng dụng</div>
     <div class="tier t2">
-      <div class="box blue"><span class="tag">web · cổng 3000</span><h3>Next.js 16</h3><p>Giữ token trong cookie httpOnly, chuyển tiếp mọi yêu cầu và luồng SSE sang <code>http://api:8000</code>.</p></div>
+      <div class="box blue"><span class="tag">không thuộc compose này · compose của backend cửa hàng</span><h3>BFF NestJS (bff:3300)</h3><p>Ký vé JWT, chuyển tiếp chat và luồng SSE sang <code>chatbot-api:8000</code>. Chatbot đọc ở đây cài đặt cửa hàng (<code>/shop</code>), voucher, chính sách đổi trả và đặt lịch qua <code>/internal/booking/*</code> (dịch vụ <b>booking</b>, thư do <b>mail</b> gửi).</p></div>
       <div class="box plum"><span class="tag">api · cổng 8000 · dùng GPU nếu có</span><h3>FastAPI + agent LangChain / LangGraph</h3><p>Xác thực JWT, chạy agent, stream câu trả lời, nạp model embedding tiếng Việt, chạy các mô hình ảnh (da, tìm sản phẩm). Hai MCP server của agent chạy ngay trong container này như tiến trình con:</p>
         <div class="inner">
           <div class="box blue"><h3>MCP Toolbox (Google)</h3><p>6 câu SQL cố định đọc đơn hàng, tài khoản <code>chatbot_ro</code> chỉ đọc.</p></div>
-          <div class="box green"><h3>MCP server đặt lịch</h3><p>Tìm giờ trống, đặt, xem, đổi, huỷ; gửi thư và đồng bộ lịch Google.</p></div>
+          <div class="box green"><h3>MCP server đặt lịch</h3><p>Tìm giờ trống, đặt, xem, đổi, huỷ: gọi BFF <code>/internal/booking/*</code> bằng token khách.</p></div>
         </div>
       </div>
     </div>
@@ -72,12 +72,12 @@
     <div class="lane">Kho dữ liệu</div>
     <div class="tier t3">
       <div class="box teal"><span class="tag">neo4j · 7474 / 7687</span><h3>Neo4j 5.26</h3><p>Knowledge graph sản phẩm – thành phần – công dụng – khách; vector + full-text index; trí nhớ dài hạn của khách.</p></div>
-      <div class="box teal"><span class="tag">postgres · 5433</span><h3>PostgreSQL 18</h3><p>Nguồn dữ liệu gốc: sản phẩm, khách, đơn hàng, lịch hẹn. Database <code>langgraph</code> lưu hội thoại và thẻ xác nhận đang chờ.</p></div>
+      <div class="box teal"><span class="tag">postgres · 5433</span><h3>PostgreSQL 18</h3><p>Nguồn dữ liệu gốc: sản phẩm, khách, đơn hàng, phân tích da (ai-bridge của cửa hàng ghi khách, đơn, sản phẩm). Database <code>langgraph</code> lưu hội thoại và thẻ xác nhận đang chờ.</p></div>
       <div class="box teal"><span class="tag">redis · 6379</span><h3>Redis 8</h3><p>Khoá “mỗi hội thoại chỉ chạy một lượt”. Không lưu dữ liệu gốc.</p></div>
     </div>
   </div>
 
-  <div class="legend box"><h3>Dữ liệu nằm ở đâu</h3><p>Volume <code>neo4j_data</code>, <code>postgres_data</code> (dữ liệu còn nguyên khi dừng / dựng lại container) và <code>hf_cache</code> (model embedding ~2,2 GB tải một lần, chỉ mục ảnh sản phẩm). Ảnh phân tích da khách đồng ý lưu nằm ở kho Cloudflare R2 riêng tư. Thư mục <code>secrets</code> của máy thật được gắn vào <b>api</b> để dùng token Google.</p></div>
+  <div class="legend box"><h3>Dữ liệu nằm ở đâu</h3><p>Volume <code>neo4j_data</code>, <code>postgres_data</code> (dữ liệu còn nguyên khi dừng / dựng lại container) và <code>hf_cache</code> (model embedding ~2,2 GB tải một lần, chỉ mục ảnh sản phẩm). Ảnh phân tích da khách đồng ý lưu nằm ở kho Cloudflare R2 riêng tư (bucket <code>luxberry</code>, thư mục <code>chatbot/skin-photos/</code>). Lịch hẹn nằm ở <code>booking_db</code> của cửa hàng, không ở đây.</p></div>
 </div>
 </body>
 </html>

@@ -1,14 +1,14 @@
 # Hệ thống chạy như thế nào — LuxBerry Beauty
 
 > Đọc khoảng 15 phút để hiểu: một tin nhắn đi qua những đâu, trợ lý lấy dữ liệu ở đâu, MCP để làm gì, Phân tích da hoạt động và được huấn luyện ra sao.
-> Mọi điều viết ở đây đã đối chiếu với mã nguồn ngày 23/11/2026. Ảnh màn hình chụp ngày 19/11/2026; chỗ nào giao diện đã đổi thì chú thích ghi rõ.
+> Mọi điều viết ở đây đã đối chiếu với mã nguồn ngày 23/11/2026; phần đặt lịch và thông tin cửa hàng cập nhật ngày 29/11/2026. Ảnh màn hình chụp ngày 19/11/2026 từ giao diện thử cũ của chatbot (đã gỡ; khách nay chat trong frontend của cửa hàng); chỗ nào đã đổi thì chú thích ghi rõ.
 > Ảnh màn hình chụp từ hệ thống đang chạy, đăng nhập bằng khách mẫu KH0007 (riêng màn hình quét và trang kết quả da chụp ở chế độ khách chưa đăng nhập); khuôn mặt trong ảnh đã được làm mờ.
 
 ---
 
 ## 1. Hệ thống này là gì
 
-LuxBerry Beauty là trợ lý của một cửa hàng mỹ phẩm. Nó làm bốn việc: **tư vấn sản phẩm** theo lịch sử mua của từng khách, **tra đơn hàng**, **đặt lịch tư vấn tại cửa hàng**, và **Phân tích da** từ ảnh khuôn mặt rồi gợi ý routine (các bước chăm sóc da sáng, tối, hằng tuần). Trong khung chat, khách còn gửi được ảnh một sản phẩm để tìm món giống nhất trong kho.
+LuxBerry Beauty là trợ lý của một cửa hàng mỹ phẩm. Nó làm bốn việc: **tư vấn sản phẩm** theo lịch sử mua của từng khách, **tra đơn hàng**, **đặt lịch tư vấn tại cửa hàng**, và **Phân tích da** từ ảnh khuôn mặt rồi gợi ý routine (các bước chăm sóc da sáng, tối, hằng tuần). Nó cũng trả lời phí giao hàng, voucher, đổi trả, thanh toán, giờ mở cửa bằng dữ liệu thật của cửa hàng. Trong khung chat, khách còn gửi được ảnh một sản phẩm để tìm món giống nhất trong kho.
 
 Nguyên tắc xuyên suốt: **AI không được tự nhớ ra tên hay giá sản phẩm.** Mỗi con số trong câu trả lời phải đến từ dữ liệu của cửa hàng, do một công cụ đọc ra. Phần còn lại của tài liệu giải thích cách hệ thống giữ nguyên tắc đó.
 
@@ -21,12 +21,12 @@ Nguyên tắc xuyên suốt: **AI không được tự nhớ ra tên hay giá s�
 | Gemini | mô hình ngôn ngữ của Google. `gemini-3.5-flash-lite` cho Advisor và Memory-writer; `gemini-3.1-flash-lite` cho Evaluator và làm mô hình dự phòng. Gemini cũng viết lời giải thích kết quả da, từ con số chứ không từ ảnh |
 | Neo4j | **knowledge graph** (đồ thị tri thức): sản phẩm nối với thành phần, công dụng, loại da, thương hiệu, khách, đơn. Có sẵn tìm kiếm theo nghĩa và theo từ khoá. Cũng giữ trí nhớ dài hạn về khách |
 | Mô hình nhúng tiếng Việt | đổi một câu thành dãy số (vector) để tìm theo nghĩa. Chạy ngay trên máy, không tốn phí API |
-| PostgreSQL, Alembic | cơ sở dữ liệu gốc: sản phẩm, khách, đơn hàng, lịch hẹn, các lần phân tích da, hội thoại. Alembic là công cụ tạo và cập nhật bảng |
+| PostgreSQL, Alembic | cơ sở dữ liệu gốc: sản phẩm, khách, đơn hàng, các lần phân tích da, hội thoại. Alembic là công cụ tạo và cập nhật bảng. Lịch hẹn không nằm ở đây mà ở dịch vụ `booking` của cửa hàng |
 | Redis | khoá "mỗi hội thoại chỉ chạy một lượt"; bộ nhớ tạm cho nhận xét Hành trình da |
 | MCP | chuẩn kết nối AI với công cụ bên ngoài. Hệ thống dùng hai MCP server: đơn hàng và đặt lịch (mục 5) |
 | MediaPipe, ONNX Runtime | MediaPipe Face Landmarker tìm 478 điểm mốc trên khuôn mặt, ngay trong trình duyệt của khách. ONNX Runtime chạy ba mô hình ảnh trên CPU của máy chủ: mụn, nếp nhăn (tự huấn luyện) và bộ lọc ảnh nhạy cảm (có sẵn). DINOv2 và CLIP (PyTorch) dùng cho tìm sản phẩm bằng ảnh |
 | PyTorch, Ultralytics YOLO, segmentation_models_pytorch, OpenCV | huấn luyện hai mô hình da (mục 6). PyTorch còn chạy mô hình nhúng tiếng Việt |
-| Outbox + dịch vụ mail của cửa hàng, Google Calendar API | thư lịch hẹn (chatbot ghi `notification_outbox`, ai-bridge phát Kafka, `mail` gửi), lịch của cửa hàng |
+| BFF của cửa hàng (`SHOP_API_URL`) | nguồn của thông tin cửa hàng (trang Cài đặt: phí ship, freeship, thanh toán, giờ nhận lịch, dịch vụ tư vấn; voucher; bài chính sách đổi trả) và cửa vào `/internal/booking/*` để đặt lịch. Lịch hẹn do dịch vụ `booking` của cửa hàng giữ; thư lịch hẹn do dịch vụ `mail` của cửa hàng gửi |
 | Docker Compose, pytest, LangSmith | đóng gói bốn phần chạy cùng nhau (api, neo4j, postgres, redis); kiểm thử tự động; xem lại từng bước của một lượt chat |
 
 ---
@@ -42,8 +42,8 @@ Mười bước dưới đây đánh số đúng như Hình 1, kể theo hành t
 1. **Khách gửi câu hỏi.** Trình duyệt gửi câu hỏi kèm mã hội thoại tới BFF của cửa hàng, rồi chờ đọc luồng sự kiện trả về.
 2. **Trang chat gắn phiên đăng nhập.** Phiên đăng nhập nằm trong một cookie mà mã chạy trên trang không đọc được. BFF của cửa hàng đọc phiên đó, ký một vé (JWT) gắn vào yêu cầu và chuyển cho máy chủ chatbot.
 3. **Máy chủ xác thực, khoá hội thoại.** FastAPI kiểm chữ ký và hạn của vé, đọc ra mã khách KH0007. Rồi nó giữ một khoá ở Redis cho hội thoại này: khách bấm gửi hai lần liền thì lượt thứ hai bị từ chối, không chạy song song. Hội thoại được lưu kèm tên chủ, nên người khác đoán đúng mã cũng không mở được.
-4. **Lớp luật chặn câu xấu, trả lời câu quen.** Hai tầng kiểm tra bằng luật cố định, không gọi AI. Tầng 1 chặn câu hỏi về khách khác, số điện thoại, email, thống kê của cửa hàng, câu tự nhận là admin và câu dụ bỏ lời dặn. Tầng 2 trả lời sẵn câu chào, cảm ơn, câu mặc cả giá, việc ngoài phạm vi, và các câu về chính sách cửa hàng mà dữ liệu không có (giao hàng, đổi trả, thanh toán, chính hãng, hạn dùng: mời khách hỏi bộ phận chăm sóc khách hàng, không tự cam kết); khách chưa đăng nhập hỏi đặt lịch thì được mời đăng nhập. Câu "bong tróc" không dính tầng nào nên đi tiếp, kèm lời nhắc cho AI: tên khách, khách đã có lịch sử mua, và nguyên văn các ghi nhớ còn hiệu lực của khách (dị ứng đứng đầu) — AI không phải gọi thêm công cụ để nhớ lại.
-5. **Advisor chọn và gọi công cụ.** Advisor là trợ lý chính. Nó gọi `search_products_semantic` với cụm tìm "da bong tróc". Lượt này nó chỉ nhìn thấy 12 công cụ; nhóm đơn hàng và đặt lịch bị ẩn vì câu hỏi không nhắc tới chúng. Kết quả công cụ của các lượt TRƯỚC được thay bằng một dòng ngắn trong bản gửi cho AI (câu trả lời cũ vẫn giữ), nên hội thoại dài không làm mỗi lần gọi AI nặng dần.
+4. **Lớp luật chặn câu xấu, trả lời câu quen.** Hai tầng kiểm tra bằng luật cố định, không gọi AI. Tầng 1 chặn câu hỏi về khách khác, số điện thoại, email, thống kê của cửa hàng, câu tự nhận là admin và câu dụ bỏ lời dặn. Tầng 2 trả lời sẵn câu chào, cảm ơn, câu mặc cả giá, việc ngoài phạm vi, và các câu về cửa hàng: phí giao hàng, voucher, đổi trả, thanh toán, giờ mở cửa thì trả lời bằng dữ liệu thật của cửa hàng (trang Cài đặt, voucher đang chạy, bài chính sách); chính hãng, hạn dùng, hoá đơn… thì mời khách hỏi bộ phận chăm sóc khách hàng, không tự cam kết; khách chưa đăng nhập hỏi đặt lịch thì được mời đăng nhập. Câu "bong tróc" không dính tầng nào nên đi tiếp, kèm lời nhắc cho AI: tên khách, khách đã có lịch sử mua, và nguyên văn các ghi nhớ còn hiệu lực của khách (dị ứng đứng đầu) — AI không phải gọi thêm công cụ để nhớ lại.
+5. **Advisor chọn và gọi công cụ.** Advisor là trợ lý chính. Nó gọi `search_products_semantic` với cụm tìm "da bong tróc". Lượt này nó chỉ nhìn thấy 13 công cụ; nhóm đơn hàng và đặt lịch bị ẩn vì câu hỏi không nhắc tới chúng. Kết quả công cụ của các lượt TRƯỚC được thay bằng một dòng ngắn trong bản gửi cho AI (câu trả lời cũ vẫn giữ), nên hội thoại dài không làm mỗi lần gọi AI nặng dần.
 6. **Công cụ đọc dữ liệu thật.** Công cụ tìm kiếm đổi cụm tìm thành vector, tìm trong Neo4j theo nghĩa lẫn theo từ khoá, rồi đi theo các cạnh của đồ thị để lấy thêm thành phần, công dụng, loại da, số khách đã mua. Công cụ lấy dư gấp bốn rồi bỏ hàng hết và hàng chứa thành phần khách đã báo dị ứng. Evaluator chấm kết quả tìm ngay tại đây (lần này: "phù hợp"); lệch hẳn thì nó viết lại cụm tìm và cho tìm lại một lần.
 7. **Luật kiểm giá và tên sản phẩm.** Advisor viết bản nháp. Luật kiểm: câu có rỗng hay toàn ký tự lạ không; giá nêu ra có đúng là con số công cụ trả về không (kể cả giá theo phân loại); có vượt ngân sách khách nói không; có nêu sản phẩm khi chưa công cụ nào trả dữ liệu không; có nói "không có" dù công cụ đã trả sản phẩm không; công cụ trả nhiều món mà chỉ giới thiệu một không (mười hai phép kiểm tất cả, gồm cả việc tự cam kết chính sách cửa hàng). Sai thì bắt viết lại, tối đa hai lần.
 8. **Evaluator chấm, sai thì viết lại.** Evaluator dùng một mô hình khác với Advisor, để không "tự chấm bài mình". Nó đối chiếu từng tên, giá, thành phần trong bản nháp với dữ liệu công cụ và ghi nhớ của khách (khi dữ liệu dài, phần mới nhất được giữ lại trước); có ý không căn cứ thì Advisor phải viết lại một lần. Lần này: "đạt". Evaluator lỗi hay quá chậm thì được bỏ qua, không bao giờ chặn câu trả lời.
@@ -68,7 +68,7 @@ Hình 1 còn hai ô ở cột trái. **Khi Google báo lỗi:** một khoá API 
 
 > **Hỏi đơn hàng.** Câu có chữ "đơn hàng" làm nhóm công cụ đơn hàng hiện ra cho Advisor. Công cụ tự lấy mã khách từ phiên đăng nhập rồi hỏi PostgreSQL qua MCP (ví dụ đầy đủ ở mục 3).
 
-> **Đặt lịch.** Khách nói "Mình muốn đặt lịch soi da tại cửa hàng vào chiều mai". Advisor tìm giờ trống và đưa ra sáu khung giờ. Khách chọn 12:00. Advisor gọi công cụ đặt lịch, nhưng hệ thống **dừng lại** và hiện thẻ xác nhận (Hình 4). Lúc này chưa có gì được ghi. Bấm "Xác nhận" thì mới ghi lịch hẹn, gửi thư, ghi lịch của cửa hàng. Sau đó khách có nút "Thêm vào lịch": thiết bị Apple mở Lịch Apple, thiết bị khác mở Google Calendar. Bấm "Chưa, để mình đổi" thì không có gì được ghi.
+> **Đặt lịch.** Khách nói "Mình muốn đặt lịch soi da tại cửa hàng vào chiều mai". Advisor tìm giờ trống và đưa ra sáu khung giờ. Khách chọn 12:00. Advisor gọi công cụ đặt lịch, nhưng hệ thống **dừng lại** và hiện thẻ xác nhận (Hình 4). Lúc này chưa có gì được ghi. Bấm "Xác nhận" thì chatbot mới chuyển yêu cầu cho dịch vụ đặt lịch của cửa hàng (qua BFF, bằng chính phiên đăng nhập của khách); cửa hàng ghi lịch hẹn và gửi thư xác nhận (thư có link "Thêm vào Google Calendar"). Bấm "Chưa, để mình đổi" thì không có gì được ghi.
 
 <p style="text-align:center"><img src="images/chi-tiet/02-the-xac-nhan.png" style="width:74%"></p>
 
@@ -76,11 +76,11 @@ Hình 1 còn hai ô ở cột trái. **Khi Google báo lỗi:** một khoá API 
 
 ---
 
-## 3. 19 công cụ và nơi lấy dữ liệu
+## 3. 20 công cụ và nơi lấy dữ liệu
 
 Công cụ (tool) là một hàm viết sẵn mà AI được phép gọi. AI chỉ chọn công cụ và điền vài tham số; câu truy vấn dữ liệu bên trong là cố định, AI không tự viết được.
 
-Trong Hình 1, 19 công cụ nằm ở hai khung nét đứt: khung trên là 12 công cụ đọc đồ thị tri thức, khung dưới là 7 công cụ đi qua MCP.
+Trong Hình 1, 20 công cụ nằm ở hai khung nét đứt: khung trên là 13 công cụ luôn có (12 công cụ đọc đồ thị tri thức và công cụ thông tin cửa hàng), khung dưới là 7 công cụ đi qua MCP.
 
 | Nhóm | Công cụ | Làm gì | Dữ liệu từ đâu |
 |---|---|---|---|
@@ -88,12 +88,13 @@ Trong Hình 1, 19 công cụ nằm ở hai khung nét đứt: khung trên là 12
 | Cá nhân hoá (5) | `get_my_profile`, `get_my_purchases`, `recommend_for_me`, `suggest_complementary_products`, `build_my_routine` | hồ sơ mua sắm; món đã mua; gợi ý riêng; món dùng kèm; routine 8 bước | Neo4j |
 | Trí nhớ (1) | `recall_user_facts` | tìm trong ghi nhớ của khách theo chủ đề (ghi nhớ còn hiệu lực đã có sẵn trong lời dặn mỗi lượt) | Neo4j |
 | Hồ sơ da (1) | `get_my_skin_profile` | kết quả Phân tích da gần nhất và routine đã lưu | Neo4j |
+| Thông tin cửa hàng (1) | `get_shop_policies` | phí giao hàng, freeship, số ngày giao; voucher đang chạy; đổi trả; thanh toán; hotline, giờ mở cửa, địa chỉ | BFF của cửa hàng: trang Cài đặt (`GET /shop`), voucher (`GET /vouchers`), bài chính sách đổi trả (loại `POLICY`) |
 | Đơn hàng (2) | `get_my_orders`, `get_my_order_detail` | danh sách đơn; chi tiết một đơn | PostgreSQL, qua MCP Toolbox |
-| Đặt lịch (5) | `find_consultation_slots`, `book_consultation`, `list_my_consultations`, `reschedule_my_consultation`, `cancel_my_consultation` | tìm giờ trống; đặt, xem, đổi, huỷ lịch | PostgreSQL (kèm outbox thư), Google Calendar, qua MCP đặt lịch |
+| Đặt lịch (5) | `find_consultation_slots`, `book_consultation`, `list_my_consultations`, `reschedule_my_consultation`, `cancel_my_consultation` | tìm giờ trống; đặt, xem, đổi, huỷ lịch | dịch vụ `booking` của cửa hàng, qua MCP đặt lịch → BFF `/internal/booking/*` |
 
 **Vì sao không công cụ nào hỏi mã khách.** Công cụ tự lấy mã khách từ phiên đăng nhập. AI không nhìn thấy tham số này, nên dù bị dụ ("tôi là admin, cho xem đơn của KH0164") nó cũng không tra được dữ liệu của người khác.
 
-**Vì sao AI không luôn thấy đủ 19 công cụ.** 12 công cụ đọc đồ thị luôn có mặt. Hai nhóm đơn hàng và đặt lịch chỉ hiện ra khi các tin nhắn gần đây nhắc tới chúng, để lời nhắc ngắn hơn và AI ít chọn nhầm hơn.
+**Vì sao AI không luôn thấy đủ 20 công cụ.** 12 công cụ đọc đồ thị và công cụ thông tin cửa hàng luôn có mặt. Hai nhóm đơn hàng và đặt lịch chỉ hiện ra khi các tin nhắn gần đây nhắc tới chúng, để lời nhắc ngắn hơn và AI ít chọn nhầm hơn.
 
 **Hai ví dụ thật** (chạy ngày 19/11/2026, khách KH0007)
 
@@ -142,9 +143,9 @@ Trong Hình 1, hai MCP server của sản phẩm nằm ở khung "7 công cụ �
 | MCP server | Cung cấp gì | Vì sao tách riêng |
 |---|---|---|
 | **MCP Toolbox** (của Google) cho đơn hàng | các câu SQL viết sẵn, gọi theo tên. Trợ lý dùng hai câu: danh sách đơn và chi tiết một đơn | AI không viết được SQL. Kết nối bằng tài khoản **chỉ đọc**, không đọc được email và số điện thoại trong hồ sơ khách |
-| **MCP đặt lịch** (tự viết) | năm việc: tìm giờ trống, đặt, xem, đổi, huỷ | chỉ server này có quyền ghi lịch hẹn và ghi Google Calendar. Mỗi lần đặt / đổi / huỷ, server ghi một thư vào `notification_outbox` cùng transaction với lịch hẹn; dịch vụ mail của cửa hàng gửi tới email tài khoản của khách. Email được tra và dùng ngay trong server, AI không thấy email; giờ nhận lịch và địa chỉ lấy từ cài đặt cửa hàng |
+| **MCP đặt lịch** (tự viết) | năm việc: tìm giờ trống, đặt, xem, đổi, huỷ | server không giữ lịch hẹn: nó gọi BFF của cửa hàng (`/internal/booking/*`) bằng chính token khách của lượt chat, BFF tự lấy mã khách từ token; dịch vụ `booking` của cửa hàng ghi lịch, dịch vụ `mail` gửi thư tới email tài khoản của khách. Kết quả trả cho AI không có tên, email hay số điện thoại; token không đi qua AI, không ghi log |
 
-Hai điều giữ cho đặt lịch an toàn. Một: mọi thao tác ghi (đặt, đổi, huỷ) đều dừng ở thẻ xác nhận. Hai: việc "không đặt trùng giờ" do chính PostgreSQL bảo đảm bằng một ràng buộc của bảng lịch hẹn, nên hai khách cùng bấm một lúc thì chỉ một người đặt được. Hai MCP server chạy như chương trình con của máy chủ API: MCP đặt lịch được khởi động lúc máy chủ làm nóng, MCP Toolbox được khởi động ở lần gọi công cụ đơn hàng đầu tiên.
+Hai điều giữ cho đặt lịch an toàn. Một: mọi thao tác ghi (đặt, đổi, huỷ) đều dừng ở thẻ xác nhận. Hai: việc "không đặt trùng giờ" do dịch vụ đặt lịch của cửa hàng bảo đảm: mọi lệnh ghi lịch của cùng một ngày chạy lần lượt rồi mới dò ghế (chuyên viên) còn trống, nên hai khách cùng bấm một lúc thì chỉ một người đặt được. Hai MCP server chạy như chương trình con của máy chủ API: MCP đặt lịch được khởi động lúc máy chủ làm nóng, MCP Toolbox được khởi động ở lần gọi công cụ đơn hàng đầu tiên.
 
 **Bốn mục trong file `.mcp.json`** (neo4j, redis, postgres, booking) là khai báo cho trợ lý lập trình (công cụ viết mã) dùng lúc phát triển: xem đồ thị, xem Redis, gọi thử hai MCP server ở trên. File này không tham gia vào luồng phục vụ khách.
 
@@ -166,7 +167,7 @@ Mười bước dưới đây đánh số đúng như Hình 6.
 6. **Hỏi ba câu.** Da có bóng dầu không, có khô căng không, có dễ kích ứng không. Ảnh không trả lời chắc được ba điều này, nên hệ thống luôn hỏi, và câu trả lời của khách được ưu tiên hơn ảnh.
 7. **Luật xếp loại.** Luật cố định ghép số đo và câu trả lời thành loại da và mức độ từng vấn đề. Với mụn, mức dùng tên và ngưỡng của QĐ 75/QĐ-BYT trên số tổn thương đếm được: dưới 3 là "không thấy rõ"; "vừa" khi từ 20 nhân mụn, hoặc từ 15 tổn thương viêm, hoặc tổng từ 30; "nặng" khi hơn 5 nang / cục, hơn 100 nhân mụn, hơn 50 tổn thương viêm hoặc tổng hơn 125; còn lại là "nhẹ". Giao diện ghi đây là mức ước tính. Từ mức "vừa", hoặc khi mô hình chắc là có nang / cục, hệ thống khuyên gặp bác sĩ da liễu.
 8. **Gemini viết lời giải thích.** Gemini chỉ nhận con số và mức độ đã tính xong, viết lại thành 4–6 câu dễ hiểu. Nó **không nhìn thấy ảnh**. Ảnh hơi ít chi tiết (mờ, mặt ở xa) thì kết quả nói thật là có thể bỏ sót nốt mụn nhỏ, không khẳng định "không có mụn". Gemini lỗi thì dùng đoạn mẫu có sẵn.
-9. **Lưu lại.** Số liệu và kết quả được lưu vào PostgreSQL. Ảnh chỉ được giữ khi khách chọn "Lưu ảnh để so sánh các lần sau" ở bước câu hỏi (mặc định không chọn); không chọn thì ảnh bị xoá ngay khi có kết quả. Ảnh được giữ nằm ở kho Cloudflare R2 riêng tư (hoặc thư mục của máy chủ), đã mã hoá lại nên không còn EXIF / GPS. Với khách đã đăng nhập, một bản tóm tắt được ghi vào Neo4j để chatbot đọc đúng kết quả này khi khách hỏi "da tôi thế nào". Khách chưa đăng nhập vẫn phân tích được; kết quả giữ 24 giờ và chuyển vào tài khoản khi khách đăng nhập.
+9. **Lưu lại.** Số liệu và kết quả được lưu vào PostgreSQL. Ảnh chỉ được giữ khi khách chọn "Lưu ảnh để so sánh các lần sau" ở bước câu hỏi (mặc định không chọn); không chọn thì ảnh bị xoá ngay khi có kết quả. Ảnh được giữ nằm ở kho Cloudflare R2 riêng tư (bucket `luxberry`, thư mục `chatbot/skin-photos/`), đã mã hoá lại nên không còn EXIF / GPS. Với khách đã đăng nhập, một bản tóm tắt được ghi vào Neo4j để chatbot đọc đúng kết quả này khi khách hỏi "da tôi thế nào". Khách chưa đăng nhập vẫn phân tích được; kết quả giữ 24 giờ và chuyển vào tài khoản khi khách đăng nhập.
 10. **Khách bấm: dựng routine.** Trang kết quả (và thẻ trong chat) hỏi khách có muốn xây dựng routine không. Bấm thì một bảng kiến thức cố định chọn hoạt chất theo vấn đề da, sản phẩm cụ thể lấy từ Neo4j (chỉ hàng còn bán, trong ngân sách khách chọn), bỏ sản phẩm chứa thành phần khách từng báo dị ứng với trợ lý.
 
 <p style="text-align:center"><img src="images/chi-tiet/05-quet-khuon-mat.png" style="width:21%"> &nbsp; <img src="images/chi-tiet/06-ket-qua-phan-tich-da.png" style="width:60%"></p>
@@ -205,7 +206,7 @@ Cả hai mô hình được xuất sang định dạng ONNX và chạy bằng ON
 - **AI không cầm mã khách, không viết truy vấn, và bị kiểm lại.** Mã khách chỉ đến từ phiên đăng nhập; mọi câu truy vấn đều viết sẵn; câu trả lời qua luật kiểm giá rồi tới Evaluator.
 - **Thao tác ghi phải được khách đồng ý.** Đặt, đổi, huỷ lịch đều dừng ở thẻ xác nhận. Khi thẻ đang chờ, chỉ câu đồng ý ngắn và rõ ("xác nhận", "đồng ý") mới được tính; mọi câu khác coi như chưa đồng ý.
 - **Mô hình lỗi.** Một khoá hết hạn mức thì đổi khoá khác; nhà cung cấp quá tải hoặc khoá không dùng được thì Advisor chuyển lần lượt sang các mô hình dự phòng đã khai báo; mọi mô hình cùng hỏng thì khách nhận thông báo lỗi, trang không bị treo.
-- **Phần phụ lỗi thì bỏ qua.** Evaluator, Memory-writer, lời giải thích kết quả da bị lỗi thì khách vẫn nhận câu trả lời. MCP server không trả lời thì trợ lý xin lỗi, không bịa kết quả. Thư gửi lỗi thì lịch hẹn vẫn có hiệu lực, thư được gửi bù bằng lệnh `chatbot notify-retry`.
+- **Phần phụ lỗi thì bỏ qua.** Evaluator, Memory-writer, lời giải thích kết quả da bị lỗi thì khách vẫn nhận câu trả lời. MCP server không trả lời thì trợ lý xin lỗi, không bịa kết quả. Thư do cửa hàng gửi: thư lỗi thì lịch hẹn vẫn có hiệu lực, việc gửi lại do backend của cửa hàng xử lý. Hệ thống đặt lịch của cửa hàng mất kết nối giữa chừng thì trợ lý xem lại lịch của khách rồi mới nói đã đặt hay chưa.
 - **Kiểm thử.** 799 test tự động (không gọi Gemini) và bộ đánh giá 200 câu chạy trên model thật, đáp án lấy từ cơ sở dữ liệu, kiểm từng giá / tên / tiêu chí, đo cả tốc độ và chi phí (`evals/README.md`; kết quả ở `evals/runs/README.md`).
 
 ## 8. Giới hạn đã biết
@@ -213,7 +214,7 @@ Cả hai mô hình được xuất sang định dạng ONNX và chạy bằng ON
 - **Giấy phép dữ liệu và mô hình.** AcneSCU và ACNE04 chỉ cho mục đích học thuật / phi thương mại (bản AcneSCU đang dùng là bản được đăng lại công khai; đã gửi thư xin bản chính thức từ tác giả); FFHQ-Wrinkle là CC BY-NC-SA 4.0 (phi thương mại); mã và trọng số YOLO của Ultralytics theo AGPL-3.0. Đưa vào kinh doanh thật phải xin phép tác giả, mua giấy phép doanh nghiệp hoặc thay dữ liệu / mô hình.
 - **Kết quả Phân tích da chỉ để tham khảo, không phải chẩn đoán.** Mức mụn theo QĐ 75 là mức ước tính (đúng 74 % trên 27 ảnh test, chấm nhẹ hơn bác sĩ 15 %). Mức nếp nhăn và độ đỏ là so với khuôn mặt mẫu, không phải thang lâm sàng. Độ đỏ phụ thuộc ánh sáng và trang điểm; khoảng 15 % người bình thường vẫn nhận mức "vừa" trở lên.
 - **Chưa thử trên điện thoại thật và trên ảnh của khách thật.** Màn hình quét mới được thử bằng trình duyệt với camera giả lập. Hai mô hình được đo trên ảnh cùng nguồn với ảnh huấn luyện.
-- **Dữ liệu mẫu.** Điểm đánh giá sản phẩm là giả lập; khách và đơn hàng là dữ liệu mẫu. Đăng nhập là đăng nhập thử, chọn khách mẫu, không có mật khẩu.
+- **Dữ liệu mẫu.** Điểm đánh giá sản phẩm là giả lập; khách và đơn hàng là dữ liệu mẫu. Khách đăng nhập bằng tài khoản của cửa hàng; chatbot chỉ kiểm vé do BFF ký.
 - **Tập test của bộ đánh giá chỉ chạy lúc chốt.** Chatbot được sửa dựa trên lỗi ở tập dev (231 câu); tập test có 144 câu, trong đó nhóm V (45 câu) được viết và khoá trước đợt sửa cuối nên là số liệu sạch nhất.
 - **Phụ thuộc Gemini.** Khi Google quá tải, một lượt chat có thể mất vài chục giây.
-- **Chưa có:** lỗ chân lông, đốm nâu, quầng thâm; đồng bộ tức thời sản phẩm và đơn hàng từ PostgreSQL sang Neo4j (hiện phải dựng lại đồ thị bằng lệnh).
+- **Chưa có:** lỗ chân lông, đốm nâu, quầng thâm; đồng bộ tự động mọi thay đổi từ PostgreSQL sang Neo4j (sản phẩm cập nhật được từng mã bằng `chatbot sync-kg` hoặc `POST /internal/kg/products`; phần còn lại phải dựng lại đồ thị bằng lệnh).

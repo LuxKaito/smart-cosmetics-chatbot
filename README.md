@@ -15,10 +15,16 @@ docker compose logs -f api         # chờ dòng "API sẵn sàng"
 
 Khách chat trong frontend của cửa hàng (http://localhost:3000, tài khoản cửa hàng thật); chatbot chạy phía sau BFF. Swagger của backend: http://localhost:8000/docs.
 
-Tên, địa chỉ, hotline, giờ nhận lịch tư vấn của cửa hàng do admin sửa ở trang **Cài đặt** của cửa hàng; chatbot đọc qua BFF
-(`GET {SHOP_API_URL}/shop`, mặc định `http://bff:3300/api/v1`, giữ 5 phút). Chưa đọc được thì chatbot nói "chưa có thông tin" và
-tạm không nhận đặt lịch. Thư lịch hẹn (đặt / đổi / huỷ) do dịch vụ `mail` của cửa hàng gửi: chatbot ghi `notification_outbox`
-cùng transaction với lịch hẹn, ai-bridge phát Kafka `appointment-notification`. Chatbot chỉ còn đồng bộ Google Calendar của shop.
+Tên, địa chỉ, hotline, phí giao hàng, ngưỡng miễn phí giao hàng, phương thức thanh toán, giờ nhận lịch và dịch vụ tư vấn của cửa
+hàng do admin sửa ở trang **Cài đặt** của cửa hàng; chatbot đọc qua BFF (`GET {SHOP_API_URL}/shop`, công khai, mặc định
+`http://bff:3300/api/v1`, giữ 5 phút). Voucher đang chạy đọc ở `GET {SHOP_API_URL}/vouchers`, chính sách đổi trả là bài loại `POLICY`
+(`GET {SHOP_API_URL}/content/posts/chinh-sach-doi-tra`); tool `get_shop_policies` trả lời từ các nguồn này. Chưa đọc được thì chatbot
+nói "chưa có thông tin" và tạm không nhận đặt lịch.
+
+**Lịch hẹn tư vấn** do dịch vụ `booking` của backend cửa hàng giữ (database `booking_db`, xếp chỗ theo ghế / chuyên viên). Chatbot
+không còn bảng lịch hẹn, hàng đợi thư hay Google Calendar: năm tool đặt lịch đi qua MCP server đặt lịch, server này gọi BFF
+`{SHOP_API_URL}/internal/booking/*` bằng chính token khách của lượt chat. Thư xác nhận / đổi / huỷ / nhắc trước 1 ngày do cửa hàng
+gửi (outbox của `booking` → Kafka `appointment-notification` → dịch vụ `mail`).
 
 | Service | Việc | Cổng trên máy |
 |---|---|---|
@@ -35,8 +41,9 @@ là **số giả lập** vì nguồn không có; tồn kho, lượng đã bán, 
 Bản Hasaki cũ giữ ở `data/seed_hasaki/`.
 
 Phân tích da: các model ONNX tự huấn luyện đi kèm mã nguồn (`models/skin/`), không cần tải (`chatbot skin-models` chỉ
-kiểm tra). Ảnh phân tích da lưu trong bucket Cloudflare R2 riêng tư khi `.env` có đủ `R2_*` (xem `.env.example`); không có R2 thì
-lưu ở `SKIN_PHOTO_DIR` — chỉ nên dùng khi chạy ngoài Docker, vì container không gắn thư mục ảnh.
+kiểm tra). Ảnh phân tích da mà khách đồng ý lưu nằm trong bucket Cloudflare R2 riêng tư `luxberry`, thư mục `chatbot/skin-photos/`
+(`R2_PREFIX`); bốn biến `R2_*` là bắt buộc (xem `.env.example`). `SKIN_PHOTO_DIR` chỉ dành cho bộ test hoặc chạy offline; thiếu cả
+hai thì lưu ảnh báo lỗi.
 Tìm sản phẩm bằng ảnh trong chat cần chỉ mục ảnh: `docker compose exec api chatbot build-image-index` (tải ~7.000 ảnh sản phẩm
 vào volume, vài phút; chạy lại khi đổi dữ liệu sản phẩm). Model DINOv2 / CLIP tự tải vào volume `/models` ở lần dùng đầu.
 Camera chỉ mở được trên `https://` hoặc `localhost`.
@@ -46,9 +53,9 @@ Camera chỉ mở được trên `https://` hoặc `localhost`.
 
 | File | Nội dung |
 |---|---|
-| [1. Cài đặt và vận hành](docs/1-cai-dat-va-van-hanh.pdf) | từng bước: `.env`, Docker, nạp dữ liệu, kiểm tra, kết nối Google, MCP trong IDE, sự cố |
+| [1. Cài đặt và vận hành](docs/1-cai-dat-va-van-hanh.pdf) | từng bước: `.env`, Docker, nạp dữ liệu, kiểm tra, đặt lịch qua cửa hàng, MCP trong IDE, sự cố |
 | [3. Công nghệ và luồng chạy](docs/3-cong-nghe-va-luong-chay.pdf) | công nghệ, cấu trúc thư mục, kiến trúc agent, luồng chạy chi tiết, kiểm thử, chi phí, so sánh với bản trước |
-| [4. Hệ thống chạy như thế nào](docs/4-luong-chay-chi-tiet.pdf) | bản ngắn, đọc 15 phút: một tin nhắn đi qua những đâu, 19 công cụ lấy dữ liệu ở đâu, MCP, Phân tích da và cách huấn luyện hai mô hình; có ảnh chụp từ hệ thống đang chạy |
+| [4. Hệ thống chạy như thế nào](docs/4-luong-chay-chi-tiet.pdf) | bản ngắn, đọc 15 phút: một tin nhắn đi qua những đâu, 20 công cụ lấy dữ liệu ở đâu, MCP, Phân tích da và cách huấn luyện hai mô hình; có ảnh chụp từ hệ thống đang chạy |
 | [docs/api.md](docs/api.md) | đường dẫn HTTP, sự kiện stream, hợp đồng tích hợp với backend CRM (NestJS) |
 | [evals/README.md](evals/README.md) | bộ đánh giá 200 câu theo ý định của khách: chất lượng, đúng dữ liệu, tốc độ, chi phí; kết quả ở `evals/runs/` |
 
@@ -57,14 +64,14 @@ Camera chỉ mở được trên `https://` hoặc `localhost`.
 ```
 docker-compose.yml     bốn service: neo4j · postgres · redis · api
 pyproject.toml         dự án Python (uv); Dockerfile, alembic.ini, uv.lock cùng nằm ở gốc repo
-src/chatbot/           mã nguồn: api · chat · agent · evaluator · memory · knowledge · booking · mcp · seeding · db
+src/chatbot/           mã nguồn: api · chat · agent · evaluator · memory · knowledge · booking (client BFF) · mcp · mcp_servers · skin · vision · seeding · db
 mcp-toolbox/           các câu SQL cố định của tool đơn hàng (tools.yaml)
 models/skin/           ba model ONNX của Phân tích da (Git LFS)
 tests/                 test tự động (không gọi Gemini)
 evals/                 đo chất lượng (có gọi Gemini)
 data/seed/             dữ liệu gốc
 ml/                    mã huấn luyện model ảnh (không chạy trong sản phẩm)
-secrets/, var/         token Google và dữ liệu cục bộ (không đưa lên git)
+var/                   dữ liệu cục bộ: chỉ mục ảnh, model tuỳ chọn (không đưa lên git)
 docs/                  tài liệu PDF (nguồn .md); `uv run docs/build.py` dựng lại ảnh sơ đồ và PDF
 ```
 
@@ -84,5 +91,6 @@ uv run ruff check src tests      # lint
 uv run chatbot mcp-check         # bốn MCP server
 ```
 
-Bộ test của backend tạo và xoá lịch hẹn thật của các khách thử KH0001–KH0015, nên nó từ chối chạy nếu `.env` trỏ tới
-database không nằm trên máy này (`localhost` / `127.0.0.1`).
+Bộ test ghi và xoá dữ liệu thật (hội thoại, phân tích da, trí nhớ của khách thử KH0001–KH0015), nên nó từ chối chạy nếu `.env`
+trỏ tới database không nằm trên máy này (`localhost` / `127.0.0.1`). Test đặt lịch đặt rồi huỷ lịch thật của khách KH0010–KH0015 ở
+dịch vụ `booking` của cửa hàng qua BFF (`SHOP_API_URL`), nên cần BFF đang chạy và `JWT_*` trùng `CHATBOT_JWT_*` của backend.

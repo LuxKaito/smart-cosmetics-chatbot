@@ -1,6 +1,6 @@
 """Hai hình ĐẦY ĐỦ, kiểu khối màu đánh số (kiểu B): mỗi hình gom mọi thứ của một luồng vào một chỗ.
 
-  luong-chatbot-danh-so        một tin nhắn đi qua chatbot: lớp chặn, ba trợ lý AI, 19 công cụ theo nhóm, đồ thị tri thức,
+  luong-chatbot-danh-so        một tin nhắn đi qua chatbot: lớp chặn, ba trợ lý AI, 20 công cụ theo nhóm, đồ thị tri thức,
                                hai MCP (đơn hàng, đặt lịch), kiểm tra câu trả lời, trả lời từng chữ, trí nhớ, khi Google lỗi
   luong-phan-tich-da-danh-so   Phân tích da: lấy hình, kiểm tra, ba phép đo (cách huấn luyện, mô hình, cách đo, mức độ),
                                ba câu hỏi, xếp loại, routine, lời giải thích, kết quả
@@ -104,7 +104,7 @@ GX = [440, 665, 890, 1115]                          # bốn nhóm công cụ đ�
 IN = 60                                             # mũi tên "gọi công cụ" đi vào cách mép trái khối chừng này (chừa chỗ cho nhãn số công cụ)
 chat_nodes = {
     "khach": n(40, 170, 170, 110, "Khách", "gõ câu hỏi\ntrên trang web", "khach", YELLOW),
-    "web": n(250, 170, 180, 110, "Trang chat", "Next.js · gắn phiên\nđăng nhập (cookie)", "web", BLUE_T),
+    "web": n(250, 170, 180, 110, "Trang chat", "frontend + BFF cửa\nhàng · gắn phiên", "web", BLUE_T),
     "api": n(470, 170, 200, 110, "Máy chủ API", "FastAPI · xác thực\nkhoá hội thoại (Redis)", "api", BLUE_T),
     "chan": n(710, 160, 225, 130, "Lớp chặn", "bằng luật, không gọi AI\ntầng 1: bảo mật\ntầng 2: câu quen thuộc", "chan", RED),
     "advisor": n(975, 155, 240, 140, "Advisor", "Gemini 3.5 Flash-Lite\nchọn công cụ, viết câu trả\nlời · tối đa 8 lần gọi", "advisor", VIOLET, "trợ lý AI 1"),
@@ -115,7 +115,7 @@ chat_nodes = {
     "g_sp": n(GX[0], 420, 205, 116, "Tìm sản phẩm", "theo nhu cầu · lọc\nchi tiết · tương tự\nnhận ra tên sản phẩm", "t_sp", GREEN, "5 công cụ"),
     "g_cn": n(GX[1], 420, 205, 116, "Cá nhân hoá", "hồ sơ · lịch sử mua\ngợi ý riêng · mua kèm\ndựng routine", "khach", GREEN, "5 công cụ"),
     "g_tn": n(GX[2], 420, 205, 116, "Trí nhớ", "nhớ lại dị ứng, sở\nthích khách từng kể", "memory", GREEN, "1 công cụ"),
-    "g_da": n(GX[3], 420, 205, 116, "Hồ sơ da", "kết quả Phân tích da\nvà routine đã lưu", "s_kq", GREEN, "1 công cụ"),
+    "g_da": n(GX[3], 420, 205, 116, "Hồ sơ da · cửa hàng", "kết quả Phân tích da\nphí ship, voucher, đổi\ntrả (đọc từ BFF)", "s_kq", GREEN, "2 công cụ"),
     "neo4j": n(440, 584, 880, 116, "Neo4j · đồ thị tri thức",
                "tìm lai: theo nghĩa (mô hình nhúng tiếng Việt) và theo từ khoá, rồi mở rộng theo đồ thị\n"
                "sản phẩm nối với thành phần, công dụng, loại da, thương hiệu, lượt mua · trí nhớ dài hạn · hồ sơ da", "neo4j", TEAL),
@@ -124,8 +124,8 @@ chat_nodes = {
     "m_pg": n(1050, 772, 270, 104, "PostgreSQL", "tài khoản chỉ đọc\nđơn hàng, sản phẩm", "pg", TEAL),
     "g_lich": n(440, 902, 255, 116, "Đặt lịch", "tìm giờ trống, đặt, xem,\nđổi, huỷ · soạn sẵn\nlịch hẹn", "t_lich", GREEN, "5 công cụ"),
     "b_hitl": n(745, 902, 255, 116, "Chờ khách Xác nhận", "chỉ khi đặt, đổi, huỷ lịch\nthẻ xác nhận hiện ra\nchưa ghi gì cả", "chan", RED),
-    "b_mcp": n(1050, 902, 270, 116, "MCP đặt lịch", "ghi lịch, chống trùng giờ\ngửi thư qua Gmail\nghi lịch Google của cửa hàng", "mcp", TEAL),
-    "sse": n(520, 1084, 520, 92, "Trả về trình duyệt (SSE)", "từng chữ của câu trả lời · các bước công cụ · thẻ sản phẩm\nthẻ xác nhận · nút Thêm vào lịch (Apple hoặc Google)", "web", BLUE_T),
+    "b_mcp": n(1050, 902, 270, 116, "MCP đặt lịch", "gọi BFF cửa hàng bằng\ntoken khách · booking ghi\nlịch, mail gửi thư", "mcp", TEAL),
+    "sse": n(520, 1084, 520, 92, "Trả về trình duyệt (SSE)", "từng chữ của câu trả lời · các bước công cụ · thẻ sản phẩm\nthẻ xác nhận đặt, đổi, huỷ lịch", "web", BLUE_T),
 }
 chat_edges = [
     e(1, [(210, 225), (250, 225)]), e(2, [(430, 225), (470, 225)]), e(3, [(670, 225), (710, 225)]), e(4, [(935, 225), (975, 225)]),
@@ -145,9 +145,9 @@ chat_edges = [
     e(10, [(22, 642), (70, 642)], "bg"), e(10, [(395, 642), (440, 642)], "bg", num=False, over=True),
 ]
 CHAT_FULL = {
-    "height": 1215, "title": "Một tin nhắn đi qua chatbot LuxBerry như thế nào", "facts": "10 bước · 3 trợ lý AI · 19 công cụ · 2 MCP",
+    "height": 1215, "title": "Một tin nhắn đi qua chatbot LuxBerry như thế nào", "facts": "10 bước · 3 trợ lý AI · 20 công cụ · 2 MCP",
     "groups": [(425, 384, 910, 334), (425, 746, 910, 290)],
-    "group_labels": [((1040, 702, 280), "12 công cụ đọc đồ thị tri thức"), ((1090, 1020, 230), "7 công cụ đi qua MCP")],
+    "group_labels": [((1040, 702, 280), "13 công cụ luôn có"), ((1090, 1020, 230), "7 công cụ đi qua MCP")],
     "nodes": chat_nodes, "edges": chat_edges,
     "steps": ["Khách gửi câu hỏi", "Trang chat gắn phiên đăng nhập", "Máy chủ xác thực, khoá hội thoại", "Luật chặn câu xấu, trả lời câu quen",
               "Advisor chọn và gọi công cụ", "Công cụ đọc dữ liệu thật", "Luật kiểm giá và tên sản phẩm", "Evaluator chấm, sai thì viết lại",
