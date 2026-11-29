@@ -373,7 +373,7 @@ Khoá Gemini thuộc gói miễn phí thì không mất tiền mà chỉ bị gi
 
 | | Chatbot thông thường | Bản trước (v3) | Bản hiện tại |
 |---|---|---|---|
-| Nguồn tri thức | đoạn văn bản cắt nhỏ trong vector DB | knowledge graph Neo4j (ảnh chụp từ MongoDB) | knowledge graph Neo4j dựng từ PostgreSQL |
+| Nguồn tri thức | đoạn văn bản cắt nhỏ trong vector DB | knowledge graph Neo4j | knowledge graph Neo4j dựng từ PostgreSQL |
 | Tìm sản phẩm | tìm vector | vector + từ khoá + mở rộng theo đồ thị, Cypher viết sẵn | như v3, cộng Evaluator chấm kết quả và viết lại câu tìm |
 | Cá nhân hoá | không | theo lịch sử mua | theo lịch sử mua + trí nhớ dài hạn giữa các phiên (dị ứng, sở thích) |
 | Chống bịa | dựa vào lời nhắc | 4 quy tắc kiểm tra | quy tắc + Evaluator dùng model khác chấm độ trung thực |
