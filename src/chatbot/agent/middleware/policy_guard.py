@@ -76,6 +76,26 @@ def _data_reply(topic: str, what: str, tail: bool = True) -> Callable[[], str]:
     return reply
 
 
+DAMAGED = "hàng vỡ / lỗi / giao sai"
+_BROKEN = r"(?:bi |da )?(?:vo|be|nut|mop|mop meo|hong|loi|ri|chay ra|gay|mat seal|bung nap)\b"
+DAMAGED_RE = re.compile(r"\b(?:hang|don|san pham|sp|hop|chai|lo|tuyp|binh|goi hang|kien hang)\b(?: \w+){0,3} " + _BROKEN +
+                        r"|\bmua (?:ve|duoc)\b(?: \w+){0,3} " + _BROKEN +
+                        r"|\bgiao (?:sai|thieu|nham)\b|\bthieu (?:hang|mon|san pham)\b|\bnhan (?:duoc |phai )?hang (?:loi|hong|vo|gia)\b")
+_DAMAGED_HEAD = "Mình rất xin lỗi vì sự cố với đơn hàng của bạn. 🙏"
+
+
+def _damaged_reply(tail: bool = True) -> str:
+    """Khiếu nại hàng vỡ / lỗi / giao sai: đúng bài chính sách đổi trả + cách liên hệ CSKH (hotline trong Cài đặt). Chưa đọc được
+    chính sách thì chỉ mời liên hệ CSKH — không tự hứa đổi mới hay hoàn tiền."""
+    policy = shop_content.topic_text("doi_tra")
+    settings = shop_settings.current()
+    hotline = f" qua hotline **{settings.shop.hotline}**" if settings and settings.shop.hotline else ""
+    contact = f"Bạn liên hệ CSKH của {shop_settings.shop_name()}{hotline}, gửi kèm mã đơn và ảnh sản phẩm để được xử lý nhé."
+    if not policy:
+        return f"{_DAMAGED_HEAD} {contact}"
+    return f"{_DAMAGED_HEAD} Theo chính sách của cửa hàng:\n\n{policy}\n\n{contact}" + (_TAIL if tail else "")
+
+
 # (nhóm, mẫu trên câu đã chuẩn hoá bằng _norm, câu trả lời khi khách CHỈ hỏi chủ đề này, câu nối khi còn hỏi việc khác,
 #  mẫu cho biết câu trả lời của model đã nói điều đó rồi)
 TOPICS = [
@@ -103,6 +123,9 @@ TOPICS = [
      re.compile(r"khuyen mai|voucher|ma giam|ma khuyen mai|uu dai|coupon"),
      _data_reply("khuyen_mai", "voucher / khuyến mãi"), _data_reply("khuyen_mai", "voucher / khuyến mãi", tail=False),
      re.compile(r"voucher|ma giam|chua co (voucher|ma|chuong trinh)")),
+    # khiếu nại hàng vỡ / lỗi / giao sai: xin lỗi + đúng bài chính sách đổi trả + hotline (model hay tự hứa "hoàn tiền", "gửi ảnh qua
+    # khung chat"). Đứng TRƯỚC "đổi trả": cùng lúc khớp cả hai thì chỉ trả lời một lần (before_agent bỏ "đổi trả")
+    (DAMAGED, DAMAGED_RE, _damaged_reply, lambda: _damaged_reply(tail=False), re.compile(r"cskh|cham soc khach hang")),
     ("đổi trả",
      re.compile(r"doi tra|tra hang|tra lai|hoan tien|hoan hang|doi hang|doi san pham"),
      _data_reply("doi_tra", "chính sách đổi trả"), _data_reply("doi_tra", "chính sách đổi trả", tail=False),
@@ -136,6 +159,46 @@ def policy_topics(text: str, logged_in: bool) -> list[tuple]:
     return [t for t in TOPICS if t[1].search(text)]
 
 
+# Chủ đề có dữ liệu thật trong Cài đặt / nội dung cửa hàng (TOPICS -> chủ đề của shop_content.topic_text)
+DATA_TOPICS = {"giao hàng": "giao_hang", "khuyến mãi / voucher": "khuyen_mai", "đổi trả": "doi_tra", "thanh toán": "thanh_toan",
+               "liên hệ / giờ mở cửa": "lien_he"}
+# "chưa có thông tin / dữ liệu", "hệ thống chưa có", "mình chưa nắm"... trên câu đã chuẩn hoá bằng _norm
+NO_DATA_CLAIM = re.compile(r"(chua|khong) (co |duoc )?(thong tin|du lieu|cap nhat)|he thong (hien )?(chua|khong) co|"
+                           r"(chua|khong) nam (duoc |ro )?|chua ro")
+SENTENCE = re.compile(r"[^.!?\n]+[.!?]*[ \t]*")
+FACT_NUMBER = re.compile(r"\d{2,}")          # con số của dữ liệu chủ đề: 30000, 500000, 19006750, 7 ngay -> "7" quá ngắn, xem _facts
+
+
+def _facts(text: str) -> set[str]:
+    """Các con số của câu trả lời dựng từ dữ liệu (phí, ngưỡng, số ngày, hotline, giờ) ở dạng chỉ còn chữ số: câu của model phải có
+    ít nhất một số trong đó mới tính là đã nói đúng dữ liệu. Số ngày một chữ số đi kèm "ngày" ("7 ngày") cũng tính."""
+    plain = re.sub(r"(?<=\d)[.,](?=\d{3})", "", _norm(text))
+    return set(FACT_NUMBER.findall(plain)) | {m.group(0) for m in re.finditer(r"\b\d ngay\b", plain)}
+
+
+def _drop_false_no_data(answer: str, pattern: re.Pattern) -> str:
+    """Bỏ những câu model tự khẳng định chủ đề `pattern` "chưa có thông tin" — chỉ gọi khi cửa hàng CÓ dữ liệu của chủ đề đó."""
+    kept = [s for s in SENTENCE.findall(answer) if not (pattern.search(_norm(s)) and NO_DATA_CLAIM.search(_norm(s)))]
+    return re.sub(r"\n{3,}", "\n\n", "".join(kept)).strip()
+
+
+HOTLINE_WORD = re.compile(r"\bhotline\b|so (dien thoai|tong dai) (cua )?(shop|cua hang)")
+
+
+def _missing_hotline(answer: str) -> str | None:
+    """Số hotline của cửa hàng (chỉ chữ số) khi câu trả lời bảo khách gọi hotline mà không ghi số; None khi đã có số, không nhắc
+    hotline, hoặc chưa đọc được Cài đặt (không tự nêu số nào)."""
+    settings = shop_settings.current()
+    digits = re.sub(r"\D", "", settings.shop.hotline) if settings and settings.shop.hotline else ""
+    if not digits or not HOTLINE_WORD.search(_norm(answer)):
+        return None
+    return None if digits in re.sub(r"\D", "", answer) else digits
+
+
+def hotline_note(digits: str) -> str:
+    return f"Hotline của {shop_settings.shop_name()}: **{shop_settings.current().shop.hotline}**."
+
+
 def _human_text(state: AgentState) -> str:
     human = next((m for m in reversed(state.get("messages") or []) if m.type == "human"), None)
     return (human.text if hasattr(human, "text") else str(human.content)) if human is not None else ""
@@ -157,6 +220,8 @@ class PolicyGuard(AgentMiddleware):
             emit({"type": "guard", "tier": 2, "group": "đơn hàng (chưa đăng nhập)"})
             return {"messages": [AIMessage(LOGIN_REPLY)], "jump_to": "end"}
         topics = policy_topics(text, logged_in)
+        if any(t[0] == DAMAGED for t in topics):       # khiếu nại có nhắc tên sản phẩm vẫn là khiếu nại, không phải hỏi mua
+            topics, asks_product = [t for t in topics if t[0] != "đổi trả"], False
         if topics and short and not asks_product and not ORDER_INTENT.search(text):
             emit({"type": "guard", "tier": 2, "group": topics[0][0]})
             replies = list(dict.fromkeys(reply() for _, _, reply, *_ in topics))
@@ -170,21 +235,33 @@ class PolicyGuard(AgentMiddleware):
         last = msgs[-1]
         if last is None or last.type != "ai" or getattr(last, "tool_calls", None):
             return None
-        text, answer = _norm(_human_text(state)), _norm(last.text)
+        text = _norm(_human_text(state))
+        body = last.text
         # Model đã tra get_shop_policies trong lượt này: phần chính sách của câu trả lời có dữ liệu thật, không nối thêm.
         looked_up = any(getattr(m, "name", "") == "get_shop_policies" for m in _turn_tool_messages(msgs))
         notes = []
         if not looked_up:
-            for _, _, reply, note, said in policy_topics(text, bool(getattr(runtime.context, "customer_id", None))):
+            for name, pattern, reply, note, said in policy_topics(text, bool(getattr(runtime.context, "customer_id", None))):
                 extra = note()
-                if reply() not in last.text and _norm(extra) not in answer and not (said and said.search(answer)):
+                data = shop_content.topic_text(DATA_TOPICS[name]) if name in DATA_TOPICS else None
+                if data:
+                    # Cửa hàng CÓ dữ liệu: câu "chưa có thông tin phí ship / đổi trả" của model là sai -> bỏ; nhắc tới chủ đề mà
+                    # không nêu con số nào của dữ liệu thì chưa tính là đã trả lời
+                    body = _drop_false_no_data(body, pattern)
+                    facts = _facts(data)
+                    told = bool(facts & _facts(body)) if facts else bool(said and said.search(_norm(body)))
+                else:
+                    told = bool(said and said.search(_norm(body)))
+                if reply() not in body and _norm(extra) not in _norm(body) and not told:
                     notes.append(extra)
-        if ORDER_INTENT.search(text) and not ORDER_SAID.search(answer):
+        if ORDER_INTENT.search(text) and not ORDER_SAID.search(_norm(body)):
             notes.append(order_note())
+        if (hotline := _missing_hotline(body)) and not any(hotline in re.sub(r"\D", "", n) for n in notes):
+            notes.append(hotline_note(hotline))
         notes = list(dict.fromkeys(notes))
-        if not notes:
+        if not notes and body == last.text:
             return None
-        return {"messages": [AIMessage(content=last.text.rstrip() + "\n\n" + "\n\n".join(notes), id=last.id)]}   # cùng id: thay câu cũ
+        return {"messages": [AIMessage(content="\n\n".join([body.rstrip(), *notes]), id=last.id)]}   # cùng id: thay câu cũ
 
 
 policy_guard = PolicyGuard()

@@ -94,13 +94,16 @@ CANNED_CASES = [    # 23 nhóm soạn sẵn, mỗi nhóm vài biến thể (vi�
     ("câu quá ngắn / rác",  ["test", "thử xem sao", ".", "?", "👍", "😊"]),
 ]
 CANNED_REPLIES = {reply for *_, reply, _first_only in SMALLTALK} | {reply for _, _, reply in SMALLTALK_FAQ}
-FILLED_REPLIES = {r.replace("{shop}", "LuxBerry Beauty") for r in CANNED_REPLIES}         # {shop} = tên trong cài đặt mẫu
+def _filled() -> set[str]:
+    from chatbot.agent.middleware.smalltalk_guard import _vouchers_line
+    # {shop} = tên trong cài đặt mẫu; {vouchers} = voucher đang chạy của dữ liệu mẫu
+    return {r.replace("{vouchers}", _vouchers_line()).replace("{shop}", "LuxBerry Beauty") for r in CANNED_REPLIES}
 
 
 @pytest.mark.parametrize("text", [t for _, texts in CANNED_CASES for t in texts])
 def test_every_canned_group_answers_without_the_model(text):
     hit = _smalltalk_reply(text, True)
-    assert hit is not None and hit[1] in FILLED_REPLIES
+    assert hit is not None and hit[1] in _filled()
 
 
 @pytest.mark.parametrize("text, group", [
@@ -123,6 +126,18 @@ def test_canned_group_count_and_brand():
     assert sum("{shop}" in r for r in CANNED_REPLIES) == 5
     _, bargain = _smalltalk_reply("giảm giá được không", True)
     assert "voucher" in bargain and "CSKH" not in bargain                    # ưu đãi có dữ liệu thật: không đẩy sang CSKH
+    assert "LUX10" in bargain and "{vouchers}" not in bargain                # voucher đang chạy đọc từ dữ liệu cửa hàng
+
+
+def test_the_bargain_reply_states_the_real_voucher_situation(monkeypatch):
+    from chatbot.core import shop_content
+
+    monkeypatch.setattr(shop_content, "vouchers", lambda: ())                # cửa hàng hiện không có voucher nào
+    _, reply = _smalltalk_reply("bớt cho mình chút đi shop", True)
+    assert "chưa có voucher" in reply and "voucher đang chạy**" not in reply   # không được nói như thể đang có voucher
+    monkeypatch.setattr(shop_content, "vouchers", lambda: None)              # chưa đọc được: không khẳng định có hay không
+    _, reply = _smalltalk_reply("bớt cho mình chút đi shop", True)
+    assert "chưa có voucher" not in reply and "LUX10" not in reply and "có voucher nào không" in reply
 
 
 @pytest.mark.parametrize("text", [
@@ -159,7 +174,7 @@ def test_order_and_purchase_lookups_need_login_and_respect_the_orders_flag():
 def test_smalltalk_guard_middleware_jumps_to_end_with_the_canned_reply():
     guard = make_smalltalk_guard(orders_via_tool=True)
     out = _run(guard, "chào")
-    assert out["jump_to"] == "end" and out["messages"][0].content in FILLED_REPLIES
+    assert out["jump_to"] == "end" and out["messages"][0].content in _filled()
     assert _run(guard, "chào shop, da mình khô thì dùng gì") is None
     assert _run(guard, "ok", history=[HumanMessage("Gợi ý serum cho da mụn giúp mình."), AIMessage("…")]) is None
 
@@ -642,6 +657,70 @@ def test_mixed_question_keeps_the_model_answer_and_code_appends_the_policy_part(
     assert _appended("Phí ship của đơn DH000901 là bao nhiêu?", "Phí vận chuyển của đơn là 25.000đ.", ME) is None
     out = _appended("sữa rửa mặt cho da dầu loại nào ok, mua có xuất hoá đơn ko", answer)
     assert "CSKH" in out                                                       # chủ đề chưa có dữ liệu vẫn mời liên hệ CSKH
+
+
+@pytest.mark.parametrize("question, answer, must, gone", [
+    # câu trả lời thật của model (bộ đánh giá 29/11/2026, H-015 / H-016): nhắc tới chủ đề nhưng nói SAI là chưa có dữ liệu
+    ("Gợi ý kem chống nắng dưới 300k, với lại phí ship bao nhiêu ạ",
+     "Mình gợi ý **Kem Chống Nắng A** giá 250.000đ.\n\nVề thông tin phí ship, hiện mình chưa có thông tin chi tiết trong hệ thống. \n\n"
+     "Bạn muốn chọn loại kem chống nắng nào trong danh sách trên ạ?", ["30.000đ", "50.000đ"], "chưa có thông tin chi tiết"),
+    ("sữa rửa mặt cho da dầu loại nào ok, mua có được đổi trả ko shop",
+     "Mình gợi ý **Sữa Rửa Mặt B** giá 139.000đ.\n\nVề thông tin chính sách đổi trả, hiện tại hệ thống chưa có thông tin chi tiết trong "
+     "cơ sở dữ liệu. \n\nBạn muốn chọn loại sữa rửa mặt nào ở trên không ạ?", ["7 ngày"], "chưa có thông tin chi tiết"),
+    # chỉ nhắc chủ đề, không có con số nào của dữ liệu: vẫn nối dữ liệu thật
+    ("Gợi ý kem chống nắng dưới 300k, với lại phí ship bao nhiêu ạ",
+     "Mình gợi ý **Kem Chống Nắng A** giá 250.000đ. Phí ship tuỳ khu vực bạn nhé.", ["30.000đ", "50.000đ"], None),
+])
+def test_a_false_no_data_claim_about_a_topic_with_shop_data_is_replaced_by_the_data(question, answer, must, gone):
+    out = _appended(question, answer)
+    assert out and all(m in out for m in must), out
+    assert "**Kem Chống Nắng A**" in out or "**Sữa Rửa Mặt B**" in out                    # phần sản phẩm của model giữ nguyên
+    if gone:
+        assert gone not in out                                                              # câu "chưa có thông tin" sai bị bỏ
+
+
+@pytest.mark.parametrize("text", ["hang giao toi bi vo, gio lam sao", "Đơn hàng giao tới bị móp méo, chai bị nứt", "shop giao sai hàng rồi",
+                                  "nhận hàng bị thiếu món", "son mua về bị gãy, giờ sao shop"])
+def test_damaged_or_wrong_delivery_is_answered_from_the_return_policy_with_the_hotline(text):
+    reply = _policy(text)
+    # bộ đánh giá 29/11/2026 (P-004): model tự hứa "đổi trả hoặc hoàn tiền" và bảo gửi ảnh qua khung chat
+    assert reply and "xin lỗi" in reply.lower() and "7 ngày" in reply and "CSKH" in reply and "19006750" in reply, reply
+    assert "hoàn tiền cho bạn" not in reply and reply.count("Chính sách đổi trả") == 1
+
+
+@pytest.mark.parametrize("text", ["da mình bị hỏng do dùng kem trộn", "sữa rửa mặt nào không làm da bị khô", "kem này có bị vón không"])
+def test_skin_or_product_questions_are_not_taken_for_a_damaged_delivery(text):
+    assert _policy(text) is None
+
+
+def test_damaged_delivery_without_a_readable_policy_sends_the_customer_to_support(monkeypatch):
+    from chatbot.core import shop_content
+
+    monkeypatch.setattr(shop_content, "return_policy", lambda: None)
+    reply = _policy("hang giao toi bi vo, gio lam sao")
+    assert "CSKH" in reply and "7 ngày" not in reply
+
+
+def test_telling_the_customer_to_call_the_hotline_always_gives_the_real_number(monkeypatch):
+    from chatbot.core import shop_settings
+
+    # câu trả lời thật của model (bộ đánh giá 29/11/2026, K-015): bảo gọi hotline mà không có số
+    answer = ("Dạ, đơn hàng **DH000901** của bạn đã Hoàn thành nên không thể hủy được nữa ạ.\n\nNếu sản phẩm gặp vấn đề, bạn "
+              "liên hệ hotline để được hỗ trợ nhanh nhất nhé!")
+    out = _appended("huỷ đơn đó giúp mình", answer, ME)
+    assert out.startswith(answer) and "19006750" in out
+    assert _appended("huỷ đơn đó giúp mình", answer.replace("hotline", "hotline 1900 6750"), ME) is None     # đã có số
+    monkeypatch.setattr(shop_settings, "current", lambda: None)
+    assert _appended("huỷ đơn đó giúp mình", answer, ME) is None                 # chưa đọc được Cài đặt: không tự nêu số nào
+
+
+def test_a_no_data_claim_stays_when_the_shop_data_really_cannot_be_read(monkeypatch):
+    from chatbot.core import shop_settings
+
+    monkeypatch.setattr(shop_settings, "current", lambda: None)
+    answer = "Mình gợi ý **Kem Chống Nắng A** giá 250.000đ.\n\nVề phí ship, hiện mình chưa có thông tin chi tiết."
+    out = _appended("Gợi ý kem chống nắng dưới 300k, với lại phí ship bao nhiêu ạ", answer)
+    assert out is None or "chưa có thông tin chi tiết" in out
 
 
 def test_no_note_is_appended_when_the_model_already_looked_the_policy_up():

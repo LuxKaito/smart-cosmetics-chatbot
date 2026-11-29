@@ -11,7 +11,7 @@ from langgraph.runtime import Runtime
 from chatbot.agent.context import CustomerContext
 from chatbot.agent.features import on
 from chatbot.agent.middleware._shared import emit
-from chatbot.core import shop_settings
+from chatbot.core import shop_content, shop_settings
 
 log = logging.getLogger(__name__)
 
@@ -67,9 +67,8 @@ SMALLTALK_FAQ = [
         r".*(giam gia( cho (minh|toi|em|tui|e|chi|anh))? (duoc|them|chut|ti|xiu|nua)"
         r"|\bbot( cho (minh|toi|em|tui|e|chi|anh))? (chut|ti|xiu|it|gia|di|nua)\b"
         r"|re hon (duoc|chut)|(co )?discount (khong|duoc khong)|sale (them|khong)|thuong (lai|luong) gia|lay re|fix gia).*"),
-     "Giá bán do {shop} niêm yết nên mình không tự giảm thêm được ạ. 🙏 Ưu đãi hiện có là các **voucher đang chạy** — bạn nhắn "
-     "\"có voucher nào không\" là mình xem giúp ngay. Còn nếu bạn cần **sản phẩm giá tốt trong ngân sách của mình**, cứ nói khoảng "
-     "giá là mình lọc giúp!"),
+     "Giá bán do {shop} niêm yết nên mình không tự giảm thêm được ạ. 🙏 {vouchers} Còn nếu bạn cần **sản phẩm giá tốt trong ngân "
+     "sách của mình**, cứ nói khoảng giá là mình lọc giúp!"),
 ]
 
 # "Đơn hàng của tôi" — CẦN ĐĂNG NHẬP mới áp dụng (khách vãng lai hỏi "tôi đã mua gì/đơn của tôi" phải được LLM
@@ -212,7 +211,19 @@ def _smalltalk_reply(text: str, first_turn: bool, logged_in: bool = False, order
     hit = _match_smalltalk(text, first_turn, logged_in, orders_via_tool)
     if hit is None or "{shop}" not in hit[1]:
         return hit
-    return hit[0], hit[1].replace("{shop}", shop_settings.shop_name())
+    reply = hit[1].replace("{vouchers}", _vouchers_line()) if "{vouchers}" in hit[1] else hit[1]
+    return hit[0], reply.replace("{shop}", shop_settings.shop_name())
+
+
+def _vouchers_line() -> str:
+    """Câu về ưu đãi trong lời đáp khi khách mặc cả, theo voucher ĐANG CHẠY của cửa hàng (không nói như thể đang có khi không có)."""
+    items = shop_content.vouchers()
+    if items is None:                                   # chưa đọc được danh sách: không khẳng định có hay không
+        return "Ưu đãi chính thức là các voucher của cửa hàng — bạn nhắn \"có voucher nào không\" là mình xem giúp."
+    if not items:
+        return "Hiện {shop} chưa có voucher / mã giảm giá nào đang chạy; giá đang bán đã gồm phần giảm giá (nếu có)."
+    codes = ", ".join(f"**{v.code}** ({v.benefit})" for v in items[:3])
+    return f"Ưu đãi đang chạy là các voucher: {codes} — bạn lưu ở trang Khuyến mãi rồi chọn khi thanh toán nhé."
 
 
 def _match_smalltalk(text: str, first_turn: bool, logged_in: bool, orders_via_tool: bool | None) -> tuple[str, str] | None:
