@@ -15,7 +15,7 @@ ENV UV_COMPILE_BYTECODE=1 \
     HF_HOME=/models \
     PATH="/app/.venv/bin:$PATH"
 
-# Giữ đúng bố cục của repo (/app/src, /app/models, /app/data/seed, /app/secrets): chatbot/core/config.py tính đường dẫn
+# Giữ đúng bố cục của repo (/app/src, /app/models, /app/data/seed): chatbot/core/config.py tính đường dẫn
 # từ gốc repo, ở đây là /app.
 WORKDIR /app
 
@@ -25,7 +25,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
     uv sync --locked --no-install-project
 
-# Mã nguồn và các tệp chạy kèm. .dockerignore là danh sách cho phép nên .env, secrets/, tests/, evals/ không vào image.
+# Mã nguồn và các tệp chạy kèm. .dockerignore là danh sách cho phép nên .env, tests/, evals/ không vào image.
 COPY pyproject.toml uv.lock .python-version alembic.ini ./
 COPY src/ src/
 COPY models/ models/
@@ -39,10 +39,10 @@ COPY --from=us-central1-docker.pkg.dev/database-toolbox/toolbox/toolbox:1.12.0 /
 # Dữ liệu gốc cho `chatbot seed` / `chatbot build-kg`.
 COPY data/seed /app/data/seed
 
-# Chạy bằng tài khoản thường. /models, var/ và secrets/ thuộc về tài khoản này để ghi được.
+# Chạy bằng tài khoản thường. /models và var/ thuộc về tài khoản này để ghi được.
 RUN useradd --create-home --uid 1000 app \
-    && mkdir -p /models /app/var /app/secrets \
-    && chown -R app:app /models /app/var /app/secrets
+    && mkdir -p /models /app/var \
+    && chown -R app:app /models /app/var
 USER app
 
 # MCP Redis chạy bằng uvx: tải sẵn đúng phiên bản (khớp src/chatbot/mcp/servers.py) vào cache của tài khoản app, để lần

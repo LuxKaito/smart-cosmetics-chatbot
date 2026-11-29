@@ -4,7 +4,7 @@
 
 Năm tool hẹp theo đúng nghiệp vụ, không có tool lịch tổng quát. Lịch hẹn là nghiệp vụ của dịch vụ `booking` của cửa hàng: server
 này chỉ gọi BFF (`chatbot.booking.shop_client`) rồi đổi kết quả sang dạng agent đọc (`chatbot.booking.views`). Thư xác nhận / đổi /
-huỷ do cửa hàng gửi; Google Calendar (nếu bật) cũng do cửa hàng đồng bộ.
+huỷ / nhắc lịch do cửa hàng gửi.
 
 `customer_token` là token khách mà BFF gửi cho chatbot ở lượt chat đó; backend lấy từ request rồi truyền vào, KHÔNG do LLM điền.
 Token không được ghi log và không có trong kết quả. Kết quả không có tên, email hay số điện thoại của khách.
