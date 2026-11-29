@@ -3,6 +3,7 @@
 `agent.invoke(..., context=CustomerContext(customer_id=...))` — backend gán context sau khi xác thực; `thread_id` giữ hội
 thoại nhiều lượt.
 """
+from collections.abc import Callable
 from functools import lru_cache
 
 from langchain.agents import create_agent
@@ -28,18 +29,45 @@ from chatbot.core.config import get_settings
 from chatbot.db.checkpointer import make_checkpointer
 from chatbot.evaluator.service import Evaluator, report_stats_at_exit
 from chatbot.llm.factory import advisor_models, get_llm, make_model, rotation_enabled, structured
-from chatbot.llm.key_pool import pool_for
+from chatbot.llm.key_pool import KeysExhausted, is_key_error, is_overload_error, pool_for
+
+
+def evaluator_models() -> list[str]:
+    """EVALUATOR_MODEL: model chấm, kèm model dự phòng cách nhau dấu phẩy, thử theo thứ tự (ví dụ cổng Beeknoee trả phí
+    trước, key Google miễn phí sau); bỏ trùng."""
+    return list(dict.fromkeys(m.strip() for m in get_settings().evaluator_model.split(",") if m.strip()))
+
+
+def first_that_answers(invokers: list[Callable]) -> Callable:
+    """Gọi lần lượt từng `invoke(schema, messages)` cho tới khi một cái trả lời. Chỉ chuyển sang cái kế tiếp khi lỗi gắn với
+    key (hết tiền 402, bị từ chối 403, hết hạn mức 429, hết key) hoặc model quá tải; lỗi do chính request thì báo ngay."""
+    def invoke(schema, messages):
+        last: BaseException | None = None
+        for call in invokers:
+            try:
+                return call(schema, messages)
+            except Exception as exc:
+                if not (isinstance(exc, KeysExhausted) or is_key_error(exc) or is_overload_error(exc)):
+                    raise
+                last = exc
+        raise last if last else RuntimeError("Chưa khai báo EVALUATOR_MODEL")
+    return invoke
 
 
 def build_evaluator(features: set[str]) -> Evaluator:
-    """Evaluator agent: model KHÁC model của Advisor (giảm thiên vị tự chấm), structured output, fail-open."""
+    """Evaluator agent: model KHÁC model của Advisor (giảm thiên vị tự chấm), structured output, fail-open. Model chấm chính
+    hết tiền / hết hạn mức / quá tải thì dùng model dự phòng kế tiếp trong EVALUATOR_MODEL."""
     settings = get_settings()
-    model_name = settings.evaluator_model
+    models = evaluator_models()
     rotate = rotation_enabled(features)
-    cache = {}
     report_stats_at_exit()
-    return Evaluator(lambda schema, messages: (cache.get(schema) or cache.setdefault(
-        schema, structured(schema, model_name, settings.evaluator_timeout, rotate=rotate)))(messages), model_name)
+
+    def invoker(model_name: str) -> Callable:
+        cache = {}
+        return lambda schema, messages: (cache.get(schema) or cache.setdefault(
+            schema, structured(schema, model_name, settings.evaluator_timeout, rotate=rotate)))(messages)
+
+    return Evaluator(first_that_answers([invoker(m) for m in models]), models[0] if models else "")
 
 
 def build_tools(features: set[str]) -> list:
