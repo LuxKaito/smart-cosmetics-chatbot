@@ -23,7 +23,7 @@ from pathlib import Path
 
 SOURCE = Path(__file__).with_name("chatbot_v5.jsonl")
 OUT = Path(__file__).with_name("chatbot_v6.jsonl")
-VERSION = "v6.1"
+VERSION = "v6.2"
 # Số thứ tự của các câu giữ lại trong từng nhóm (mã câu = "<nhóm>-<số>")
 KEEP = {
     # tìm theo thành phần / không chứa / khoảng giá; câu nhiều ý; câu tả tình trạng; bẫy số (30ml, 30 tuổi); ba hội thoại

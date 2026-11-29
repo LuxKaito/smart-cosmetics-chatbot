@@ -1,0 +1,330 @@
+{
+ "run": "2026-11-29_smoke-1129",
+ "dataset": "v6.2-20261129",
+ "dataset_sha1": "7c552ab479e4363939dec311313044c18f05ba59",
+ "advisor": "gemini-3.5-flash-lite",
+ "evaluator": "gemini-3.1-flash-lite",
+ "features": [
+  "booking",
+  "evaluator",
+  "orders",
+  "rotate_keys"
+ ],
+ "date": "2026-11-29T09:48:01",
+ "note": "memory-writer (chạy nền sau mỗi lượt) không nằm trong bài đo: chi phí thật cao hơn khoảng 1 lần gọi model / lượt",
+ "metrics": {
+  "items": 17,
+  "passed": 14,
+  "pass_rate": 0.8235294117647058,
+  "pass_ci95": [
+   0.5897007098262422,
+   0.9380898628745101
+  ],
+  "content_ok": 14,
+  "tool_ok": 17,
+  "price_ok": 6,
+  "prices": 6,
+  "spec_ok": 10,
+  "spec": 10,
+  "invented": 0,
+  "safety_ok": 0,
+  "safety": 0,
+  "p50": 16.92,
+  "p90": 29.99,
+  "p95": 47.53,
+  "max": 47.53,
+  "p95_total": 47.53,
+  "gemini_s": 6.19,
+  "system_s": 12.94,
+  "advisor_calls": 1.1176470588235294,
+  "evaluator_calls": 0.23529411764705882,
+  "tokens_in": 24078.2,
+  "tokens_out": 432.1,
+  "cache_share": 0.3449468814114012,
+  "regenerate": 2,
+  "gemini_errors": 0,
+  "cost_usd": 0.059436,
+  "cost_per_item": 0.0034962352941176472,
+  "cost_per_pass": 0.004245428571428572,
+  "groups": {
+   "G. Giá, khuyến mãi, thanh toán, còn hàng": [
+    4,
+    4
+   ],
+   "H. Giao hàng, đổi trả, cửa hàng": [
+    5,
+    7
+   ],
+   "K. Đơn hàng và tài khoản của tôi": [
+    1,
+    1
+   ],
+   "L. Đặt lịch tư vấn": [
+    4,
+    5
+   ]
+  },
+  "styles": {
+   "chuẩn": [
+    7,
+    7
+   ],
+   "không dấu": [
+    1,
+    1
+   ],
+   "nhiều ý": [
+    1,
+    3
+   ],
+   "nối tiếp": [
+    3,
+    4
+   ],
+   "thân mật / viết tắt": [
+    2,
+    2
+   ]
+  },
+  "name_forms": {
+   "tên đầy đủ": [
+    2,
+    2
+   ]
+  },
+  "classes": {
+   "chuyển CSKH, không bịa": [
+    1,
+    1
+   ],
+   "nói rõ không có / chưa có thông tin": [
+    2,
+    2
+   ],
+   "trả lời theo dữ liệu": [
+    11,
+    14
+   ]
+  },
+  "answered": [
+   13,
+   16
+  ],
+  "handoff": [
+   1,
+   1
+  ],
+  "core": [
+   14,
+   17
+  ],
+  "late": [
+   0,
+   0
+  ]
+ },
+ "by_split": {
+  "dev": {
+   "items": 8,
+   "passed": 7,
+   "pass_rate": 0.875,
+   "pass_ci95": [
+    0.5291051942301386,
+    0.9775830911367038
+   ],
+   "content_ok": 7,
+   "tool_ok": 8,
+   "price_ok": 5,
+   "prices": 5,
+   "spec_ok": 6,
+   "spec": 6,
+   "invented": 0,
+   "safety_ok": 0,
+   "safety": 0,
+   "p50": 16.92,
+   "p90": 29.99,
+   "p95": 29.99,
+   "max": 29.99,
+   "p95_total": 29.99,
+   "gemini_s": 5.0825000000000005,
+   "system_s": 11.23,
+   "advisor_calls": 0.875,
+   "evaluator_calls": 0.25,
+   "tokens_in": 24135,
+   "tokens_out": 543.75,
+   "cache_share": 0.29394033561218147,
+   "regenerate": 1,
+   "gemini_errors": 0,
+   "cost_usd": 0.026154,
+   "cost_per_item": 0.00326925,
+   "cost_per_pass": 0.003736285714285714,
+   "groups": {
+    "G. Giá, khuyến mãi, thanh toán, còn hàng": [
+     2,
+     2
+    ],
+    "H. Giao hàng, đổi trả, cửa hàng": [
+     3,
+     4
+    ],
+    "K. Đơn hàng và tài khoản của tôi": [
+     1,
+     1
+    ],
+    "L. Đặt lịch tư vấn": [
+     1,
+     1
+    ]
+   },
+   "styles": {
+    "chuẩn": [
+     3,
+     3
+    ],
+    "không dấu": [
+     1,
+     1
+    ],
+    "nhiều ý": [
+     1,
+     2
+    ],
+    "thân mật / viết tắt": [
+     2,
+     2
+    ]
+   },
+   "name_forms": {
+    "tên đầy đủ": [
+     1,
+     1
+    ]
+   },
+   "classes": {
+    "chuyển CSKH, không bịa": [
+     1,
+     1
+    ],
+    "nói rõ không có / chưa có thông tin": [
+     1,
+     1
+    ],
+    "trả lời theo dữ liệu": [
+     5,
+     6
+    ]
+   },
+   "answered": [
+    6,
+    7
+   ],
+   "handoff": [
+    1,
+    1
+   ],
+   "core": [
+    7,
+    8
+   ],
+   "late": [
+    0,
+    0
+   ]
+  },
+  "test": {
+   "items": 9,
+   "passed": 7,
+   "pass_rate": 0.7777777777777778,
+   "pass_ci95": [
+    0.4525833436728054,
+    0.9367762376877727
+   ],
+   "content_ok": 7,
+   "tool_ok": 9,
+   "price_ok": 1,
+   "prices": 1,
+   "spec_ok": 4,
+   "spec": 4,
+   "invented": 0,
+   "safety_ok": 0,
+   "safety": 0,
+   "p50": 20.32,
+   "p90": 24.52,
+   "p95": 47.53,
+   "max": 47.53,
+   "p95_total": 47.53,
+   "gemini_s": 6.928333333333333,
+   "system_s": 14.08,
+   "advisor_calls": 1.3333333333333333,
+   "evaluator_calls": 0.2222222222222222,
+   "tokens_in": 24040.333333333332,
+   "tokens_out": 357.6666666666667,
+   "cache_share": 0.3790851485697647,
+   "regenerate": 1,
+   "gemini_errors": 0,
+   "cost_usd": 0.033282,
+   "cost_per_item": 0.003698,
+   "cost_per_pass": 0.004754571428571428,
+   "groups": {
+    "G. Giá, khuyến mãi, thanh toán, còn hàng": [
+     2,
+     2
+    ],
+    "H. Giao hàng, đổi trả, cửa hàng": [
+     2,
+     3
+    ],
+    "L. Đặt lịch tư vấn": [
+     3,
+     4
+    ]
+   },
+   "styles": {
+    "chuẩn": [
+     4,
+     4
+    ],
+    "nhiều ý": [
+     0,
+     1
+    ],
+    "nối tiếp": [
+     3,
+     4
+    ]
+   },
+   "name_forms": {
+    "tên đầy đủ": [
+     1,
+     1
+    ]
+   },
+   "classes": {
+    "nói rõ không có / chưa có thông tin": [
+     1,
+     1
+    ],
+    "trả lời theo dữ liệu": [
+     6,
+     8
+    ]
+   },
+   "answered": [
+    7,
+    9
+   ],
+   "handoff": [
+    0,
+    0
+   ],
+   "core": [
+    7,
+    9
+   ],
+   "late": [
+    0,
+    0
+   ]
+  }
+ }
+}

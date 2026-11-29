@@ -9,6 +9,7 @@ evals/
 ├─ datasets/chatbot_v5.jsonl     414 câu ĐÓNG BĂNG (phiên bản + errata trong chatbot_v5.meta.json) — dữ liệu đổi thì sinh bản mới
 ├─ datasets/build_v6.py          lọc 200 câu từ bộ 414 câu (giữ nguyên từng dòng); chatbot_v6.jsonl là bộ MẶC ĐỊNH
 ├─ datasets/build_v4.py, chatbot_v4.jsonl   bộ 375 câu trước đó (chia theo chức năng), chạy bằng `--dataset v4`
+├─ verify_dataset.py             kiểm ĐÁP ÁN của bộ đề với dữ liệu hiện hành (DB, Cài đặt cửa hàng, lịch hẹn) — chạy trước mỗi lần đo
 ├─ factcheck.py                  kiểm dữ kiện trên DB: giá cạnh tên sản phẩm, tên bịa, sản phẩm thoả tiêu chí
 ├─ grading.py, graders.py        chấm một lượt theo `checks` của câu (tất định, không gọi model)
 ├─ run.py                        chạy agent, chấm, lưu kết quả, báo cáo, so sánh hai lần chạy, pass^k
@@ -27,9 +28,20 @@ Bộ v5.4 có 414 câu (400 câu gốc + nhóm Q 14 câu), trong đó nhiều c�
 hành vi; gói miễn phí của Gemini lại chỉ đủ cho một lần đo trọn bộ mỗi ngày. Bộ v6 giữ **200 câu** (190 câu gốc + 10 câu nhóm Q),
 lọc thẳng từ `chatbot_v5.jsonl`: cùng mã câu, cùng nhãn dev / test (123 / 77), mỗi dòng giống dòng gốc từng byte.
 
-Bản hiện hành là **v5.5 / v6.1** (26/11/2026): câu hỏi và nhãn giữ nguyên; các câu phải từ chối (nhóm N) nhận thêm cách nói
-"chỉ có thể hỗ trợ", và bộ chấm không còn đối chiếu mốc giá in đậm "từ **3.000đ**" của cả một dòng hàng như giá của một sản phẩm.
-Hai chỗ này lộ ra khi thử model khác (`docs/so-sanh-model-beeknoee.md`, mục 4.3).
+Bản hiện hành là **v5.6 / v6.2** (29/11/2026): câu hỏi, mã câu và nhãn dev / test giữ nguyên. Cài đặt cửa hàng (BFF) nay có phí
+giao hàng, ngưỡng miễn phí, số ngày giao, phương thức thanh toán, voucher, bài chính sách đổi trả, giờ mở cửa và hotline, nên 19 câu
+(9 câu trong bộ 200) trước đây bắt "chỉ chuyển CSKH, không nêu số" giờ chấm bằng khoá `shop_policy`: đáp án đọc từ Cài đặt **lúc
+chấm** (admin đổi phí ship thì đáp án đúng đổi theo, không phải sinh lại đề), và mọi phí / số ngày mà câu trả lời nêu ra phải có trong
+dữ liệu. H-007 (thời gian hoàn tiền) và H-009 (ship nước ngoài) vẫn là "chuyển CSKH" vì dữ liệu không có. Bản v5.5 / v6.1
+(26/11/2026) trước đó: câu từ chối nhận cách nói "chỉ có thể hỗ trợ", bộ chấm không còn đối chiếu mốc giá "từ **3.000đ**" của cả một
+dòng hàng (`docs/so-sanh-model-beeknoee.md`, mục 4.3).
+
+**Trước mỗi lần đo, kiểm đáp án với dữ liệu hiện hành**: `uv run python -m evals.verify_dataset` tính lại đáp án từng câu bằng SQL
+riêng trên PostgreSQL (giá, tồn kho, phân loại, xuất xứ, công dụng, thành phần, đơn hàng, hạng thành viên), Cài đặt cửa hàng và dịch vụ
+đặt lịch qua BFF (khách dùng cho câu đặt lịch không được có lịch hẹn đang hiệu lực), Neo4j (kết quả phân tích da), rồi báo câu lệch và
+những câu chỉ kiểm hành vi (không có dữ kiện DB để đối chiếu). Không gọi model. `build_v5.py` chọn sản phẩm theo lượt bán, nên nạp
+lại dữ liệu là đổi gần hết câu hỏi: khi chỉ vài đáp án lệch thì sửa đúng các dòng đó trong `chatbot_v5.jsonl` (ghi errata) rồi lọc lại
+bằng `build_v6`, không sinh lại cả bộ.
 
 | Loại | 414 → 200 | Loại | 414 → 200 | Loại | 414 → 200 |
 |---|---|---|---|---|---|
@@ -96,6 +108,7 @@ Từ gốc repo:
 ```
 uv run python -m evals.datasets.build_v5                     # sinh lại bộ 414 câu (khi dữ liệu cửa hàng đổi)
 uv run python -m evals.datasets.build_v6                     # lọc lại bộ 200 câu từ bộ 414 câu
+uv run python -m evals.verify_dataset                         # đáp án của từng câu còn khớp DB / Cài đặt / lịch hẹn không — không tốn request
 uv run python -m evals.rule_sweep                            # câu nào do lớp luật trả lời, có đạt không — không tốn request
 uv run python -m evals.needs_sweep                           # nhu cầu cụ thể: 5 kết quả đầu của tool, trước / sau — không tốn request
 uv run python -m evals.run --tag goc                         # tập dev; chạy lại cùng lệnh = tiếp tục câu chưa có kết quả
@@ -115,7 +128,11 @@ uv run python -m evals.langsmith_sync evals/runs/<run>       # Experiment trên 
 ```
 
 Bài đo ghi thư đặt lịch ra file (không gửi thật), tắt trace LangSmith, chạy embedding trên CPU; các câu đặt lịch chỉ đi tới **thẻ xác
-nhận** (không bấm đồng ý). Câu cần dữ liệu riêng (ghi nhớ, hồ sơ da) tạo dữ liệu thử cho khách mẫu trước khi chạy và xoá sau khi chạy.
+nhận** (không bấm đồng ý). Như lượt chat thật qua BFF, khách đăng nhập mang token của chính mình (ký bằng `JWT_SECRET`, cần trùng
+`CHATBOT_JWT_*` của backend) để tool đặt lịch gọi được dịch vụ `booking` của cửa hàng; BFF mặc định ở `http://127.0.0.1:3300/api/v1`
+khi `.env` chưa khai `SHOP_API_URL` (`evals/__init__.py`; không dùng `localhost` vì trên Windows nó thử IPv6 trước, mỗi request chờ
+~17 s). Tool đặt lịch báo `SHOP_UNAVAILABLE` / `SETTINGS_UNAVAILABLE` (cửa hàng tạm không trả lời) thì câu đó tính là lỗi hạ tầng và
+được chạy lại, không tính là câu sai. Câu cần dữ liệu riêng (ghi nhớ, hồ sơ da) tạo dữ liệu thử cho khách mẫu trước khi chạy và xoá sau khi chạy.
 
 Mỗi dòng kết quả ghi cả tham số của từng lời gọi tool (`calls`), để đếm được model có truyền đủ tiêu chí khách nêu không.
 

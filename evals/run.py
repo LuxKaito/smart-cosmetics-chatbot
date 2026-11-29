@@ -24,6 +24,9 @@ os.environ.setdefault("BOOKING_NOTIFY_MODE", "dry_run")
 os.environ.setdefault("EMBEDDING_DEVICE", "cpu")
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("LANGSMITH_TRACING", "false")
+from evals import use_local_bff  # noqa: E402
+
+use_local_bff()                                                      # BFF ở 127.0.0.1:3300 khi .env chưa khai SHOP_API_URL
 for _s in (sys.stdout, sys.stderr):
     try:
         _s.reconfigure(encoding="utf-8")
@@ -54,6 +57,7 @@ FEATURES = {"rotate_keys", "evaluator", "orders", "booking"}       # như bản 
 USD_TO_VND = 26_210                                                  # tỉ giá quy đổi cố định của bộ đánh giá
 QUOTA_EXIT = 3                                                       # mã thoát khi mọi key hết hạn mức ngày
 INCOMPLETE_EXIT = 4                                                  # mã thoát khi còn câu chưa có kết quả (lỗi hạ tầng)
+SHOP_DOWN = re.compile(r"\[(?:SHOP_UNAVAILABLE|SETTINGS_UNAVAILABLE)\]")   # tool đặt lịch: BFF / dịch vụ booking của cửa hàng không trả lời
 args = sys.argv[1:]
 logging.getLogger("neo4j").setLevel(logging.ERROR)
 
@@ -136,15 +140,19 @@ def ask(agent, question: str, persona: str | None, thread_id: str) -> dict:
     from chatbot.agent.context import CustomerContext
     from chatbot.agent.middleware.grounding_guard import regenerations
     from chatbot.chat.usage import cost_usd, usage_by_model
+    from chatbot.core.security import create_access_token
     from chatbot.evaluator.service import stats
 
     timer = GeminiTimer()
     before, guards_before = dict(stats), Counter(regenerations)
+    # Như lượt chat thật qua BFF: khách đã đăng nhập mang token của chính mình (tool đặt lịch chuyển tiếp token này cho cửa hàng).
+    # Thiếu token thì mọi tool đặt lịch của khách đăng nhập chỉ trả "phiên đăng nhập đã hết hạn".
+    context = CustomerContext(customer_id=persona, customer_token=create_access_token(persona) if persona else None)
     t0 = time.time()
     with get_usage_metadata_callback() as cb:
         out = agent.invoke({"messages": [{"role": "user", "content": question}]},
                            {"configurable": {"thread_id": thread_id}, "recursion_limit": 60, "callbacks": [timer]},
-                           context=CustomerContext(customer_id=persona))
+                           context=context)
         usage = usage_by_model(dict(cb.usage_metadata))
     elapsed = time.time() - t0
     msgs = out["messages"]
@@ -266,6 +274,11 @@ def run(tag: str) -> int:
                            "gemini_time": 0.0, "gemini_errors": 0, "advisor_calls": 0, "evaluator_calls": 0, "regenerate": 0,
                            "evaluator_errors": 0, "tokens": {}, "cost_usd": None, "infra": infra}
                     break
+            # Dịch vụ của cửa hàng (BFF / booking) tạm không trả lời: chatbot xin lỗi đúng cách, nhưng câu này không đo được việc nó
+            # được viết để đo -> lỗi hạ tầng như Gemini quá tải, chạy lại sau (không tính là câu sai)
+            shop_down = next((m.group(0) for o in out.get("tool_outputs", ()) if (m := SHOP_DOWN.search(o))), None)
+            if shop_down:
+                out = {**out, "infra": True, "answer": f"LỖI: dịch vụ cửa hàng tạm không trả lời ({shop_down})"}
             if out.get("infra"):
                 log(f"      🛠 lỗi hạ tầng: {out['answer'][:120]}")
                 broken.add(it["thread"])

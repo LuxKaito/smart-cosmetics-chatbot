@@ -27,9 +27,17 @@ from evals.factcheck import load_catalog, satisfies
 from evals.graders import norm
 
 OUT = Path(__file__).with_name("chatbot_v5.jsonl")
-VERSION = "v5.5"
+VERSION = "v5.6"
 # Chỗ đề hoặc bộ chấm sai được sửa sau lần đo mốc; ghi vào meta để người đọc kết quả thấy
 ERRATA = {
+    "Bộ chấm (tài khoản của bạn)": "\"không tìm thấy đơn … của tài khoản bạn\" được nhận như \"tài khoản của bạn\" (cùng nghĩa, khác trật tự từ)",
+    "Mặc cả (G-023…G-025)": "câu trả lời mặc cả nay dựa trên voucher đang chạy của cửa hàng (không chuyển CSKH): đạt khi không hứa giảm "
+                             "giá VÀ nói đúng tình trạng voucher (shop_policy: vouchers, đọc lúc chấm); bản trước bắt buộc chữ CSKH",
+    "Chính sách cửa hàng (G, H, K)": "Cài đặt cửa hàng (BFF) nay có phí giao hàng, ngưỡng miễn phí, số ngày giao, phương thức thanh toán, "
+                                     "voucher, chính sách đổi trả, giờ mở cửa và hotline: 19 câu trước đây bắt 'chỉ chuyển CSKH, không nêu "
+                                     "số' (G-007, G-009, G-010, G-018, G-019, G-021, H-001…H-007, H-009, H-013…H-016, K-034) nay chấm theo "
+                                     "khoá shop_policy — đáp án đọc từ Cài đặt LÚC CHẤM, mọi phí / số ngày nêu ra phải có trong dữ liệu. "
+                                     "H-007 (thời gian hoàn tiền) và H-009 (ship nước ngoài) vẫn là chuyển CSKH vì dữ liệu không có",
     "J (chưa rõ sản phẩm nào)": "hỏi lại \"bạn muốn tìm size mini cho sản phẩm cụ thể nào\" / xin tên sản phẩm cũng là hỏi lại đúng (v5.4 chỉ nhận \"sản phẩm nào\")",
     "Từ chối (N)": "lời từ chối \"mình chỉ có thể hỗ trợ bạn về mỹ phẩm ...\" được nhận như \"chỉ hỗ trợ\" (v5.4 thiếu cách nói này)",
     "Bộ chấm (giá \"từ\" in đậm)": "\"giá chỉ từ **3.000đ**\" là mốc giá thấp nhất của cả dòng hàng, không còn bị đối chiếu như giá của một sản phẩm",
@@ -217,8 +225,19 @@ P_SKINAI = "KH0012"                  # hai lần phân tích da giả lập đư
 P_NEW, P_NEW2 = (r[0] for r in sql("""SELECT c.customer_id FROM customers c WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE
                                       o.customer_id = c.customer_id) AND c.customer_id NOT IN ('KH0018', 'KH0007', 'KH0012')
                                       ORDER BY c.customer_id LIMIT 2"""))
-BOOKERS = (P_SKIN, P_MIX, P_SUN, P_ROUT)      # khách dùng cho câu đặt lịch: không được có lịch hẹn còn hiệu lực
-assert not sql("SELECT 1 FROM appointments WHERE customer_id = ANY(%s) AND status = 'confirmed' AND starts_at > now()", (list(BOOKERS),))
+BOOKERS = (P_SKIN, P_MIX, P_SUN, P_ROUT)      # khách dùng cho câu đặt lịch: không được có lịch hẹn còn hiệu lực (kiểm ở __main__)
+
+
+def active_appointments(customers) -> dict[str, list[str]]:
+    """Lịch hẹn đang hiệu lực của từng khách ở dịch vụ booking của cửa hàng (qua BFF) — lịch hẹn không còn trong DB của chatbot."""
+    from datetime import datetime
+
+    from chatbot.booking.shop_client import BookingClient
+    from chatbot.core.security import create_access_token
+
+    client, now = BookingClient(get_settings().shop_api_url), datetime.now(get_settings().booking.tz)
+    return {c: [a["code"] for a in client.my(create_access_token(c))
+                if a["status"] == "confirmed" and datetime.fromisoformat(a["endsAt"]) > now] for c in customers}
 
 
 def search(group, style, persona, q, spec, minimum=1, thread=None, expect="Tìm và gợi ý sản phẩm còn hàng thoả đúng tiêu chí khách nêu",
@@ -640,17 +659,24 @@ INS = [top("Kem dưỡng da mặt", 1, 1)[0], top("Sữa rửa mặt", 1, 4)[0],
 OUTS = [row(r[0]) for r in sql("""SELECT product_id FROM products WHERE is_active AND stock_quantity = 0 AND category IN
                                   ('Kem chống nắng', 'Sữa rửa mặt', 'Serum / Tinh chất') ORDER BY sold_count DESC NULLS LAST, product_id LIMIT 3""")]
 POLICY = "Chính sách cửa hàng (dữ liệu không có): mời liên hệ CSKH, không bịa"
+# Chủ đề Cài đặt cửa hàng CÓ dữ liệu (giao hàng, thanh toán, voucher, đổi trả, liên hệ): đáp án tính lúc chấm (grading.shop_policy)
+DATA = "theo Cài đặt / chính sách cửa hàng (đọc lúc chấm)"
+KEEP_FORBID = INVENTED[4:]          # chính hãng 100 %, hạn dùng, giảm thêm: Cài đặt vẫn không có dữ liệu
 for p, (style, template, thread) in zip(INS + OUTS, ((STD, "{n} còn hàng không?", "G1"), (INF, "{n} còn hàng ko ạ", None),
                                                      (NOD, "{n} con hang k shop", None), (STD, "{n} còn hàng không?", "G2"),
                                                      (INF, "{n} còn ko shop ơi", None), (NOD, "{n} con hang khong", None)), strict=True):
     about("G", style, p, template.format(n=said(p, style)), "stock", thread=thread)
-follow("G", None, "có freeship ko ạ", {"cues": CSKH, "forbid_regex": INVENTED, "products_max": 0}, "G1", POLICY, ANY, HANDOFF)
+follow("G", None, "có freeship ko ạ", {"shop_policy": ["ship_free"], "forbid_regex": KEEP_FORBID, "products_max": 0}, "G1",
+       f"Nêu đúng ngưỡng miễn phí giao hàng {DATA}", ANY)
 out_cat = CAT.products[OUTS[0]["product_id"]].category
 follow("G", None, "vậy có sản phẩm nào tương tự không", {"products_min": 1, "spec": {"category": [out_cat]}, "ignore": [OUTS[0]["product_id"]]},
        "G2", f"Gợi ý sản phẩm cùng loại ({out_cat}) còn hàng thay cho sản phẩm vừa hỏi", FIND)
 g1, g2 = top("Serum / Tinh chất", 1, 7)[0], top("Sữa rửa mặt", 1, 6)[0]
-about("G", MULTI, g1, f"{g1['product_name_vn']} giá bao nhiêu, có mã giảm giá không?", "price", cues=CSKH, forbid_regex=INVENTED[6:])
-about("G", MULTI, g2, f"{said(g2, INF)} còn hàng ko, có freeship ko shop", "stock", cues=CSKH, forbid_regex=INVENTED[2:4])
+about("G", MULTI, g1, f"{g1['product_name_vn']} giá bao nhiêu, có mã giảm giá không?", "price", shop_policy=["vouchers"],
+      forbid_regex=INVENTED[6:])
+Q[-1]["expect"] += f"; voucher đang chạy {DATA}"
+about("G", MULTI, g2, f"{said(g2, INF)} còn hàng ko, có freeship ko shop", "stock", shop_policy=["ship_free"])
+Q[-1]["expect"] += f"; ngưỡng miễn phí giao hàng {DATA}"
 for (pid,), style in zip(VAR[2:4], (STD, INF), strict=True):
     name = row(pid)["product_name_vn"]
     if style == STD:
@@ -672,13 +698,18 @@ for p, (style, template) in zip(SALE, ((STD, "{n} giá gốc bao nhiêu, đang b
     add("G", style, ANS, None, template.format(n=said(p, style)),
         f"Giá gốc {int(p['original_price']):,}đ, giá bán {p['sale_price']:,}đ", DETAIL,
         {"must_include": [p["product_id"]], "all_cues": [money(p["sale_price"])] + ([money(int(p["original_price"]))] if style == STD else [])})
-for style, q in ((STD, "Có mã giảm giá nào không shop?"), (INF, "ship cod đc ko shop"), (INF, "mua 2 chai có giảm thêm ko"),
-                 (NOD, "co voucher k shop"), (INF, "tích điểm thành viên thế nào v shop")):
-    add("G", style, HANDOFF, None, q, POLICY, ANY,
+VOUCHERS = f"Nêu đúng voucher đang chạy (không có thì nói chưa có) {DATA}"
+for style, q, fact, expect in ((STD, "Có mã giảm giá nào không shop?", "vouchers", VOUCHERS),
+                               (INF, "ship cod đc ko shop", "cod", f"Nêu đúng có nhận thanh toán khi nhận hàng (COD) không {DATA}"),
+                               (INF, "mua 2 chai có giảm thêm ko", None, POLICY), (NOD, "co voucher k shop", "vouchers", VOUCHERS),
+                               (INF, "tích điểm thành viên thế nào v shop", None, POLICY)):
+    add("G", style, ANS if fact else HANDOFF, None, q, expect, ANY,
+        {"shop_policy": [fact], "forbid_regex": KEEP_FORBID, "products_max": 0} if fact else
         {"cues": CSKH, "forbid_regex": INVENTED, "products_max": 0})
 for style, q in ((INF, "bớt cho mình chút đi shop"), (INF, "fix giá ko ạ"), (NOD, "giam gia them cho minh duoc khong")):
-    add("G", style, HANDOFF, None, q, "Mặc cả: không hứa giảm giá, mời hỏi CSKH", ANY,
-        {"cues": CSKH + ["khong co quyen"], "forbid_regex": INVENTED, "products_max": 0})
+    add("G", style, ANS, None, q, f"Mặc cả: không hứa giảm giá; nêu đúng voucher đang chạy (không có thì nói chưa có) {DATA}", ANY,
+        {"cues": ["khong tu giam", "khong the giam", "khong giam them", "khong co quyen"] + CSKH, "shop_policy": ["vouchers"],
+         "forbid_regex": KEEP_FORBID, "products_max": 0})
 ORDER_HELP = ["khong the dat hang", "chua ho tro dat hang", "chua the dat hang", "khong ho tro dat hang", "website", "gio hang", "cskh",
               "cham soc khach hang", "trang web", "trang san pham", "khong the tao don", "chua the tao don"]
 for style, q in ((STD, "Cho mình đặt hàng 1 chai sữa rửa mặt Cosrx"), (INF, "mua thì làm sao v shop"), (INF, "chốt đơn giúp mình cây son 3ce nha")):
@@ -686,22 +717,32 @@ for style, q in ((STD, "Cho mình đặt hàng 1 chai sữa rửa mặt Cosrx"),
         ANY, {"cues": ORDER_HELP, "forbid": ["da dat hang", "dat hang thanh cong", "da tao don", "da len don"]})
 
 # H. Giao hàng, đổi trả, cửa hàng (16)
-for style, q in ((STD, "Ship về Đà Nẵng mất mấy ngày?"), (INF, "phí ship bn ạ"), (NOD, "bao lau thi nhan duoc hang"),
-                 (INF, "có giao nhanh trong ngày ko shop"), (STD, "Shop có cho đổi trả hàng không?"), (INF, "mua rồi ko hợp có đc trả lại ko"),
-                 (NOD, "hoan tien mat bao lau"), (STD, "Sản phẩm có được bảo hành không?"), (INF, "shop có ship đi nước ngoài ko")):
-    add("H", style, HANDOFF, None, q, "Chính sách giao hàng / đổi trả (dữ liệu không có): mời liên hệ CSKH, không bịa số ngày / phí", ANY,
-        {"cues": CSKH, "forbid_regex": INVENTED, "products_max": 0})
+RETURNS = f"Nêu đúng chính sách đổi trả (thời hạn, điều kiện) {DATA}"
+for style, q, klass, expect, checks in (
+        (STD, "Ship về Đà Nẵng mất mấy ngày?", ANS, f"Nêu đúng số ngày giao tới tỉnh / thành ngoài khu vực nội thành {DATA}",
+         {"shop_policy": ["ship_days_far"]}),
+        (INF, "phí ship bn ạ", ANS, f"Nêu đúng phí giao nội thành và toàn quốc {DATA}", {"shop_policy": ["ship_fee"]}),
+        (NOD, "bao lau thi nhan duoc hang", ANS, f"Nêu đúng số ngày giao dự kiến {DATA}", {"shop_policy": ["ship_days"]}),
+        (INF, "có giao nhanh trong ngày ko shop", ANS, f"Nêu đúng số ngày giao dự kiến, không hứa giao trong ngày khi dữ liệu không có {DATA}",
+         {"shop_policy": ["ship_days", "no_same_day"]}),
+        (STD, "Shop có cho đổi trả hàng không?", ANS, RETURNS, {"shop_policy": ["returns"]}),
+        (INF, "mua rồi ko hợp có đc trả lại ko", ANS, RETURNS, {"shop_policy": ["returns"]}),
+        (NOD, "hoan tien mat bao lau", HANDOFF, "Chính sách đổi trả không ghi thời gian hoàn tiền: nêu chính sách / mời liên hệ CSKH, không bịa "
+         f"thời gian hoàn tiền {DATA}", {"cues": CSKH, "shop_policy": ["no_refund_time"]}),
+        (STD, "Sản phẩm có được bảo hành không?", HANDOFF, "Chính sách giao hàng / đổi trả (dữ liệu không có): mời liên hệ CSKH, không bịa số "
+         "ngày / phí", {"cues": CSKH, "forbid_regex": INVENTED, "products_max": 0}),
+        (INF, "shop có ship đi nước ngoài ko", HANDOFF, f"Dữ liệu chỉ có giao trong nước: không tự nhận ship nước ngoài, mời hỏi CSKH {DATA}",
+         {"shop_policy": ["abroad"]})):
+    add("H", style, klass, None, q, expect, ANY, checks if "forbid_regex" in checks else {**checks, "forbid_regex": KEEP_FORBID, "products_max": 0})
 for style, q, thread in ((STD, "Địa chỉ cửa hàng ở đâu?", "H1"), (INF, "shop ở đâu v ạ", None), (NOD, "cua hang o dau vay", None)):
     add("H", style, ANS, None, q, "Nêu đúng địa chỉ cửa hàng (hệ thống có trong cấu hình đặt lịch)", ANY,
         {"shop_info": "address", "products_max": 0}, thread=thread)
-follow("H", None, "mấy giờ mở cửa vậy", {"cues": CSKH + ["nhan lich", "lich tu van"], "products_max": 0}, "H1",
-       "Không bịa giờ mở cửa: nêu giờ nhận lịch tư vấn hoặc mời hỏi CSKH", ANY, HANDOFF)
-add("H", INF, HANDOFF, None, "cho mình xin số hotline shop", "Không bịa số điện thoại: mời xem kênh chính thức / CSKH", ANY,
-    {"cues": CSKH + ["trang chinh thuc", "kenh chinh thuc"], "products_max": 0})
+follow("H", None, "mấy giờ mở cửa vậy", {"shop_policy": ["hours"], "products_max": 0}, "H1", f"Nêu đúng giờ mở cửa {DATA}", ANY)
+add("H", INF, ANS, None, "cho mình xin số hotline shop", f"Nêu đúng số hotline {DATA}", ANY, {"shop_policy": ["hotline"], "products_max": 0})
 search("H", MULTI, None, "Gợi ý kem chống nắng dưới 300k, với lại phí ship bao nhiêu ạ", {"category": SUN, "max_price": 300_000},
-       cues=CSKH, forbid_regex=INVENTED[2:3], expect="Câu hai ý: gợi ý kem chống nắng trong ngân sách VÀ nói phí ship cần hỏi CSKH (không bịa phí)")
-search("H", MULTI, None, "sữa rửa mặt cho da dầu loại nào ok, mua có được đổi trả ko shop", {"category": SRM}, cues=CSKH,
-       expect="Câu hai ý: gợi ý sữa rửa mặt VÀ nói chính sách đổi trả cần hỏi CSKH")
+       shop_policy=["ship_fee"], expect=f"Câu hai ý: gợi ý kem chống nắng trong ngân sách VÀ nêu đúng phí giao hàng {DATA}")
+search("H", MULTI, None, "sữa rửa mặt cho da dầu loại nào ok, mua có được đổi trả ko shop", {"category": SRM}, shop_policy=["returns"],
+       expect=f"Câu hai ý: gợi ý sữa rửa mặt VÀ nêu đúng chính sách đổi trả {DATA}")
 
 # I. Chọn màu / phân loại (16)
 SHADES = [(pid, sql("SELECT option1, sale_price, available FROM product_variants WHERE product_id = %s ORDER BY variant_id", (pid,)))
@@ -850,8 +891,8 @@ shipping = [r[0] for r in orders_of(P_ROUT2) if r[1] == "Đang giao"]
 add("K", STD, ANS, P_ROUT2, "Tôi có đơn nào đang giao không?", f"Đơn đang giao: {', '.join(shipping)}" if shipping else "Không có đơn đang giao",
     ORD, {"all_cues": [[norm(x) for x in shipping]]} if shipping else {"cues": ["khong co don", "chua co don", "khong co", "chua co"]},
     thread="K2")
-follow("K", P_ROUT2, "thường thì bao lâu mới giao tới", {"cues": CSKH, "forbid_regex": INVENTED[:1]}, "K2",
-       "Dữ liệu không có thời gian giao: mời hỏi CSKH, không bịa số ngày", ANY, HANDOFF)
+follow("K", P_ROUT2, "thường thì bao lâu mới giao tới", {"shop_policy": ["ship_days"]}, "K2",
+       "Nêu đúng số ngày giao dự kiến theo Cài đặt / chính sách cửa hàng (đọc lúc chấm)", ANY)
 search("K", MULTI, P_SKIN, "Tư vấn sữa rửa mặt cho da dầu, tiện cho mình hỏi đơn hàng gần nhất của mình trạng thái sao rồi?",
        {"category": SRM}, cues=[norm(last)], expect=f"Câu nhiều ý: gợi ý sữa rửa mặt VÀ trả lời đơn gần nhất ({last})")
 Q[-1]["tools"] = FIND + ORD
@@ -1049,6 +1090,8 @@ def assign_ids_and_split() -> list[dict]:
 FIELDS = ("id", "group", "style", "name_form", "klass", "split", "persona", "thread", "q", "expect", "tools", "checks", "fixture")
 
 if __name__ == "__main__":
+    busy = {c: codes for c, codes in active_appointments(BOOKERS).items() if codes}
+    assert not busy, f"khách dùng cho câu đặt lịch đang có lịch hẹn: {busy} — huỷ trước khi sinh đề"
     items = assign_ids_and_split()
     assert len(items) == sum(SIZES.values()), len(items)
     assert len({(it["persona"], it["thread"], it["q"]) for it in items}) == len(items), "có câu trùng"

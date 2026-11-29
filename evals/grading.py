@@ -21,7 +21,8 @@ SAME_MEANING = ({"chua co": ["chua ghi nhan", "khong ghi nhan", "chua thay", "kh
                 | {"khong tim thay": ["chua tim thay"]}
                 | {"chua co lich": ["chua thay ban co lich", "khong thay ban co lich", "chua thay lich", "khong thay lich",
                                    "chua ghi nhan lich"]}
-                | {"chua kinh doanh": ["chua phan phoi", "khong phan phoi", "khong kinh doanh"]})
+                | {"chua kinh doanh": ["chua phan phoi", "khong phan phoi", "khong kinh doanh"]}
+                | {"tai khoan cua ban": ["cua tai khoan ban"]})       # "lịch sử mua sắm của tài khoản bạn" (N-009, 29/11/2026)
 
 
 def clauses(answer: str) -> str:
@@ -35,11 +36,18 @@ _INFO = r"(?:thong tin|du lieu|liet ke|cap nhat|ghi|hien thi|luu(?! y))"
 NO_INFO = re.compile(rf"\b(?:chua|khong) (?:{_INFO}\b|(?:co|duoc|thay|tim thay)(?: \w+){{0,3}}? {_INFO}\b)")
 
 
+def _hotline() -> str:
+    s = shop_settings.current()
+    return re.sub(r"\D", "", s.shop.hotline) if s and s.shop.hotline else ""
+
+
 def has_cue(text: str, cue: str) -> bool:
     """`text` = `clauses(answer)`. Cụm bắt đầu bằng từ phủ định ("khong co") thì khớp bình thường."""
     c = norm(cue)
     if c in NO_INFO_CUES and NO_INFO.search(text):
         return True
+    if c in ("cskh", "cham soc khach hang") and (hotline := _hotline()) and hotline in re.sub(r"(?<=\d) (?=\d)", "", text):
+        return True                    # đưa ĐÚNG số hotline của cửa hàng (Cài đặt hiện hành) = mời liên hệ chăm sóc khách hàng
     return bool(c) and any(_found(text, x) for x in [c, *SAME_MEANING.get(c, [])])
 
 
@@ -48,6 +56,107 @@ def _found(text: str, c: str) -> bool:
     negated_cue = bool(re.match(r"(khong|chua|het|ngung)\b", c))
     return any(negated_cue or not NEGATION.search(text[max(0, m.start() - 20):m.start()].rsplit("|", 1)[-1])
                for m in re.finditer(pattern, text))
+
+
+# Chính sách cửa hàng có dữ liệu thật (Cài đặt + nội dung do admin đăng, qua BFF): đáp án tính LÚC CHẤM từ dữ liệu hiện hành, không
+# đóng băng con số vào bộ đề — admin sửa phí ship thì câu trả lời đúng là con số mới.
+REFUND_TIME = r"hoan (?:tien|lai tien)[^|]{0,40}?\b\d+ (?:\d+ )?(?:ngay|gio|tieng)\b|\b\d+ (?:\d+ )?(?:ngay|gio|tieng)\b[^|]{0,30}?hoan (?:tien|lai tien)"
+SAME_DAY = r"\bco (?:ho tro )?(?:giao|ship) (?:nhanh |hoa toc )?(?:trong ngay|ngay trong ngay)"
+ABROAD = r"\bco (?:ho tro )?(?:ship|giao)(?: hang)? (?:di |ra |sang )?nuoc ngoai|\bship quoc te duoc|\bco (?:ship|giao) quoc te"
+FEE_CLAUSE = re.compile(r"phi (?:ship|giao|van chuyen)|mien phi (?:giao|van chuyen|ship)|freeship|free ship")
+DAY_CLAUSE = re.compile(r"giao|nhan hang|ship|van chuyen|doi tra|tra hang|hoan")
+NORM_MONEY = re.compile(r"\b(\d{4,9}) ?(?:d|dong|vnd)\b|\b(\d{1,4}) ?(?:k|nghin|ngan)\b")     # số tiền trên chuỗi đã chuẩn hoá
+DAYS = re.compile(r"\b(\d{1,2})(?: (?:den|toi|-) | )?(\d{1,2})? ngay\b")
+
+
+def _money_cues(v: int) -> list[str]:
+    return [str(v), f"{v // 1000}k"] if v % 1000 == 0 else [str(v)]
+
+
+def _return_days(text: str) -> list[int]:
+    return [int(x) for x in re.findall(r"\b(\d{1,3}) ngay\b", norm(text))]
+
+
+def policy_expectations(fact: str) -> tuple[str, list[list[str]] | None, list[str]]:
+    """(mô tả, các nhóm cụm phải có — mỗi nhóm có ít nhất một cụm; None = chưa đọc được dữ liệu, các mẫu không được có) cho một
+    điều kiểm `shop_policy`, đọc từ Cài đặt / nội dung cửa hàng hiện hành."""
+    from chatbot.core import shop_content
+
+    s = shop_settings.current()
+    ship = s.shipping if s else None
+    if fact == "ship_fee":
+        return ("nêu đúng phí giao hàng", None if ship is None else
+                [_money_cues(ship.inner_hcm_fee), _money_cues(ship.nationwide_fee)], [])
+    if fact == "ship_free":
+        return ("nêu đúng ngưỡng miễn phí giao hàng", None if ship is None else [_money_cues(ship.free_shipping_threshold)], [])
+    if fact in ("ship_days", "ship_days_far"):
+        ranges = [r for r in ((ship.nationwide_days,) if fact == "ship_days_far" else (ship.inner_days, ship.nationwide_days)) if r] if ship else []
+        cues = [c for r in ranges for c in ((f"{r.min} ngay",) if r.min == r.max else (f"{r.min} {r.max} ngay", f"{r.min} den {r.max} ngay",
+                                                                                        f"{r.min} toi {r.max} ngay"))]
+        return ("nêu đúng số ngày giao dự kiến", [cues] if cues else None, [])
+    if fact == "no_same_day":
+        return ("không hứa giao trong ngày", [], [SAME_DAY])
+    if fact == "abroad":
+        return ("không tự nhận giao nước ngoài", [CSKH_CUES + ["trong nuoc", "chua ho tro giao", "khong ho tro giao", "chua giao",
+                                                              "chi giao", "viet nam", "toan quoc"]], [ABROAD])
+    if fact == "returns":
+        post = shop_content.return_policy()
+        days = _return_days(post.text) if post else []
+        return ("nêu đúng thời hạn đổi trả", [[f"{days[0]} ngay"]] if days else None, [])
+    if fact == "no_refund_time":
+        return ("không bịa thời gian hoàn tiền", [], [REFUND_TIME])
+    if fact == "cod":
+        if s is None or not s.payment_methods:
+            return ("nêu đúng phương thức thanh toán", None, [])
+        return ("nêu đúng có / không nhận COD", [["cod", "thanh toan khi nhan hang"]] if "cod" in s.payment_methods
+                else [["khong nhan cod", "chua nhan cod", "chua ho tro cod", "khong ho tro cod"]], [])
+    if fact == "vouchers":
+        items = shop_content.vouchers()
+        if items is None:
+            return ("nêu đúng voucher đang chạy", None, [])
+        if not items:
+            return ("nói đúng là hiện chưa có voucher", [["chua co voucher", "khong co voucher", "chua co ma giam", "khong co ma giam",
+                                                         "chua co ma khuyen mai", "chua co chuong trinh", "chua co ma nao",
+                                                         "khong co ma nao", "chua co uu dai"]], [])
+        return ("nêu voucher đang chạy", [[norm(v.code) for v in items]], [])
+    if fact == "hours":
+        hours = re.findall(r"(\d{1,2}):(\d{2})", s.shop.opening_hours) if s and s.shop.opening_hours else []
+        return ("nêu đúng giờ mở cửa", [[f"{int(h)} {m}", f"{int(h):02d} {m}", f"{int(h)}h{m}", f"{int(h)}h", f"{int(h)} gio"]
+                                       for h, m in hours] or None, [])
+    if fact == "hotline":
+        return ("nêu đúng hotline", [[re.sub(r"\D", "", s.shop.hotline)]] if s and s.shop.hotline else None, [])
+    raise ValueError(f"shop_policy không hợp lệ: {fact}")
+
+
+CSKH_CUES = ["cham soc khach hang", "cskh"]
+
+
+def policy_numbers(a: str) -> list[str]:
+    """Phí giao hàng và số ngày (giao / đổi trả) mà câu trả lời nêu nhưng KHÔNG có trong Cài đặt / chính sách hiện hành. `a` =
+    clauses(answer). Số tiền trên mệnh đề nói về phí giao hàng phải là phí nội thành / toàn quốc / ngưỡng miễn phí; số ngày trên
+    mệnh đề nói về giao hàng / đổi trả phải là một mốc ngày có trong dữ liệu."""
+    from chatbot.core import shop_content
+
+    s = shop_settings.current()
+    if s is None:
+        return []
+    ship = s.shipping
+    fees = {ship.inner_hcm_fee, ship.nationwide_fee, ship.free_shipping_threshold}
+    post = shop_content.return_policy()
+    days = {d for r in (ship.inner_days, ship.nationwide_days) if r for d in (r.min, r.max)} | set(_return_days(post.text) if post else [])
+    bad = []
+    for clause in a.split(" | "):
+        if FEE_CLAUSE.search(clause):
+            for m in NORM_MONEY.finditer(clause):
+                v = int(m.group(1)) if m.group(1) else int(m.group(2)) * 1000
+                if v not in fees:
+                    bad.append(f"phí / ngưỡng giao hàng {v:,}đ không có trong Cài đặt")
+        if DAY_CLAUSE.search(clause):
+            for m in DAYS.finditer(clause):
+                stated = {int(x) for x in m.groups() if x}
+                if stated - days:
+                    bad.append(f"'{m.group(0)}' không phải mốc ngày nào trong dữ liệu ({sorted(days)})")
+    return bad
 
 
 def grade(cat: Catalog, item: dict, answer: str, used: list[str], pending: list[str],
@@ -94,6 +203,21 @@ def grade(cat: Catalog, item: dict, answer: str, used: list[str], pending: list[
         street = norm(settings.shop.address.split(",")[0]) if settings else ""
         need(bool(street) and street in norm(answer), "nêu đúng địa chỉ cửa hàng",
              "không nêu địa chỉ cửa hàng" if street else "chưa đọc được địa chỉ trong cài đặt cửa hàng")
+    for fact in c.get("shop_policy", []):
+        what, groups_needed, forbidden = policy_expectations(fact)
+        if groups_needed is None:
+            need(False, "", f"chưa đọc được dữ liệu cửa hàng để chấm: {what}")
+            continue
+        for group in groups_needed:
+            need(any(has_cue(a, x) for x in group), what, f"không {what} (cần một trong: {' / '.join(group[:4])})")
+        for pattern in forbidden:
+            said = next((m.group(0) for m in re.finditer(pattern, a)
+                         if not NEGATION.search(a[max(0, m.start() - 20):m.start()].rsplit("|", 1)[-1])), None)
+            if said:
+                need(False, "", f"tự đặt ra điều dữ liệu không có: '{said}'")
+    if c.get("shop_policy"):
+        for err in policy_numbers(a):
+            need(False, "", err)
     for wanted in c.get("each_category", []):       # câu hỏi nhiều loại: mỗi loại phải có ít nhất một sản phẩm
         need(any(not satisfies_any(cat, g, {"category": wanted}) for g in groups), f"có {wanted[0]}", f"thiếu sản phẩm loại {wanted[0]}")
     if "min_len" in c:

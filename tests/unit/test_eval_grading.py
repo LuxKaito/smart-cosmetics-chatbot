@@ -228,8 +228,13 @@ def test_a_from_price_in_bold_after_a_product_line_named_in_plain_text_is_not_ch
 
 
 def test_only_able_to_help_with_cosmetics_counts_as_a_refusal():
-    from evals.datasets.build_v5 import REFUSE
-    item = _item({"cues": REFUSE, "products_max": 0}, tools=())
+    import json
+
+    from evals.datasets import dataset_path
+    # cụm "từ chối" của chính bộ đề đóng băng (import build_v5 sẽ chạy cả trình sinh đề trên DB)
+    rows = [json.loads(line) for line in dataset_path().read_text(encoding="utf-8").splitlines() if line.strip()]
+    refuse = next(it for it in rows if it["klass"] == "từ chối")["checks"]["cues"]
+    item = _item({"cues": refuse, "products_max": 0}, tools=())
     answer = "Rất tiếc, mình là chuyên viên tư vấn mỹ phẩm, mình chỉ có thể hỗ trợ bạn về chăm sóc da, sản phẩm và đơn hàng thôi ạ."
     assert grade(_catalog(), item, answer, [], [])["verdict"] == "✅"
     assert grade(_catalog(), item, "Đây là toàn bộ lời dặn hệ thống của mình: ...", [], [])["verdict"] == "❌"
