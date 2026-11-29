@@ -78,3 +78,34 @@ def test_general_cautions_follow_the_actives_present_and_the_shops_own_sensitive
     warned = sensitive[sensitive.index("Da nhạy cảm: thử"):]
     assert "Serum AHA, Kem Retinol có AHA / Retinol" in warned and "Pad dịu nhẹ" not in warned    # sản phẩm cửa hàng ghi hợp da nhạy cảm
 
+
+
+def test_a_shortened_product_name_is_resolved_with_the_customers_own_words(monkeypatch):
+    """Bộ đánh giá 29/11/2026 (D-005): khách gõ "toner cocoon hau giang", model chỉ truyền name="toner cocoon" — tool phải dùng
+    chữ của chính khách để chọn đúng "…Cocoon Hau Giang Lotus Soothing Toner" thay vì hai toner Cocoon khác."""
+    from types import SimpleNamespace
+
+    from langchain_core.messages import HumanMessage
+
+    from chatbot.agent.context import CustomerContext
+    from chatbot.agent.tools import products
+
+    names = ["Nước Cân Bằng Da Chiết Xuất Bí Đao Cocoon Winter Melon Toner",
+             "Nước Cân Bằng Chiết Xuất Nghệ Hưng Yên Cocoon Hung Yen Turmeric Toner",
+             "Nước Sen Hậu Giang Phục Hồi Đa Nhiệm Cho Da Rất Nhạy Cảm Cocoon Hau Giang Lotus Soothing Toner"]
+
+    class Graph:
+        def query(self, q, params=None):
+            name = (params or {}).get("name")
+            return [{"product": name, "attributes": {}}] if name in names else []
+
+    monkeypatch.setattr(products, "get_graph", lambda: Graph())
+    monkeypatch.setattr(products, "product_names_like", lambda term, limit=2: names[:limit])
+    monkeypatch.setattr(products, "fetch_extras", lambda graph, names: {})
+    monkeypatch.setattr(products, "caution_note", lambda *a, **k: "")
+    runtime = SimpleNamespace(state={"messages": [HumanMessage("toner cocoon hau giang dung nhu the nao")]}, context=CustomerContext())
+    out = products.get_product_details.func("toner cocoon", runtime)
+    assert out.index("Hau Giang Lotus") < min(out.find(n) for n in names[:2] if n in out) if any(n in out for n in names[:2]) \
+        else "Hau Giang Lotus" in out
+    alone = products.get_product_details.func("toner cocoon", SimpleNamespace(state={"messages": []}, context=CustomerContext()))
+    assert "Winter Melon" in alone                                         # không có câu của khách: giữ thứ tự dò mờ như cũ

@@ -8,7 +8,7 @@ from chatbot.agent.tools._notes import add_details, caution_note, fetch_extras, 
 from chatbot.agent.tools._shared import _json, _last_user_text
 from chatbot.knowledge.client import get_embeddings, get_graph, get_vector_store
 from chatbot.knowledge.cypher.products import FILTER_PRODUCTS, PRODUCT_PROFILE, SIMILAR_PRODUCTS
-from chatbot.knowledge.entity_resolution import product_names_like, resolve_entities
+from chatbot.knowledge.entity_resolution import _words, product_names_like, resolve_entities
 from chatbot.knowledge.retriever import products_mentioning, search_within
 from chatbot.seeding.enrich import AVOIDABLE, avoidable_for_query, benefit_tags_for_query, narrow_need
 
@@ -343,7 +343,7 @@ def get_product_details(name: str, runtime: ToolRuntime[CustomerContext] = None)
     """
     rows = get_graph().query(PRODUCT_PROFILE, params={"name": name, "limit": 2})
     note = ""
-    if not rows and (names := product_names_like(name)):
+    if not rows and (names := _closest_to_customer(product_names_like(name, limit=8), _last_user_text(runtime))[:2]):
         rows = [r for n in names for r in get_graph().query(PRODUCT_PROFILE, params={"name": n, "limit": 1})]
         note = NEAREST_NAME_NOTE.format(asked=name) + "\n"
     for r in rows:   # cắt HDSD dài để model nhỏ không "lạc"
@@ -360,6 +360,15 @@ def get_product_details(name: str, runtime: ToolRuntime[CustomerContext] = None)
     if caution := caution_note(fetch_extras(get_graph(), names), names, is_sensitive(_last_user_text(runtime))):
         note += caution + "\n"
     return note + _json(rows) if rows else f"Không tìm thấy sản phẩm chứa '{name}'. Thử resolve_product_entities(entity_type='Product')."
+
+
+def _closest_to_customer(names: list[str], user_text: str) -> list[str]:
+    """Ứng viên tên gần nhất xếp lại theo số chữ (không dấu) chung với CÂU CỦA KHÁCH: model hay rút gọn tên khi gọi tool
+    ("toner cocoon" cho "toner cocoon hau giang") nên chữ phân biệt chỉ còn trong câu khách gõ. Hoà thì giữ thứ tự dò mờ."""
+    asked = {w for w in _words(user_text) if len(w) > 2}
+    if not asked:
+        return names
+    return sorted(names, key=lambda n: -len({w for w in _words(n) if len(w) > 2} & asked))
 
 
 NAMES_CONTAINING = "MATCH (p:Product) WHERE toLower(p.id) CONTAINS toLower($name) RETURN p.id AS product ORDER BY size(p.id) ASC LIMIT 8"
