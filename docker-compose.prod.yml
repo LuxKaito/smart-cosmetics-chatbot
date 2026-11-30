@@ -1,7 +1,8 @@
 # Bản chạy thật của chatbot LuxBerry trên máy chủ (GCP VM 16 GB, KHÔNG có GPU), sau BFF của cửa hàng.
 #   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
 # Luôn kèm --env-file: mật khẩu ${...} trong file này lấy từ đó; `env_file:` chỉ đưa biến vào container api.
-# Không mở cổng nào ra máy chủ: khách chat qua https://luxberry.id.vn/api/v1/ai/* (BFF chuyển tiếp tới chatbot-api:8000).
+# Không mở cổng nào ra Internet: khách chat qua https://luxberry.id.vn/api/v1/ai/* (BFF chuyển tiếp tới chatbot-api:8000).
+# Neo4j 7474/7687, PostgreSQL 5433, Redis 6380 chỉ mở trên 127.0.0.1 của máy chủ để xem dữ liệu qua SSH tunnel.
 # Mạng cosmetics-chatbot-link là mạng external, tạo trước bằng Smart-Cosmetics-Backend/tools/deploy/up.sh
 # (hoặc: docker network create cosmetics-chatbot-link).
 name: luxberry-chatbot
