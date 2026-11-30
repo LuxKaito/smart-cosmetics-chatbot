@@ -1,5 +1,6 @@
 # bí mật và dữ liệu cục bộ
 .env
+.env.production
 /secrets/
 /var/
 # công cụ / bản dựng
