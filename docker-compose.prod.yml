@@ -16,6 +16,10 @@ services:
   # Knowledge graph + trí nhớ dài hạn.
   neo4j:
     container_name: cosmetics-chatbot-neo4j
+    ports:
+      # Chỉ loopback của máy chủ: xem dữ liệu qua SSH tunnel (docs/deploy-production.md). Không mở ra ngoài.
+      - '127.0.0.1:7474:7474'
+      - '127.0.0.1:7687:7687'
     restart: unless-stopped
     image: neo4j:5.26
     environment:
@@ -43,6 +47,9 @@ services:
   # Dữ liệu nghiệp vụ (sản phẩm, khách, đơn hàng, phân tích da) + hội thoại của LangGraph.
   postgres:
     container_name: cosmetics-chatbot-postgres
+    ports:
+      # Chỉ loopback của máy chủ: xem dữ liệu qua SSH tunnel (docs/deploy-production.md). Không mở ra ngoài.
+      - '127.0.0.1:5433:5432'
     restart: unless-stopped
     image: postgres:18
     environment:
@@ -70,6 +77,9 @@ services:
   # Khoá "mỗi hội thoại chỉ chạy một lượt"; không lưu dữ liệu gốc nên không cần volume.
   redis:
     container_name: cosmetics-chatbot-redis
+    ports:
+      # Chỉ loopback của máy chủ: xem dữ liệu qua SSH tunnel (docs/deploy-production.md). Không mở ra ngoài.
+      - '127.0.0.1:6380:6379'
     restart: unless-stopped
     image: redis:8
     command: redis-server --requirepass ${REDIS_PASSWORD:?Thiếu REDIS_PASSWORD trong .env.production}
