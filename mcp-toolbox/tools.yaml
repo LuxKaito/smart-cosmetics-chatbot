@@ -29,7 +29,8 @@ description: >
   Danh sách đơn hàng gần nhất của MỘT khách hàng (mã khách do hệ thống cung cấp, không hỏi khách):
   mã đơn, ngày đặt, trạng thái, kênh, phương thức thanh toán, trạng thái thanh toán (payment_status_label, tiếng Việt; trống
   = đơn cũ chưa có dữ liệu), ghi chú hoàn tiền (refund_note), tổng tiền, số món; total_orders = tổng số đơn của khách
-  (mọi thời gian, kể cả đơn ngoài danh sách).
+  (mọi thời gian, kể cả đơn ngoài danh sách). Kết quả ĐÃ xếp mới nhất trước (ngày đặt giảm dần, cùng ngày thì mã đơn
+  lớn hơn trước): giữ nguyên thứ tự này khi trình bày, đơn đầu tiên là "đơn mới nhất".
 parameters:
   - name: customer_id
     type: string
