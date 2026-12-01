@@ -41,9 +41,13 @@ class FakeEmbeddings:
 class FakeGraph:
     """Ghi lại mọi truy vấn; trả kết quả tối thiểu theo từng loại truy vấn của incremental.py / indexing.py."""
 
-    def __init__(self, index_dim: int | None = DIM, conflicts: list | None = None, bounds=(150_000.0, 500_000.0)):
+    def __init__(self, index_dim: int | None = DIM, conflicts: list | None = None, bounds=(150_000.0, 500_000.0),
+                 stored: dict | None = None, rebuilt: dict | None = None):
         self.index_dim, self.conflicts, self.bounds = index_dim, conflicts or [], bounds
         self.queries, self.documents = [], []
+        # Product.text / có embedding hay chưa TRƯỚC khi ghi (mặc định: node chưa có gì) và text SAU khi ghi lại.
+        self.stored, self.rebuilt = stored or {}, rebuilt or {}
+        self.text_reads = 0
 
     def query(self, cypher, params=None):
         params = params or {}
@@ -59,6 +63,13 @@ class FakeGraph:
             return [{"renamed": 0}]
         if cypher in (incremental.SET_PRODUCT_PROPERTIES, incremental.DROP_STALE_EDGES):
             return [{"n": len(params["rows"])}]
+        if cypher is incremental.READ_TEXT_STATE:
+            self.text_reads += 1
+            if self.text_reads == 1:
+                return [{"product_id": pid, "text": text, "embedded": True} for pid, text in self.stored.items()
+                        if pid in params["ids"]]
+            return [{"product_id": pid, "text": self.rebuilt.get(pid, f"Sản phẩm của {pid}"), "embedded": pid in self.stored}
+                    for pid in params["ids"]]
         if cypher is indexing.BUILD_PRODUCT_TEXT_FOR:
             return [{"products_updated": len(params["product_ids"])}]
         if "RETURN elementId(p) AS eid, p.text AS text" in cypher:
@@ -259,3 +270,18 @@ def test_a_graph_without_saved_bounds_falls_back_to_the_catalog_prices():
                               price_reader=lambda: [100_000, 200_000, 300_000, 400_000])
     rels = [(r.type, r.target.id) for r in graph.documents[0].relationships]
     assert ("IN_PRICE_SEGMENT", "Tầm trung") in rels                            # P33 = 200.000, P66 = 300.000
+
+
+def test_only_products_whose_text_changed_are_embedded_again():
+    rows = [product_row(), product_row(product_id="SP000002", product_name_vn="Sữa Rửa Mặt B")]
+    graph = FakeGraph(stored={"SP000001": "Sản phẩm của SP000001", "SP000002": "bản cũ"})
+    result, graph, embeddings = run(rows, graph=graph)
+    assert result["updated"] == 2
+    assert embeddings.documents == [["\ntext:Sản phẩm của SP000002"]]
+
+
+def test_nothing_is_embedded_when_no_text_changed():
+    graph = FakeGraph(stored={"SP000001": "Sản phẩm của SP000001"})
+    _, graph, embeddings = run([product_row()], graph=graph)
+    assert embeddings.documents == []
+    assert not any("setNodeVectorProperty" in q for q, _ in graph.queries)

@@ -8,6 +8,9 @@ cạnh thuộc tính đi ra từ chính sản phẩm đó mà dữ liệu nguồ
 
 Chạy lại bao nhiêu lần cũng cho cùng kết quả: mọi bước là MERGE / SET theo dữ liệu nguồn hiện tại.
 
+Embedding chỉ tính lại cho sản phẩm có `Product.text` đổi (giá, tồn, đánh giá, thuộc tính...) hoặc chưa có embedding: trên máy
+chủ chỉ có CPU mỗi sản phẩm mất khoảng 2 giây, còn lệnh resync-products của ai-bridge gửi lại toàn bộ catalog dù đa số không đổi.
+
 Phân khúc giá: dùng ĐÚNG ngưỡng (P33 / P66 của catalog) mà lần build-kg gần nhất đã lưu trên node PriceSegment, để sản phẩm sửa
 giá / sản phẩm mới được xếp cùng thang với phần còn lại. Đồ thị dựng bằng bản cũ chưa có ngưỡng thì tính từ giá của catalog
 đang bán trong PostgreSQL (lần build-kg sau sẽ lưu ngưỡng).
@@ -89,6 +92,12 @@ RETURN count(p) AS n
 """
 
 # Cạnh thuộc tính đi RA từ sản phẩm mà tài liệu mới không còn (MERGE chỉ thêm, không bao giờ bỏ cạnh cũ).
+# Trạng thái text / embedding của các node, đọc trước và sau khi ghi lại Product.text để chỉ nhúng lại sản phẩm đã đổi.
+READ_TEXT_STATE = """
+MATCH (p:Product) WHERE p.product_id IN $ids
+RETURN p.product_id AS product_id, p.text AS text, p.embedding IS NOT NULL AS embedded
+"""
+
 DROP_STALE_EDGES = f"""
 UNWIND $rows AS row
 MATCH (p:Product {{id: row.name}})-[r:{'|'.join(PRODUCT_ATTRIBUTE_RELS)}]->(t)
@@ -183,14 +192,19 @@ def sync_products(product_ids: list[str], *, graph=None, embeddings=None,
         conflicts = graph.query(FIND_NAME_CONFLICTS, params={"rows": params})
         if conflicts:
             raise ProductNameConflict(conflicts)
+        before = {r["product_id"]: r for r in graph.query(READ_TEXT_STATE, params={"ids": ids})}
         renamed = graph.query(RENAME_NODES, params={"rows": params})[0]["renamed"]
         load_documents(graph, docs, "sản phẩm")                     # đúng đường nạp của build-kg: node + cạnh, MERGE theo (nhãn, id)
         graph.query(SET_PRODUCT_PROPERTIES, params={"rows": params})
         dropped = graph.query(DROP_STALE_EDGES, params={"rows": params})[0]["n"]
         texts = graph.query(BUILD_PRODUCT_TEXT_FOR, params={"product_ids": [p["product_id"] for p in params]})[0]["products_updated"]
-        embedded = embed_products_by_id(graph, embeddings, [p["product_id"] for p in params])
-    if texts != len(rows) or embedded != len(rows):
-        log.warning(f"sync-kg: {len(rows)} sản phẩm nhưng ghi text {texts}, embedding {embedded} — kiểm tra node trùng product_id")
+        after = graph.query(READ_TEXT_STATE, params={"ids": [p["product_id"] for p in params]})
+        changed = [r["product_id"] for r in after
+                   if not before.get(r["product_id"], {}).get("embedded") or before[r["product_id"]].get("text") != r["text"]]
+        embedded = embed_products_by_id(graph, embeddings, changed) if changed else 0
+    if texts != len(rows) or embedded != len(changed):
+        log.warning(f"sync-kg: {len(rows)} sản phẩm nhưng ghi text {texts}, embedding {embedded}/{len(changed)} — "
+                    f"kiểm tra node trùng product_id")
     log.info(f"sync-kg: {result['updated']} cập nhật, {deactivated} ngừng kinh doanh, {len(missing)} không có trong PostgreSQL "
-             f"(đổi tên {renamed}, bỏ {dropped} cạnh cũ)")
+             f"(đổi tên {renamed}, bỏ {dropped} cạnh cũ, nhúng lại {embedded})")
     return result
