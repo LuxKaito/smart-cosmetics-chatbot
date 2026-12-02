@@ -157,6 +157,14 @@ def check_item(items: list[dict], it: dict, shop) -> list[str]:
     for cats in c.get("each_category", []):
         if not in_stock_matching({**c.get("spec", {}), "category": cats}):
             bad.append(f"không còn sản phẩm còn hàng loại {cats} thoả tiêu chí")
+    for key in ("price_of", "sale_price_of", "original_price_of", "stock_of", "min_variant_price_of", "cheaper_than"):
+        if c.get(key) and c[key] not in CAT.products:
+            bad.append(f"{key}: {c[key]} không còn trong catalog (hoặc đã ngừng bán)")
+    for key in ("variant_price_of", "variant_stock_of"):
+        if c.get(key) and c[key][1] not in {o for o, *_ in variants(c[key][0])}:
+            bad.append(f"{key}: phân loại '{c[key][1]}' của {c[key][0]} không còn trong DB")
+    if c.get("cheapest") and in_stock_matching({}) < c["cheapest"]:
+        bad.append("kho không đủ sản phẩm còn hàng cho câu sản phẩm rẻ nhất")
     pid = anchor_of(items, it)
     p = product(pid) if pid else {}
     prices = [g for g in cue_groups(it) if g and all(PRICE_CUE.match(x) for x in g)]

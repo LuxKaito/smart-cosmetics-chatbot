@@ -49,6 +49,7 @@ class Product:
     in_stock: bool
     prices: set[int] = field(default_factory=set)
     variants: list[tuple[str, int | None]] = field(default_factory=list)
+    options: dict[str, tuple[int | None, bool]] = field(default_factory=dict)   # phân loại (option1) -> (giá bán, còn hàng)
     benefits: tuple[str, ...] = ()         # nhãn công dụng chuẩn
     about: str = ""                        # tên + điểm nổi bật, để kiểm sản phẩm có nêu một nhu cầu cụ thể không
     contains: list[str] | None = None      # nhóm thành phần hay bị tránh có trong bảng thành phần đầy đủ; None = không có bảng
@@ -101,11 +102,14 @@ def load_catalog(pg_uri: str) -> Catalog:
                                     int(sale) if sale else None, bool(stock and stock > 0), prices,
                                     benefits=tuple(b.strip() for b in (benefits or "").split(";") if b.strip()),
                                     about=f"{name} | {highlights or ''}", contains=contains_flags(full_ing))
-        for pid, title, sale, orig in conn.execute(
-                "SELECT product_id, variant_title, sale_price, original_price FROM product_variants").fetchall():
+        for pid, title, sale, orig, option, available in conn.execute(
+                "SELECT product_id, variant_title, sale_price, original_price, option1, available FROM product_variants "
+                "ORDER BY product_id, variant_id").fetchall():
             if pid in products:
                 products[pid].prices |= {int(x) for x in (sale, orig) if x}
                 products[pid].variants.append((title or "", int(sale) if sale else None))
+                if option:
+                    products[pid].options[option] = (int(sale) if sale else None, bool(available))
     exact: dict[str, set[str]] = {}
     prefix: dict[str, set[str]] = {}
     df: dict[str, int] = {}
@@ -138,6 +142,11 @@ def load_catalog(pg_uri: str) -> Catalog:
             tail = " ".join(ws[i:])
             if i and len(ws) - i >= 3 and len(tail) >= MIN_TAIL:
                 prefix.setdefault(tail, set()).add(p.pid)
+            # hãng + tên dòng ("Dầu Gội Bưởi Giảm Gãy Rụng Tóc Cocoon Pomelo Shampoo" -> "cocoon pomelo shampoo"): cách gọi gọn hay
+            # gặp nhất của cả khách lẫn trợ lý; vẫn chỉ dùng khi trỏ tới tối đa MAX_SIBLINGS sản phẩm (lọc ở dưới)
+            b = next((j for j, w in enumerate(ws) if is_brand(w)), None)
+            if b and len(ws) - b >= 3 and len(brand_tail := " ".join(ws[b:])) >= MIN_TAIL:
+                prefix.setdefault(brand_tail, set()).add(p.pid)
     keys = {k: v for k, v in prefix.items() if len(v) <= MAX_SIBLINGS and k not in exact}
     keys.update(exact)
     ordered = sorted(((k, tuple(sorted(v))) for k, v in keys.items()), key=lambda kv: -len(kv[0]))
@@ -189,9 +198,15 @@ def mentioned(cat: Catalog, answer: str) -> list[tuple[tuple[str, ...], int]]:
             boundary = (pos == 0 or text[pos - 1] == " ") and (end == len(text) or text[end] == " ")
             if boundary and not any(pos < e and end > s for s, e in taken):
                 taken.append((pos, end))
-                found.setdefault(pid, pos)
+                if not LINE_BEFORE.search(text[max(0, pos - 30):pos]):
+                    found.setdefault(pid, pos)
+                # "các dòng sữa tắm nước hoa Tesori D'Oriente": cả một dòng hàng, không phải các sản phẩm tình cờ trùng phần đầu
+                # tên -> giữ chỗ để khoá ngắn hơn không gán nhầm, nhưng không tính là nêu sản phẩm (giá trên dòng không đối chiếu)
             start = end
     return sorted(found.items(), key=lambda kv: kv[1])
+
+
+LINE_BEFORE = re.compile(r"\b(?:cac|nhung|mot so) dong(?: san pham)? $")      # "dòng" = cả dòng hàng; "các sản phẩm X" vẫn là X
 
 
 def _segments(cat: Catalog, answer: str) -> list[tuple[list[str], str]]:

@@ -23,7 +23,7 @@ from pathlib import Path
 
 SOURCE = Path(__file__).with_name("chatbot_v5.jsonl")
 OUT = Path(__file__).with_name("chatbot_v6.jsonl")
-VERSION = "v6.2"
+VERSION = "v6.3"
 # Số thứ tự của các câu giữ lại trong từng nhóm (mã câu = "<nhóm>-<số>")
 KEEP = {
     # tìm theo thành phần / không chứa / khoảng giá; câu nhiều ý; câu tả tình trạng; bẫy số (30ml, 30 tuổi); ba hội thoại
@@ -65,10 +65,14 @@ GENERIC = {"filter_products", "search_products_semantic", "recommend_for_me", "f
            "resolve_product_entities", "*"}
 
 
+# khoá cùng một việc kiểm (giá đọc DB lúc chấm): câu "giá gốc / giá bán" (G-016, G-017) không nằm trong 200 câu nhưng giá vẫn được kiểm
+SAME_CHECK = {"sale_price_of": "price_of", "original_price_of": "price_of"}
+
+
 def must_cover(item: dict) -> set:
     """Thứ không được mất khi rút gọn: loại tiêu chí chấm, khoá của spec, công cụ riêng, dữ liệu thử, hành vi đúng theo từng nhóm."""
     checks = item["checks"]
-    return ({("tiêu chí", k) for k in checks} | {("spec", k) for k in checks.get("spec") or {}} | {("dữ liệu thử", str(item["fixture"]))}
+    return ({("tiêu chí", SAME_CHECK.get(k, k)) for k in checks} | {("spec", k) for k in checks.get("spec") or {}} | {("dữ liệu thử", str(item["fixture"]))}
             | {("tool", t) for t in item["tools"] if t not in GENERIC} | {("hành vi", item["group"][0], item["klass"])})
 
 

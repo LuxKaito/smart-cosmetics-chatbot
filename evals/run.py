@@ -24,9 +24,12 @@ os.environ.setdefault("BOOKING_NOTIFY_MODE", "dry_run")
 os.environ.setdefault("EMBEDDING_DEVICE", "cpu")
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("LANGSMITH_TRACING", "false")
-from evals import use_local_bff  # noqa: E402
+from evals import ROUTE_VAR, use_free_models, use_local_bff  # noqa: E402
 
 use_local_bff()                                                      # BFF ở 127.0.0.1:3300 khi .env chưa khai SHOP_API_URL
+# --free-first: key Google miễn phí trước; hết hạn mức ngày thì until_done chạy tiếp bằng cấu hình .env (Beeknoee trước)
+FREE_MODELS = use_free_models() if "--free-first" in sys.argv and os.environ.get(ROUTE_VAR) != "paid" else None
+ROUTE = "free" if FREE_MODELS else ("paid" if os.environ.get(ROUTE_VAR) == "paid" else "config")
 for _s in (sys.stdout, sys.stderr):
     try:
         _s.reconfigure(encoding="utf-8")
@@ -173,24 +176,31 @@ def ask(agent, question: str, persona: str | None, thread_id: str) -> dict:
             "tokens": usage, "cost_usd": cost_usd(usage)}
 
 
-def wait_for_evaluator(pool, s, deadline: float) -> bool:
-    """Chờ tới khi model của Evaluator trả lời được một request ngắn, hoặc tới `deadline`. False = mọi key của model đó đã hết
+def wait_for_evaluator(s, deadline: float) -> bool:
+    """Chờ tới khi model của Evaluator trả lời được một request ngắn, hoặc tới `deadline`. False = mọi model của Evaluator đã hết
     hạn mức ngày."""
+    from chatbot.agent.builder import evaluator_models
     from chatbot.llm.factory import make_model
-    from chatbot.llm.key_pool import call_rotating, is_key_error, is_overload_error
+    from chatbot.llm.key_pool import call_rotating, is_key_error, is_overload_error, pool_for
 
-    model = s.evaluator_model
-    while not pool.spent(model) and time.time() < deadline:
+    models = evaluator_models()                                        # EVALUATOR_MODEL có thể là danh sách (model chính, dự phòng)
+
+    def alive() -> list[str]:
+        return [m for m in models if not pool_for(m).spent(m)]
+
+    while alive() and time.time() < deadline:
         time.sleep(max(30.0, s.evaluator_pause + 5))                   # Evaluator tự nghỉ `evaluator_pause` giây sau một lỗi quá tải
-        try:
-            call_rotating(pool, model, lambda key: make_model(0.0, model=model, api_key=key, timeout=20, max_retries=0),
-                          lambda llm: llm.invoke("ok"))
-            return True
-        except Exception as exc:                                       # noqa: BLE001
-            if not (is_key_error(exc) or is_overload_error(exc)):
-                raise
-            log(f"      {model} chưa trả lời được ({type(exc).__name__}) — chờ tiếp")
-    return not pool.spent(model)
+        for model in alive():
+            try:
+                call_rotating(pool_for(model), model,
+                              lambda key, m=model: make_model(0.0, model=m, api_key=key, timeout=20, max_retries=0),
+                              lambda llm: llm.invoke("ok"))
+                return True
+            except Exception as exc:                                   # noqa: BLE001
+                if not (is_key_error(exc) or is_overload_error(exc)):
+                    raise
+                log(f"      {model} chưa trả lời được ({type(exc).__name__}) — chờ tiếp")
+    return bool(alive())
 
 
 def run_dir_for(tag: str) -> Path:
@@ -213,6 +223,7 @@ def write_results(folder: Path, results: dict[str, dict]) -> None:
 
 def run(tag: str) -> int:
     from chatbot.agent.builder import build_agent
+    from chatbot.llm.factory import advisor_models
     from chatbot.llm.key_pool import is_overload_error, is_quota_error, pool_for
     from evals.factcheck import load_catalog
     from evals.grading import grade
@@ -238,7 +249,13 @@ def run(tag: str) -> int:
     cat = load_catalog(get_settings().postgres_uri)
     agent = build_agent(features=FEATURES)
     s = get_settings()
-    log(f"run {folder.name}: {len(chosen)} câu ({split}), còn {len(todo)} · Advisor {s.gemini_chat_model} · Evaluator {s.evaluator_model}")
+    if "--free-first" in args and ROUTE == "config":
+        log("      --free-first nhưng .env không có model nào gọi bằng key Google miễn phí — dừng để không tốn tiền ngoài ý muốn")
+        return 2
+    route = {"free": "key Google miễn phí", "paid": "trả phí — cấu hình .env (Beeknoee trước)",
+             "config": "theo .env"}[ROUTE]
+    log(f"run {folder.name}: {len(chosen)} câu ({split}), còn {len(todo)} · tuyến: {route} · Advisor {s.gemini_chat_model}"
+        f" (dự phòng {s.gemini_fallback_model or '—'}) · Evaluator {s.evaluator_model}")
     threads: dict[str, str] = {}
     prev: dict[str, list[list[str]]] = {}
     for it in chosen:                                                  # lượt đã có kết quả: nhớ sản phẩm để chấm lượt sau
@@ -251,8 +268,8 @@ def run(tag: str) -> int:
         setup_fixtures(meta)
     try:
         for it in todo:
-            if pool.spent(s.gemini_chat_model):
-                log("      mọi key của Advisor hết hạn mức ngày — dừng; chạy lại (hoặc --until-done) sau giờ làm mới để tiếp tục")
+            if all(pool_for(m).spent(m) for m in advisor_models()):       # model chính VÀ mọi model dự phòng đều hết key
+                log("      mọi key của Advisor (cả model dự phòng) hết hạn mức ngày — dừng; --until-done sẽ chạy tiếp")
                 return QUOTA_EXIT
             if it["thread"] and it["thread"] in broken:
                 continue
@@ -286,14 +303,14 @@ def run(tag: str) -> int:
             if full() and out["evaluator_errors"]:
                 log("      ⏸ bước Evaluator bị bỏ qua — không tính câu này, chờ model của Evaluator rồi chạy lại sau")
                 broken.add(it["thread"])
-                if not wait_for_evaluator(pool_for(s.evaluator_model), s, full_until):
+                if not wait_for_evaluator(s, full_until):
                     return QUOTA_EXIT
                 continue
             g = grade(cat, it, out["answer"], out["used"], out["pending"], prev.get(it["thread"]))
             if it["thread"]:
                 prev[it["thread"]] = g["products"]
             results[it["id"]] = {**{k: it.get(k) for k in ("id", "group", "style", "name_form", "klass", "split", "persona", "thread", "q", "expect",
-                                                           "tools")}, **out, "grade": g}
+                                                           "tools")}, **out, "route": ROUTE, "grade": g}
             write_results(folder, results)
             log(f"      {g['verdict']} {out['elapsed']:.1f}s tools={out['used'] + out['pending']} "
                 + " · ".join(x for x in g["detail"] if x.startswith("✘"))[:200])
@@ -565,9 +582,15 @@ def until_done() -> int:
             continue
         if code != QUOTA_EXIT:
             return code
+        if "--free-first" in args and os.environ.get(ROUTE_VAR) != "paid":
+            # key miễn phí đã hết hạn mức ngày: chạy tiếp các câu còn lại bằng cấu hình .env (Beeknoee trả phí trước)
+            os.environ[ROUTE_VAR] = "paid"
+            log("key Google miễn phí hết hạn mức ngày — chạy tiếp các câu còn lại bằng cấu hình .env (Beeknoee trước, TỐN TIỀN)")
+            continue
         wake = next_quota_reset() + timedelta(minutes=5)             # chờ thêm 5 phút cho chắc
         log(f"chờ hạn mức làm mới lúc {wake.astimezone():%H:%M %d/%m} (giờ máy)")
         time.sleep(max(60.0, wake.timestamp() - time.time()))
+        os.environ.pop(ROUTE_VAR, None)                              # hạn mức đã làm mới: --free-first lại dùng key miễn phí trước
 
 
 if __name__ == "__main__":

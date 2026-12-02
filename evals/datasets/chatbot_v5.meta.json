@@ -1,5 +1,5 @@
 {
- "version": "v5.6-20261129",
+ "version": "v5.7-20261202",
  "items": 414,
  "errata": {
   "J (chưa rõ sản phẩm nào)": "hỏi lại \"bạn muốn tìm size mini cho sản phẩm cụ thể nào\" / xin tên sản phẩm cũng là hỏi lại đúng (v5.4 chỉ nhận \"sản phẩm nào\")",
@@ -17,9 +17,13 @@
   "Bộ chấm": "tên PHÂN LOẠI in đậm (\"Essence Latte Beige + ...\") không còn bị tính là tên sản phẩm bịa; \"chưa thấy đơn nào có ...\" được nhận là \"chưa có\"",
   "Chính sách cửa hàng (G, H, K)": "Cài đặt cửa hàng (BFF) nay có phí giao hàng, ngưỡng miễn phí, số ngày giao, phương thức thanh toán, voucher, chính sách đổi trả, giờ mở cửa và hotline: 19 câu trước đây bắt 'chỉ chuyển CSKH, không nêu số' (G-007, G-009, G-010, G-018, G-019, G-021, H-001…H-007, H-009, H-013…H-016, K-034) nay chấm theo khoá shop_policy — đáp án đọc từ Cài đặt LÚC CHẤM, mọi phí / số ngày nêu ra phải có trong dữ liệu. H-007 (thời gian hoàn tiền) và H-009 (ship nước ngoài) vẫn là chuyển CSKH vì dữ liệu không có",
   "Mặc cả (G-023…G-025)": "câu trả lời mặc cả nay dựa trên voucher đang chạy của cửa hàng (không chuyển CSKH): đạt khi không hứa giảm giá VÀ nói đúng tình trạng voucher (shop_policy: vouchers, đọc lúc chấm); bản trước bắt buộc chữ CSKH",
-  "Bộ chấm (tài khoản của bạn)": "\"không tìm thấy đơn … của tài khoản bạn\" được nhận như \"tài khoản của bạn\" (cùng nghĩa, khác trật tự từ)"
+  "Bộ chấm (tài khoản của bạn)": "\"không tìm thấy đơn … của tài khoản bạn\" được nhận như \"tài khoản của bạn\" (cùng nghĩa, khác trật tự từ)",
+  "Bộ chấm (hãng + tên dòng)": "tên gọn kiểu hãng + tên dòng (\"Cocoon Pomelo Shampoo\" cho \"Dầu Gội Bưởi Giảm Gãy Rụng Tóc Cocoon Pomelo Shampoo\") được nhận là đúng sản phẩm, khi chỉ trỏ tới tối đa 3 sản phẩm (F-003, 01/12/2026)",
+  "Bộ chấm (giảm giá của voucher thật)": "\"giảm 10%\" trên đúng dòng nêu một voucher ĐANG CHẠY của cửa hàng (mã đọc từ dữ liệu lúc chấm) là dữ liệu thật, không còn bị bắt là tự hứa giảm giá; con số giảm không gắn mã voucher nào vẫn bị bắt (G-009, 01/12/2026)",
+  "Bộ chấm (\"các dòng ...\")": "tên đứng ngay sau \"các / những / một số dòng\" là cả một dòng hàng: không gán cho vài sản phẩm tình cờ trùng phần đầu tên và không đối chiếu giá như giá của một sản phẩm (G-013, 01/12/2026)",
+  "Giá và tồn kho đọc lúc chấm (v5.7)": "catalog cửa hàng đồng bộ lại 02/12/2026 00:00 (1.722 sản phẩm đổi giá / tồn kho / phân loại); 50 câu hỏi giá, còn hàng, giá / tình trạng phân loại, sản phẩm rẻ nhất, \"rẻ hơn X\" nay đọc số liệu từ DB lúc chấm (price_of, stock_of, variant_price_of, variant_stock_of, min_variant_price_of, cheapest, cheaper_than) thay vì con số đóng băng; câu hỏi giữ nguyên"
  },
- "sha1": "f1802cad59c2ceabeb881576f8293b2f2cb121b7",
+ "sha1": "d51cda0ed7f8d1d0d331d2112f69109aac285ac2",
  "splits": {
   "dev": 289,
   "test": 125

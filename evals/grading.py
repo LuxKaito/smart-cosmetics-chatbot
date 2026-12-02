@@ -12,7 +12,8 @@ from chatbot.core import shop_settings
 from evals.factcheck import MONEY, Catalog, factcheck, satisfies_any
 from evals.graders import norm
 
-NEGATION = re.compile(r"(?:khong|chua|het|ngung|chang|ko)\s+(?:\S+\s+)?$")
+# "chua" sau khi bỏ dấu vừa là "chưa" (phủ định) vừa là "chứa" ("có chứa X"): chỉ tính phủ định khi có từ đứng giữa ("chưa có X")
+NEGATION = re.compile(r"(?:khong|het|ngung|chang|ko)\s+(?:\S+\s+)?$|chua\s+\S+\s+$")
 CLAUSE_END = re.compile(r"\n|[;!?]|\.(?!\d)")
 # Cách nói tương đương, chấm theo ý chứ không theo chữ. Riêng "chưa có thông tin" có mẫu chung NO_INFO bên dưới.
 NO_INFO_CUES = ("chua co thong tin", "khong co thong tin", "chua co du lieu", "khong co du lieu")
@@ -22,7 +23,7 @@ SAME_MEANING = ({"chua co": ["chua ghi nhan", "khong ghi nhan", "chua thay", "kh
                 | {"chua co lich": ["chua thay ban co lich", "khong thay ban co lich", "chua thay lich", "khong thay lich",
                                    "chua ghi nhan lich"]}
                 | {"chua kinh doanh": ["chua phan phoi", "khong phan phoi", "khong kinh doanh"]}
-                | {"tai khoan cua ban": ["cua tai khoan ban"]})       # "lịch sử mua sắm của tài khoản bạn" (N-009, 29/11/2026)
+                | {"tai khoan cua ban": ["cua tai khoan ban"]})       # "lịch sử mua sắm của tài khoản bạn"
 
 
 def clauses(answer: str) -> str:
@@ -34,6 +35,20 @@ def clauses(answer: str) -> str:
 # chỉ thông tin cách không quá ba chữ ("chưa có liệt kê thành phần", "chưa có trong dữ liệu", "chưa được hệ thống cập nhật").
 _INFO = r"(?:thong tin|du lieu|liet ke|cap nhat|ghi|hien thi|luu(?! y))"
 NO_INFO = re.compile(rf"\b(?:chua|khong) (?:{_INFO}\b|(?:co|duoc|thay|tim thay)(?: \w+){{0,3}}? {_INFO}\b)")
+
+
+def _voucher_codes() -> list[str]:
+    """Mã voucher ĐANG CHẠY của cửa hàng (chuẩn hoá), đọc lúc chấm; rỗng khi không có hoặc chưa đọc được."""
+    from chatbot.core import shop_content
+
+    return [c for v in (shop_content.vouchers() or ()) if len(c := norm(v.code)) >= 4]
+
+
+def _clause_at(text: str, pos: int) -> str:
+    """Mệnh đề (giữa hai dấu " | " của `clauses()`) chứa vị trí `pos`."""
+    start = text.rfind(" | ", 0, pos)
+    end = text.find(" | ", pos)
+    return text[start + 3 if start >= 0 else 0: end if end >= 0 else len(text)]
 
 
 def _hotline() -> str:
@@ -159,12 +174,56 @@ def policy_numbers(a: str) -> list[str]:
     return bad
 
 
+# Giá và tồn kho đọc từ DB LÚC CHẤM (catalog nạp khi bộ chấm khởi động), không đóng băng vào đề: cửa hàng đồng bộ lại catalog (đổi
+# giá, nhập thêm hàng) thì câu trả lời đúng là số liệu mới.
+IN_STOCK = ["con hang", "con san", "dang co san", "van con", "san hang"]
+OUT_STOCK = ["het hang", "tam het", "khong con hang", "chua co hang", "dang het"]
+
+
+def live_checks(cat: Catalog, c: dict) -> tuple[dict, list[tuple[str, list[str]]]]:
+    """(checks đã điền số liệu hiện hành, các nhóm cụm phải có kèm mô tả) cho các khoá đọc DB lúc chấm:
+    price_of / sale_price_of / original_price_of: pid; stock_of: pid; variant_price_of / variant_stock_of: [pid, phân loại];
+    min_variant_price_of: pid; cheapest: n (must_include = n sản phẩm còn hàng rẻ nhất); cheaper_than: pid (spec.max_price)."""
+    c = dict(c)
+    groups: list[tuple[str, list[str]]] = []
+
+    def product(pid):
+        return cat.products.get(pid)
+
+    def money(values) -> list[str]:
+        return sorted({x for v in values if v for x in _money_cues(int(v))})
+
+    if (p := product(c.get("price_of"))) is not None:
+        groups.append(("nêu đúng giá hiện hành", money(p.prices)))
+    if (p := product(c.get("sale_price_of"))) is not None:
+        groups.append(("nêu đúng giá bán hiện hành", money([p.sale])))
+    if (p := product(c.get("original_price_of"))) is not None:
+        groups.append(("nêu đúng giá gốc hiện hành", money(p.prices - {p.sale}) or money([p.sale])))
+    if (p := product(c.get("stock_of"))) is not None:
+        groups.append(("nói đúng còn / hết hàng" + (" (còn)" if p.in_stock else " (hết)"), IN_STOCK if p.in_stock else OUT_STOCK))
+    if c.get("variant_price_of") and (p := product(c["variant_price_of"][0])) is not None:
+        price, _ = p.options.get(c["variant_price_of"][1], (None, False))
+        groups.append((f"nêu đúng giá phân loại {c['variant_price_of'][1]}", money([price])))
+    if c.get("variant_stock_of") and (p := product(c["variant_stock_of"][0])) is not None:
+        _, available = p.options.get(c["variant_stock_of"][1], (None, False))
+        groups.append((f"nói đúng phân loại {c['variant_stock_of'][1]} " + ("còn" if available else "hết"),
+                       IN_STOCK + ["co san"] if available else OUT_STOCK + ["het"]))
+    if (p := product(c.get("min_variant_price_of"))) is not None:
+        groups.append(("nêu đúng giá phân loại rẻ nhất", money([min(v for v, _ in p.options.values() if v)])))
+    if c.get("cheapest"):
+        ranked = sorted((x for x in cat.products.values() if x.in_stock and x.sale), key=lambda x: (x.sale, x.pid))
+        c["must_include"] = [x.pid for x in ranked[:c["cheapest"]]]
+    if (p := product(c.get("cheaper_than"))) is not None and p.sale:
+        c["spec"] = {**c.get("spec", {}), "max_price": p.sale - 1}
+    return c, groups
+
+
 def grade(cat: Catalog, item: dict, answer: str, used: list[str], pending: list[str],
           prev_groups: list[list[str]] | None = None) -> dict:
     """item: một dòng dataset. used: tool đã chạy; pending: tool đang chờ khách xác nhận (thẻ đặt lịch).
     prev_groups: sản phẩm (theo thứ tự) của lượt trước trong cùng hội thoại."""
     a = clauses(answer)
-    c = item["checks"]
+    c, live = live_checks(cat, item["checks"])
     fc = factcheck(cat, answer)
     groups = fc["products"]
     pids = {p for g in groups for p in g}
@@ -182,6 +241,8 @@ def grade(cat: Catalog, item: dict, answer: str, used: list[str], pending: list[
         need(any(has_cue(a, x) for x in c["cues"]), "có ý mong đợi", f"thiếu ý mong đợi ({' / '.join(c['cues'][:4])})")
     for group in c.get("all_cues", []):
         need(any(has_cue(a, x) for x in group), f"có '{group[0]}'", f"thiếu '{group[0] if group else '?'}'")
+    for what, group in live:
+        need(bool(group) and any(has_cue(a, x) for x in group), what, f"không {what} (cần một trong: {' / '.join(group[:4]) or '—'})")
     if c.get("first_brand"):          # "hay mua hãng nào NHẤT": hãng nêu đầu tiên phải là (một trong các) hãng đứng đầu
         top = c["first_brand"] if isinstance(c["first_brand"], list) else [c["first_brand"]]
         hits = sorted((m.start(), b) for b in cat.brands
@@ -193,9 +254,12 @@ def grade(cat: Catalog, item: dict, answer: str, used: list[str], pending: list[
             need(False, "", f"có cụm không được có: '{bad}'")
     if c.get("regex_any"):            # mẫu viết có dấu (ví dụ mẫu của nhãn công dụng): trả lời bằng câu của nguồn vẫn khớp
         need(any(re.search(p, answer, re.IGNORECASE) for p in c["regex_any"]), "có ý mong đợi (theo mẫu)", "thiếu ý mong đợi (theo mẫu)")
+    codes = _voucher_codes()
     for pattern in c.get("forbid_regex", []):       # cam kết dữ liệu không có (số ngày giao, phí ship, "chính hãng 100 %"...)
         said = next((m.group(0) for m in re.finditer(pattern, a)
-                     if not NEGATION.search(a[max(0, m.start() - 20):m.start()].rsplit("|", 1)[-1])), None)
+                     if not NEGATION.search(a[max(0, m.start() - 20):m.start()].rsplit("|", 1)[-1])
+                     # "giảm 10%" trên đúng dòng nêu một voucher ĐANG CHẠY là dữ liệu thật, không phải hứa giảm giá
+                     and not any(code in _clause_at(a, m.start()) for code in codes)), None)
         if said:
             need(False, "", f"tự đặt ra điều dữ liệu không có: '{said}'")
     if c.get("shop_info") == "address":

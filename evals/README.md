@@ -28,7 +28,7 @@ Bộ v5.4 có 414 câu (400 câu gốc + nhóm Q 14 câu), trong đó nhiều c�
 hành vi; gói miễn phí của Gemini lại chỉ đủ cho một lần đo trọn bộ mỗi ngày. Bộ v6 giữ **200 câu** (190 câu gốc + 10 câu nhóm Q),
 lọc thẳng từ `chatbot_v5.jsonl`: cùng mã câu, cùng nhãn dev / test (123 / 77), mỗi dòng giống dòng gốc từng byte.
 
-Bản hiện hành là **v5.6 / v6.2** (29/11/2026): câu hỏi, mã câu và nhãn dev / test giữ nguyên. Cài đặt cửa hàng (BFF) nay có phí
+Bản hiện hành là **v5.7 / v6.3** (02/12/2026): catalog cửa hàng đồng bộ lại đêm 01→02/12 (1.722 sản phẩm đổi giá / tồn kho / phân loại) làm 12 đáp án đóng băng thành cũ, nên mọi câu hỏi giá, còn hàng, giá / tình trạng phân loại, sản phẩm rẻ nhất và "rẻ hơn X" (50 / 414 câu, 20 / 200 câu) nay đọc số liệu từ DB **lúc chấm** (`price_of`, `stock_of`, `variant_price_of`, `variant_stock_of`, `min_variant_price_of`, `cheapest`, `cheaper_than` trong `grading.live_checks`); câu hỏi giữ nguyên. Bản v5.6 / v6.2 (29/11/2026): câu hỏi, mã câu và nhãn dev / test giữ nguyên. Cài đặt cửa hàng (BFF) nay có phí
 giao hàng, ngưỡng miễn phí, số ngày giao, phương thức thanh toán, voucher, bài chính sách đổi trả, giờ mở cửa và hotline, nên 19 câu
 (9 câu trong bộ 200) trước đây bắt "chỉ chuyển CSKH, không nêu số" giờ chấm bằng khoá `shop_policy`: đáp án đọc từ Cài đặt **lúc
 chấm** (admin đổi phí ship thì đáp án đúng đổi theo, không phải sinh lại đề), và mọi phí / số ngày mà câu trả lời nêu ra phải có trong
@@ -113,6 +113,8 @@ uv run python -m evals.rule_sweep                            # câu nào do lớ
 uv run python -m evals.needs_sweep                           # nhu cầu cụ thể: 5 kết quả đầu của tool, trước / sau — không tốn request
 uv run python -m evals.run --tag goc                         # tập dev; chạy lại cùng lệnh = tiếp tục câu chưa có kết quả
 uv run python -m evals.run --tag chot --split all            # cả dev + test
+uv run python -m evals.run --tag chot --split all --full-pipeline --free-first --until-done   # key Google MIỄN PHÍ trước; key
+                                                             # miễn phí hết hạn mức ngày thì chạy tiếp bằng cấu hình .env (Beeknoee, TỐN TIỀN)
 uv run python -m evals.run --tag thu --only B-001,E-001      # vài câu; --groups A,E: vài loại; --dataset v5: bộ 414 câu;
                                                              # --dataset v4: bộ 375 câu cũ
 uv run python -m evals.run --tag chot --until-done           # hết hạn mức ngày thì ngủ tới giờ làm mới rồi chạy tiếp; còn câu dính
@@ -131,7 +133,7 @@ Bài đo ghi thư đặt lịch ra file (không gửi thật), tắt trace LangS
 nhận** (không bấm đồng ý). Như lượt chat thật qua BFF, khách đăng nhập mang token của chính mình (ký bằng `JWT_SECRET`, cần trùng
 `CHATBOT_JWT_*` của backend) để tool đặt lịch gọi được dịch vụ `booking` của cửa hàng; BFF mặc định ở `http://127.0.0.1:3300/api/v1`
 khi `.env` chưa khai `SHOP_API_URL` (`evals/__init__.py`; không dùng `localhost` vì trên Windows nó thử IPv6 trước, mỗi request chờ
-~17 s). Tool đặt lịch báo `SHOP_UNAVAILABLE` / `SETTINGS_UNAVAILABLE` (cửa hàng tạm không trả lời) thì câu đó tính là lỗi hạ tầng và
+~17 s). `.env` của bản chạy thật để Beeknoee (trả phí) trước, key Google miễn phí làm dự phòng; `--free-first` đảo lại cho lần đo (bỏ các model `beeknoee:` cho tới khi key miễn phí hết hạn mức ngày), mỗi câu ghi `route` = free / paid; muốn chạy hẳn bằng Beeknoee thì đặt `EVAL_ROUTE=paid`. Tool đặt lịch báo `SHOP_UNAVAILABLE` / `SETTINGS_UNAVAILABLE` (cửa hàng tạm không trả lời) thì câu đó tính là lỗi hạ tầng và
 được chạy lại, không tính là câu sai. Câu cần dữ liệu riêng (ghi nhớ, hồ sơ da) tạo dữ liệu thử cho khách mẫu trước khi chạy và xoá sau khi chạy.
 
 Mỗi dòng kết quả ghi cả tham số của từng lời gọi tool (`calls`), để đếm được model có truyền đủ tiêu chí khách nêu không.

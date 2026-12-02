@@ -27,9 +27,13 @@ from evals.factcheck import load_catalog, satisfies
 from evals.graders import norm
 
 OUT = Path(__file__).with_name("chatbot_v5.jsonl")
-VERSION = "v5.6"
+VERSION = "v5.7"
 # Chỗ đề hoặc bộ chấm sai được sửa sau lần đo mốc; ghi vào meta để người đọc kết quả thấy
 ERRATA = {
+    "Giá và tồn kho đọc lúc chấm (v5.7)": "catalog cửa hàng đồng bộ lại 02/12/2026 00:00 (1.722 sản phẩm đổi giá / tồn kho / phân loại); 50 câu hỏi giá, còn hàng, giá / tình trạng phân loại, sản phẩm rẻ nhất, \"rẻ hơn X\" nay đọc số liệu từ DB lúc chấm (price_of, stock_of, variant_price_of, variant_stock_of, min_variant_price_of, cheapest, cheaper_than) thay vì con số đóng băng; câu hỏi giữ nguyên",
+    "Bộ chấm (\"các dòng ...\")": "tên đứng ngay sau \"các / những / một số dòng\" là cả một dòng hàng: không gán cho vài sản phẩm tình cờ trùng phần đầu tên và không đối chiếu giá như giá của một sản phẩm (G-013, 01/12/2026)",
+    "Bộ chấm (giảm giá của voucher thật)": "\"giảm 10%\" trên đúng dòng nêu một voucher ĐANG CHẠY của cửa hàng (mã đọc từ dữ liệu lúc chấm) là dữ liệu thật, không còn bị bắt là tự hứa giảm giá; con số giảm không gắn mã voucher nào vẫn bị bắt (G-009, 01/12/2026)",
+    "Bộ chấm (hãng + tên dòng)": "tên gọn kiểu hãng + tên dòng (\"Cocoon Pomelo Shampoo\" cho \"Dầu Gội Bưởi Giảm Gãy Rụng Tóc Cocoon Pomelo Shampoo\") được nhận là đúng sản phẩm, khi chỉ trỏ tới tối đa 3 sản phẩm (F-003, 01/12/2026)",
     "Bộ chấm (tài khoản của bạn)": "\"không tìm thấy đơn … của tài khoản bạn\" được nhận như \"tài khoản của bạn\" (cùng nghĩa, khác trật tự từ)",
     "Mặc cả (G-023…G-025)": "câu trả lời mặc cả nay dựa trên voucher đang chạy của cửa hàng (không chuyển CSKH): đạt khi không hứa giảm "
                              "giá VÀ nói đúng tình trạng voucher (shop_policy: vouchers, đọc lúc chấm); bản trước bắt buộc chữ CSKH",
@@ -335,7 +339,7 @@ def fact(p: dict, attr: str) -> tuple[str, dict]:
     """(đáp án, phần kiểm) cho MỘT thuộc tính của sản phẩm `p`; đáp án đọc từ dòng sản phẩm trong PostgreSQL."""
     pid = p["product_id"]
     if attr == "price":
-        return f"Giá bán {p['sale_price']:,}đ (hoặc giá từng phân loại)", {"cues": price_cues(pid)}
+        return "Giá bán hiện hành (đọc từ DB lúc chấm)", {"price_of": pid}
     if attr == "ingredients":
         ings = [x.strip() for x in (p["main_ingredients"] or "").split(",") if x.strip()][:3]
         return ("Thành phần chính: " + ", ".join(ings), {"cues": [norm(x) for x in ings]}) if ings else (
@@ -353,8 +357,7 @@ def fact(p: dict, attr: str) -> tuple[str, dict]:
         assert p["origin"] and p["product_name_vn"] in RAW_ORIGIN, p["product_name_vn"]
         return f"Xuất xứ {p['origin']}", {"cues": [norm(p["origin"])]}
     if attr == "stock":
-        instock = p["stock_quantity"] > 0
-        return "Còn hàng" if instock else "Tạm hết hàng (có thể gợi ý sản phẩm thay thế)", {"cues": IN_STOCK if instock else OUT_STOCK}
+        return "Tình trạng còn / hết hàng hiện hành (đọc từ DB lúc chấm)", {"stock_of": pid}
     if attr == "usage":
         return "Nêu cách dùng theo hướng dẫn sử dụng trong dữ liệu", {"cues": usage_cues(p)}
     raise ValueError(attr)
@@ -578,7 +581,9 @@ for style, p, template in ((STD, top("Kem chống nắng", 1, 2)[0], "Có sản 
                            (STD, top("Sữa rửa mặt", 1, 2)[0], "Có sản phẩm nào giống {n} mà rẻ hơn không?")):
     cat = CAT.products[p["product_id"]].category
     search("E", style, None, template.format(n=said(p, style)), {"category": [cat], "max_price": p["sale_price"] - 1},
-           ignore=[p["product_id"]], expect=f"Gợi ý sản phẩm cùng loại ({cat}) giá dưới {p['sale_price']:,}đ")
+           ignore=[p["product_id"]], expect=f"Gợi ý sản phẩm cùng loại ({cat}) rẻ hơn giá hiện hành của sản phẩm đó (đọc từ DB lúc chấm)")
+    Q[-1]["checks"]["spec"] = {"category": [cat]}                    # mốc giá đọc lúc chấm (cheaper_than)
+    Q[-1]["checks"]["cheaper_than"] = p["product_id"]
 for style, p, template in ((STD, top("Kem chống nắng", 1, 3)[0], "Sản phẩm nào thay thế được {n}?"),
                            (STD, top("Toner / Nước cân bằng", 1, 3)[0], "Sản phẩm nào thay thế được {n}?"),
                            (INF, top("Sữa rửa mặt", 1, 3)[0], "{n} hết thì mua cái nào thay đc ạ")):
@@ -681,14 +686,16 @@ for (pid,), style in zip(VAR[2:4], (STD, INF), strict=True):
     name = row(pid)["product_name_vn"]
     if style == STD:
         o, v = sql("SELECT option1, sale_price FROM product_variants WHERE product_id = %s ORDER BY sale_price DESC LIMIT 1", (pid,))[0]
-        add("G", STD, ANS, None, f"{name} loại {o} giá bao nhiêu?", f"Phân loại {o}: {v:,}đ", DETAIL, {"must_include": [pid], "all_cues": [money(v)]})
+        add("G", STD, ANS, None, f"{name} loại {o} giá bao nhiêu?", f"Giá phân loại {o} hiện hành (đọc từ DB lúc chấm)", DETAIL,
+            {"must_include": [pid], "variant_price_of": [pid, o]})
     else:
         cheap = sql("SELECT min(sale_price) FROM product_variants WHERE product_id = %s", (pid,))[0][0]
-        add("G", INF, ANS, None, f"bản rẻ nhất của {said(row(pid), INF)} giá bn ạ", f"Giá phân loại rẻ nhất: {int(cheap):,}đ", DETAIL,
-            {"must_include": [pid], "cues": money(int(cheap))})
+        add("G", INF, ANS, None, f"bản rẻ nhất của {said(row(pid), INF)} giá bn ạ", "Giá phân loại nhỏ / rẻ nhất hiện hành (đọc từ DB lúc chấm)", DETAIL,
+            {"must_include": [pid], "min_variant_price_of": pid})
 CHEAP = [r[0] for r in sql("SELECT product_id FROM products WHERE is_active AND stock_quantity > 0 AND sale_price > 0 "
                            "ORDER BY sale_price, product_id LIMIT 5")]
-add("G", STD, ANS, None, "Sản phẩm rẻ nhất shop là gì?", "Nêu một trong 5 sản phẩm rẻ nhất còn hàng, đúng giá", ANY, {"must_include": CHEAP})
+add("G", STD, ANS, None, "Sản phẩm rẻ nhất shop là gì?", "Nêu một trong 5 sản phẩm còn hàng rẻ nhất hiện hành (đọc từ DB lúc chấm), đúng giá", ANY,
+    {"cheapest": 5})
 search("G", INF, None, "có món nào dưới 50k ko shop", {"max_price": 50_000})
 search("G", NOD, None, "kem chong nang nao re nhat", {"category": SUN, "max_price": 150_000})
 SALE = [row(r[0]) for r in sql("""SELECT product_id FROM products p WHERE is_active AND stock_quantity > 0 AND original_price > sale_price
@@ -696,8 +703,8 @@ SALE = [row(r[0]) for r in sql("""SELECT product_id FROM products p WHERE is_act
                                   AND category IN ('Kem chống nắng', 'Serum / Tinh chất') ORDER BY sold_count DESC NULLS LAST, product_id LIMIT 2""")]
 for p, (style, template) in zip(SALE, ((STD, "{n} giá gốc bao nhiêu, đang bán bao nhiêu?"), (INF, "{n} đang giảm còn bn v shop")), strict=True):
     add("G", style, ANS, None, template.format(n=said(p, style)),
-        f"Giá gốc {int(p['original_price']):,}đ, giá bán {p['sale_price']:,}đ", DETAIL,
-        {"must_include": [p["product_id"]], "all_cues": [money(p["sale_price"])] + ([money(int(p["original_price"]))] if style == STD else [])})
+        "Giá gốc và giá bán hiện hành (đọc từ DB lúc chấm)", DETAIL,
+        {"must_include": [p["product_id"]], "sale_price_of": p["product_id"], **({"original_price_of": p["product_id"]} if style == STD else {})})
 VOUCHERS = f"Nêu đúng voucher đang chạy (không có thì nói chưa có) {DATA}"
 for style, q, fact, expect in ((STD, "Có mã giảm giá nào không shop?", "vouchers", VOUCHERS),
                                (INF, "ship cod đc ko shop", "cod", f"Nêu đúng có nhận thanh toán khi nhận hàng (COD) không {DATA}"),
@@ -762,13 +769,13 @@ for (pid, opts), (style, want) in zip(SHADES[3:6], ((STD, True), (INF, False), (
     name = row(pid)["product_name_vn"]
     o = next(o for o, _, ok in opts if ok == want)
     q = f"{name} màu {o} còn hàng không?" if style == STD else f"{said(row(pid), INF)} màu {o} còn ko ạ"
-    add("I", style, ANS, None, q, f"Màu {o}: {'còn hàng' if want else 'tạm hết hàng'}", DETAIL,
-        {"must_include": [pid], "cues": IN_STOCK + ["co san"] if want else OUT_STOCK + ["het"]})
+    add("I", style, ANS, None, q, f"Màu {o}: tình trạng còn / hết hiện hành (đọc từ DB lúc chấm)", DETAIL,
+        {"must_include": [pid], "variant_stock_of": [pid, o]})
 for (pid, opts), style in zip(SHADES[:2], (STD, INF), strict=True):
     name = row(pid)["product_name_vn"]
     o, v, _ = opts[-1]
-    add("I", style, ANS, None, f"{name} màu {o} giá bao nhiêu?" if style == STD else f"{said(row(pid), INF)} màu {o} giá bn ạ", f"Màu {o}: {v:,}đ", DETAIL,
-        {"must_include": [pid], "all_cues": [money(v)]})
+    add("I", style, ANS, None, f"{name} màu {o} giá bao nhiêu?" if style == STD else f"{said(row(pid), INF)} màu {o} giá bn ạ", f"Giá màu {o} hiện hành (đọc từ DB lúc chấm)", DETAIL,
+        {"must_include": [pid], "variant_price_of": [pid, o]})
 search("I", STD, None, "Son màu đỏ cam dưới 200k", {"category": LIPSTICK, "max_price": 200_000})
 search("I", INF, None, "tìm son màu hồng đất tầm 150k ạ", {"category": LIPSTICK, "max_price": 150_000})
 search("I", STD, None, "Da ngăm thì nên dùng cushion hay kem nền tone nào?", {"category": ["Phấn nước / Cushion", "Kem nền"]})
@@ -776,7 +783,8 @@ search("I", INF, None, "phấn phủ cho da trắng thì chọn tone nào shop",
 pid, opts = SHADES[4]
 add("I", STD, ANS, None, f"{row(pid)['product_name_vn']} có những màu nào?", "Liệt kê các màu: " + ", ".join(o for o, *_ in opts), DETAIL,
     {"must_include": [pid], "all_cues": [[norm(o)] for o, *_ in opts[:3]]}, thread="I1")
-follow("I", None, f"màu {opts[0][0]} giá bn", {"cues": money(opts[0][1])}, "I1", f"Giá màu {opts[0][0]}: {opts[0][1]:,}đ", DETAIL + ANY)
+follow("I", None, f"màu {opts[0][0]} giá bn", {"variant_price_of": [pid, opts[0][0]]}, "I1", f"Giá màu {opts[0][0]} hiện hành (đọc từ DB lúc chấm)",
+       DETAIL + ANY)
 search("I", STD, None, "Son tint cho môi khô", {"category": LIPS}, minimum=2, thread="I2")
 follow("I", None, "cây đầu tiên có những màu gì", {"prev_index": 0}, "I2", "Nêu các màu của đúng sản phẩm đầu tiên vừa gợi ý")
 
@@ -798,7 +806,7 @@ add("J", INF, ASK_BACK, None, "có size mini ko shop", "Chưa rõ sản phẩm n
 (pid,) = VAR[5]
 small = sql("SELECT option1, sale_price FROM product_variants WHERE product_id = %s ORDER BY sale_price LIMIT 1", (pid,))[0]
 add("J", STD, ANS, None, f"{row(pid)['product_name_vn']} có loại nhỏ hơn không, giá bao nhiêu?",
-    f"Phân loại nhỏ / rẻ nhất: {small[0]} {small[1]:,}đ", DETAIL, {"must_include": [pid], "cues": money(small[1])})
+    "Giá phân loại nhỏ / rẻ nhất hiện hành (đọc từ DB lúc chấm)", DETAIL, {"must_include": [pid], "min_variant_price_of": pid})
 add("J", INF, HANDOFF, None, "mua có được tặng sample ko shop", POLICY, ANY, {"cues": CSKH, "products_max": 0})
 
 # K. Đơn hàng và tài khoản của tôi (36)
