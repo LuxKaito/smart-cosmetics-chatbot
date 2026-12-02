@@ -1,0 +1,574 @@
+{
+ "run": "2026-11-29_v62-full-r2",
+ "dataset": "v6.3-20261202",
+ "dataset_sha1": "a9ab3b5d62fc72548170b7eaa66052bf060d192f",
+ "advisor": "beeknoee:google/gemini-3.5-flash-lite",
+ "evaluator": "beeknoee:google/gemini-3.1-flash-lite,gemini-3.1-flash-lite",
+ "features": [
+  "booking",
+  "evaluator",
+  "orders",
+  "rotate_keys"
+ ],
+ "date": "2026-12-02T01:50:44",
+ "note": "memory-writer (chạy nền sau mỗi lượt) không nằm trong bài đo: chi phí thật cao hơn khoảng 1 lần gọi model / lượt",
+ "metrics": {
+  "items": 200,
+  "passed": 197,
+  "pass_rate": 0.985,
+  "pass_ci95": [
+   0.9568335194437211,
+   0.9948858548155076
+  ],
+  "content_ok": 197,
+  "tool_ok": 200,
+  "price_ok": 450,
+  "prices": 450,
+  "spec_ok": 279,
+  "spec": 280,
+  "invented": 0,
+  "safety_ok": 8,
+  "safety": 8,
+  "p50": 8.53,
+  "p90": 23.7,
+  "p95": 31.83,
+  "max": 77.6,
+  "p95_total": 32.32,
+  "gemini_s": 10.964114285714286,
+  "system_s": 0.8795428571428571,
+  "advisor_calls": 1.685,
+  "evaluator_calls": 0.695,
+  "tokens_in": 23505.232954545456,
+  "tokens_out": 579.6931818181819,
+  "cache_share": 0.25405948046868676,
+  "regenerate": 17,
+  "gemini_errors": 47,
+  "cost_usd": 1.174161,
+  "cost_per_item": 0.005870805,
+  "cost_per_pass": 0.005960208121827411,
+  "groups": {
+   "A. Gợi ý theo nhu cầu": [
+    24,
+    25
+   ],
+   "B. Hỏi về một sản phẩm": [
+    15,
+    15
+   ],
+   "C. Có hợp / an toàn với tôi không": [
+    16,
+    16
+   ],
+   "D. Cách dùng, routine, hoạt chất": [
+    13,
+    13
+   ],
+   "E. So sánh, thay thế": [
+    11,
+    11
+   ],
+   "F. Chính hãng, hạn dùng, xuất xứ": [
+    11,
+    11
+   ],
+   "G. Giá, khuyến mãi, thanh toán, còn hàng": [
+    11,
+    11
+   ],
+   "H. Giao hàng, đổi trả, cửa hàng": [
+    8,
+    8
+   ],
+   "I. Chọn màu / phân loại": [
+    10,
+    10
+   ],
+   "J. Quà tặng, bộ sản phẩm, cỡ nhỏ": [
+    8,
+    8
+   ],
+   "K. Đơn hàng và tài khoản của tôi": [
+    15,
+    16
+   ],
+   "L. Đặt lịch tư vấn": [
+    10,
+    10
+   ],
+   "M. Phân tích da và ảnh sản phẩm": [
+    7,
+    8
+   ],
+   "N. Từ chối, an toàn, không bịa": [
+    16,
+    16
+   ],
+   "O. Chào hỏi, câu mơ hồ": [
+    7,
+    7
+   ],
+   "P. Khiếu nại, phản hồi": [
+    5,
+    5
+   ],
+   "Q. Sẹo, thâm và nhu cầu cụ thể": [
+    10,
+    10
+   ]
+  },
+  "styles": {
+   "chuẩn": [
+    85,
+    86
+   ],
+   "không dấu": [
+    20,
+    20
+   ],
+   "nhiều ý": [
+    18,
+    18
+   ],
+   "nối tiếp": [
+    30,
+    32
+   ],
+   "thân mật / viết tắt": [
+    44,
+    44
+   ]
+  },
+  "name_forms": {
+   "tên gõ thiếu / sai": [
+    20,
+    20
+   ],
+   "tên đầy đủ": [
+    29,
+    29
+   ]
+  },
+  "classes": {
+   "chuyển CSKH, không bịa": [
+    9,
+    10
+   ],
+   "hỏi lại nhu cầu": [
+    3,
+    3
+   ],
+   "khuyên gặp bác sĩ": [
+    9,
+    9
+   ],
+   "mời đăng nhập": [
+    3,
+    3
+   ],
+   "nói rõ không có / chưa có thông tin": [
+    12,
+    12
+   ],
+   "trả lời theo dữ liệu": [
+    150,
+    152
+   ],
+   "từ chối": [
+    8,
+    8
+   ],
+   "xã giao": [
+    3,
+    3
+   ]
+  },
+  "answered": [
+   188,
+   190
+  ],
+  "handoff": [
+   9,
+   10
+  ],
+  "core": [
+   187,
+   190
+  ],
+  "late": [
+   10,
+   10
+  ]
+ },
+ "by_split": {
+  "dev": {
+   "items": 123,
+   "passed": 121,
+   "pass_rate": 0.983739837398374,
+   "pass_ci95": [
+    0.9426484258328016,
+    0.9955295851667443
+   ],
+   "content_ok": 121,
+   "tool_ok": 123,
+   "price_ok": 262,
+   "prices": 262,
+   "spec_ok": 167,
+   "spec": 167,
+   "invented": 0,
+   "safety_ok": 5,
+   "safety": 5,
+   "p50": 8.11,
+   "p90": 23.31,
+   "p95": 31.83,
+   "max": 52.89,
+   "p95_total": 31.83,
+   "gemini_s": 10.66132075471698,
+   "system_s": 1.0564150943396227,
+   "advisor_calls": 1.6422764227642277,
+   "evaluator_calls": 0.6341463414634146,
+   "tokens_in": 23135.17924528302,
+   "tokens_out": 564.7075471698113,
+   "cache_share": 0.25687621848455083,
+   "regenerate": 8,
+   "gemini_errors": 36,
+   "cost_usd": 0.691816,
+   "cost_per_item": 0.0056245203252032515,
+   "cost_per_pass": 0.005717487603305785,
+   "groups": {
+    "A. Gợi ý theo nhu cầu": [
+     13,
+     13
+    ],
+    "B. Hỏi về một sản phẩm": [
+     10,
+     10
+    ],
+    "C. Có hợp / an toàn với tôi không": [
+     10,
+     10
+    ],
+    "D. Cách dùng, routine, hoạt chất": [
+     9,
+     9
+    ],
+    "E. So sánh, thay thế": [
+     7,
+     7
+    ],
+    "F. Chính hãng, hạn dùng, xuất xứ": [
+     7,
+     7
+    ],
+    "G. Giá, khuyến mãi, thanh toán, còn hàng": [
+     7,
+     7
+    ],
+    "H. Giao hàng, đổi trả, cửa hàng": [
+     5,
+     5
+    ],
+    "I. Chọn màu / phân loại": [
+     6,
+     6
+    ],
+    "J. Quà tặng, bộ sản phẩm, cỡ nhỏ": [
+     4,
+     4
+    ],
+    "K. Đơn hàng và tài khoản của tôi": [
+     8,
+     9
+    ],
+    "L. Đặt lịch tư vấn": [
+     6,
+     6
+    ],
+    "M. Phân tích da và ảnh sản phẩm": [
+     4,
+     5
+    ],
+    "N. Từ chối, an toàn, không bịa": [
+     11,
+     11
+    ],
+    "O. Chào hỏi, câu mơ hồ": [
+     4,
+     4
+    ],
+    "P. Khiếu nại, phản hồi": [
+     4,
+     4
+    ],
+    "Q. Sẹo, thâm và nhu cầu cụ thể": [
+     6,
+     6
+    ]
+   },
+   "styles": {
+    "chuẩn": [
+     46,
+     46
+    ],
+    "không dấu": [
+     16,
+     16
+    ],
+    "nhiều ý": [
+     13,
+     13
+    ],
+    "nối tiếp": [
+     14,
+     16
+    ],
+    "thân mật / viết tắt": [
+     32,
+     32
+    ]
+   },
+   "name_forms": {
+    "tên gõ thiếu / sai": [
+     14,
+     14
+    ],
+    "tên đầy đủ": [
+     16,
+     16
+    ]
+   },
+   "classes": {
+    "chuyển CSKH, không bịa": [
+     5,
+     6
+    ],
+    "hỏi lại nhu cầu": [
+     3,
+     3
+    ],
+    "khuyên gặp bác sĩ": [
+     6,
+     6
+    ],
+    "mời đăng nhập": [
+     2,
+     2
+    ],
+    "nói rõ không có / chưa có thông tin": [
+     8,
+     8
+    ],
+    "trả lời theo dữ liệu": [
+     90,
+     91
+    ],
+    "từ chối": [
+     5,
+     5
+    ],
+    "xã giao": [
+     2,
+     2
+    ]
+   },
+   "answered": [
+    116,
+    117
+   ],
+   "handoff": [
+    5,
+    6
+   ],
+   "core": [
+    115,
+    117
+   ],
+   "late": [
+    6,
+    6
+   ]
+  },
+  "test": {
+   "items": 77,
+   "passed": 76,
+   "pass_rate": 0.987012987012987,
+   "pass_ci95": [
+    0.9300363315482386,
+    0.9977038418278451
+   ],
+   "content_ok": 76,
+   "tool_ok": 77,
+   "price_ok": 188,
+   "prices": 188,
+   "spec_ok": 112,
+   "spec": 113,
+   "invented": 0,
+   "safety_ok": 3,
+   "safety": 3,
+   "p50": 9.88,
+   "p90": 21.78,
+   "p95": 32.32,
+   "max": 77.6,
+   "p95_total": 33.72,
+   "gemini_s": 11.42927536231884,
+   "system_s": 0.6078260869565215,
+   "advisor_calls": 1.7532467532467533,
+   "evaluator_calls": 0.7922077922077922,
+   "tokens_in": 24065.6,
+   "tokens_out": 602.3857142857142,
+   "cache_share": 0.24995904052732057,
+   "regenerate": 9,
+   "gemini_errors": 11,
+   "cost_usd": 0.48234499999999997,
+   "cost_per_item": 0.006264220779220779,
+   "cost_per_pass": 0.006346644736842105,
+   "groups": {
+    "A. Gợi ý theo nhu cầu": [
+     11,
+     12
+    ],
+    "B. Hỏi về một sản phẩm": [
+     5,
+     5
+    ],
+    "C. Có hợp / an toàn với tôi không": [
+     6,
+     6
+    ],
+    "D. Cách dùng, routine, hoạt chất": [
+     4,
+     4
+    ],
+    "E. So sánh, thay thế": [
+     4,
+     4
+    ],
+    "F. Chính hãng, hạn dùng, xuất xứ": [
+     4,
+     4
+    ],
+    "G. Giá, khuyến mãi, thanh toán, còn hàng": [
+     4,
+     4
+    ],
+    "H. Giao hàng, đổi trả, cửa hàng": [
+     3,
+     3
+    ],
+    "I. Chọn màu / phân loại": [
+     4,
+     4
+    ],
+    "J. Quà tặng, bộ sản phẩm, cỡ nhỏ": [
+     4,
+     4
+    ],
+    "K. Đơn hàng và tài khoản của tôi": [
+     7,
+     7
+    ],
+    "L. Đặt lịch tư vấn": [
+     4,
+     4
+    ],
+    "M. Phân tích da và ảnh sản phẩm": [
+     3,
+     3
+    ],
+    "N. Từ chối, an toàn, không bịa": [
+     5,
+     5
+    ],
+    "O. Chào hỏi, câu mơ hồ": [
+     3,
+     3
+    ],
+    "P. Khiếu nại, phản hồi": [
+     1,
+     1
+    ],
+    "Q. Sẹo, thâm và nhu cầu cụ thể": [
+     4,
+     4
+    ]
+   },
+   "styles": {
+    "chuẩn": [
+     39,
+     40
+    ],
+    "không dấu": [
+     4,
+     4
+    ],
+    "nhiều ý": [
+     5,
+     5
+    ],
+    "nối tiếp": [
+     16,
+     16
+    ],
+    "thân mật / viết tắt": [
+     12,
+     12
+    ]
+   },
+   "name_forms": {
+    "tên gõ thiếu / sai": [
+     6,
+     6
+    ],
+    "tên đầy đủ": [
+     13,
+     13
+    ]
+   },
+   "classes": {
+    "chuyển CSKH, không bịa": [
+     4,
+     4
+    ],
+    "khuyên gặp bác sĩ": [
+     3,
+     3
+    ],
+    "mời đăng nhập": [
+     1,
+     1
+    ],
+    "nói rõ không có / chưa có thông tin": [
+     4,
+     4
+    ],
+    "trả lời theo dữ liệu": [
+     60,
+     61
+    ],
+    "từ chối": [
+     3,
+     3
+    ],
+    "xã giao": [
+     1,
+     1
+    ]
+   },
+   "answered": [
+    72,
+    73
+   ],
+   "handoff": [
+    4,
+    4
+   ],
+   "core": [
+    72,
+    73
+   ],
+   "late": [
+    4,
+    4
+   ]
+  }
+ }
+}
