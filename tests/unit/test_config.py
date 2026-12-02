@@ -74,14 +74,13 @@ def test_booking_config_keeps_only_the_time_zone():
 def test_paths_point_at_the_repository():
     """Mã nằm ở <repo>/src/chatbot: mọi đường dẫn tính theo vị trí file phải trỏ vào đúng thư mục ở gốc repo."""
     from chatbot.mcp.client import TOOLBOX_DIR
-    from chatbot.seeding.postgres_loader import SEED_DIR
-    from chatbot.seeding.prepare import DATA_DIR
+    from chatbot.seeding.dataset import SAMPLE_DIR
     from chatbot.skin import models as skin_models
     from chatbot.skin import safety as skin_safety
 
     assert (REPO_ROOT / "pyproject.toml").exists() and (REPO_ROOT / "src" / "chatbot").is_dir()
     assert Settings.model_config["env_file"] == REPO_ROOT / ".env"
-    assert SEED_DIR == REPO_ROOT / "data" / "seed" and SEED_DIR.is_dir() and DATA_DIR == REPO_ROOT / "data"
+    assert SAMPLE_DIR == REPO_ROOT / "sample-data" and (SAMPLE_DIR / "manifest.json").is_file()  # bộ dữ liệu thử (có trong git)
     assert skin_models.BUNDLED_DIR == skin_safety.BUNDLED_DIR == REPO_ROOT / "models" / "skin"
     assert any(skin_models.BUNDLED_DIR.glob("*.onnx"))
     assert (TOOLBOX_DIR / "tools.yaml").is_file() and TOOLBOX_DIR == REPO_ROOT / "mcp-toolbox"

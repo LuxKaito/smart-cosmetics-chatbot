@@ -21,5 +21,6 @@ ml/skin/.venv-mp/
 ml/vision/data/
 ml/vision/runs/
 
-# Bản sao lưu dữ liệu (có thông tin khách gốc): giữ trên máy, không đưa lên git
-data/backup-*/
+# Tệp crawl của bên thứ ba và bản sao lưu dữ liệu (có thông tin khách gốc): chỉ giữ trên máy trong data/, KHÔNG commit.
+# Bộ dữ liệu thử sample-data/ thì có trong git (backend sinh ra).
+/data/

@@ -1,0 +1,39 @@
+{
+  "version": "sample-2026.12.02",
+  "createdAt": "2026-12-02T00:00:00.000Z",
+  "sample": true,
+  "part": "chatbot",
+  "counts": {
+    "products": 30,
+    "product_variants": 44,
+    "customers": 12,
+    "orders": 24
+  },
+  "schemaNote": "Bộ dữ liệu THỬ, tự soạn (tools/seed/sample-data-build.js), cùng định dạng với bộ dữ liệu đầy đủ (tools/seed/seed-data-export.js): mỗi dòng NDJSON một bản ghi, tham chiếu nhau bằng khoá nghiệp vụ. {{STAFF_ID}} / {{STAFF_EMAIL}} = nhân viên (role STAFF) đầu tiên của database đích. Ảnh sản phẩm là SVG (data URI).",
+  "files": [
+    {
+      "path": "chatbot/products.ndjson",
+      "bytes": 99980,
+      "sha256": "afd17d57ee15370174d0501baf1de482f549db6ff8ba20f235fd7d2fe68f2d2f",
+      "rows": 30
+    },
+    {
+      "path": "chatbot/product_variants.ndjson",
+      "bytes": 55551,
+      "sha256": "60a370f5defbd2402d9e09dcb0fce322749664a73ee54759fcd554d86aa04299",
+      "rows": 44
+    },
+    {
+      "path": "chatbot/customers.ndjson",
+      "bytes": 4367,
+      "sha256": "b30b7e8eb07d9e7ff8dd84c29ec225892c8a70afaf069a5e67233f95ea6a03d8",
+      "rows": 12
+    },
+    {
+      "path": "chatbot/orders.ndjson",
+      "bytes": 14615,
+      "sha256": "620aec60dd4c052db22f655db2841b725dda69bfc8b4a8d97627d6f3c5f2f2d6",
+      "rows": 24
+    }
+  ]
+}

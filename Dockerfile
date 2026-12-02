@@ -15,7 +15,7 @@ ENV UV_COMPILE_BYTECODE=1 \
     HF_HOME=/models \
     PATH="/app/.venv/bin:$PATH"
 
-# Giữ đúng bố cục của repo (/app/src, /app/models, /app/data/seed): chatbot/core/config.py tính đường dẫn
+# Giữ đúng bố cục của repo (/app/src, /app/models): chatbot/core/config.py tính đường dẫn
 # từ gốc repo, ở đây là /app.
 WORKDIR /app
 
@@ -30,14 +30,14 @@ COPY pyproject.toml uv.lock .python-version alembic.ini ./
 COPY src/ src/
 COPY models/ models/
 COPY mcp-toolbox/ mcp-toolbox/
+# Bộ dữ liệu thử cho `chatbot seed --sample` (bộ đầy đủ thì docker compose gắn ở /seed-data).
+COPY sample-data/ sample-data/
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked
 
 # MCP Toolbox của Google (tool đơn hàng): file chạy Linux lấy từ image chính chủ; các câu SQL cố định (tools.yaml) đã nằm
 # trong mcp-toolbox/.
 COPY --from=us-central1-docker.pkg.dev/database-toolbox/toolbox/toolbox:1.12.0 /toolbox /app/mcp-toolbox/toolbox
-# Dữ liệu gốc cho `chatbot seed` / `chatbot build-kg`.
-COPY data/seed /app/data/seed
 
 # Chạy bằng tài khoản thường. /models và var/ thuộc về tài khoản này để ghi được.
 RUN useradd --create-home --uid 1000 app \

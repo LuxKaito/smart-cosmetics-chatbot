@@ -1,4 +1,4 @@
-"""Lệnh dòng lệnh của backend; `chatbot --help` liệt kê các lệnh (chat, migrate, prepare-data, seed, build-kg, sync-kg, mcp-check…)."""
+"""Lệnh dòng lệnh của backend; `chatbot --help` liệt kê các lệnh (chat, migrate, seed-data, seed, build-kg, sync-kg, mcp-check…)."""
 from __future__ import annotations
 
 import json
@@ -129,28 +129,42 @@ def build_image_index(
           f"chung (tải mới {stats['downloaded']}, lỗi {stats['failed']}) -> {settings.product_image_dir}")
 
 
-@app.command("prepare-data")
-def prepare_data(
-    source: Annotated[str | None, typer.Option("--source", help="JSON catalog Lâm Thảo (mặc định data/LamThao_Data.json)")] = None,
-    fetch_images: Annotated[bool, typer.Option("--fetch-images", help="hỏi web Lâm Thảo ảnh của biến thể còn thiếu (cache vào data/)")] = False,
-) -> None:
-    """Làm sạch + bổ sung catalog Lâm Thảo và ánh xạ lại đơn hàng mẫu -> data/seed/ (chạy trước `seed`)."""
-    from pathlib import Path
-
-    from chatbot.seeding.prepare import prepare
-
-    prepare(Path(source) if source else None, fetch_images=fetch_images)
+def _dataset_choice(sample: bool, full: bool, version: str | None) -> bool:
+    """True = bộ dữ liệu thử. Phải chọn đúng một trong --sample / --full (--version kéo theo --full)."""
+    full = full or bool(version)
+    if sample == full:
+        raise typer.BadParameter("Chọn đúng một: --sample (bộ dữ liệu thử, có trong git) hoặc --full (bộ đầy đủ của backend).")
+    return sample
 
 
 @app.command()
 def seed(
+    sample: Annotated[bool, typer.Option("--sample", help="bộ dữ liệu thử sample-data/ (có trong git)")] = False,
+    full: Annotated[bool, typer.Option("--full", help="bộ đầy đủ mới nhất trong data/seed-data/ của backend")] = False,
+    version: Annotated[str | None, typer.Option("--version", help="phiên bản đầy đủ cụ thể, vd. v2026.12.02.1")] = None,
     database_url: Annotated[str | None, typer.Option("--database-url", help="mặc định: POSTGRES_URI (tài khoản admin)")] = None,
-    seed_dir: Annotated[str | None, typer.Option("--seed-dir", help="thư mục chứa Excel + customers.json + orders.json (mặc định data/seed)")] = None,
 ) -> None:
-    """Nạp Excel + JSON mẫu vào PostgreSQL (upsert theo khoá nghiệp vụ, chạy lại được)."""
+    """Nạp bộ dữ liệu (sản phẩm, biến thể, khách, đơn) vào PostgreSQL (upsert theo khoá nghiệp vụ, chạy lại được)."""
     from chatbot.seeding.postgres_loader import seed as run_seed
 
-    run_seed(database_url, seed_dir)
+    run_seed(database_url, sample=_dataset_choice(sample, full, version), version=version)
+
+
+@app.command("seed-data")
+def seed_data(
+    sample: Annotated[bool, typer.Option("--sample", help="bộ dữ liệu thử")] = False,
+    full: Annotated[bool, typer.Option("--full", help="bộ đầy đủ mới nhất")] = False,
+    version: Annotated[str | None, typer.Option("--version", help="phiên bản đầy đủ cụ thể")] = None,
+) -> None:
+    """Kiểm một bộ dữ liệu (đủ tệp, đúng sha256) và in ra; không tham số thì liệt kê các bộ có trên máy."""
+    from chatbot.seeding.dataset import SAMPLE_DIR, describe, ensure_dataset, full_root, full_versions
+
+    if not (sample or full or version):
+        print(f"--sample: {describe(SAMPLE_DIR)}")
+        versions = full_versions()
+        print(f"--full:   {versions[-1]} (mới nhất) ở {full_root()}" if versions else f"--full:   chưa có ở {full_root()}")
+        return
+    print(describe(ensure_dataset(_dataset_choice(sample, full, version), version)))
 
 
 @app.command("build-kg")

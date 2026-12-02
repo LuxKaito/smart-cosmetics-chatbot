@@ -93,11 +93,15 @@ services:
       SHOP_API_URL: http://bff:3300/api/v1
       PRODUCT_IMAGE_DIR: /models/product_images      # `docker compose exec api chatbot build-image-index` dựng chỉ mục vào volume này
       SKIN_MODEL_DIR: /models/skin                    # tuỳ chọn: model da đặt ở đây được dùng thay bản đi kèm trong image
+      SEED_DATA_DIR: /seed-data                       # bộ dữ liệu đầy đủ gắn ở volumes bên dưới
       # Ảnh phân tích da lưu trên Cloudflare R2 (R2_* trong .env, đọc qua env_file); không gắn thư mục ảnh vào container.
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
       - hf_cache:/models                            # model embedding (~2,2 GB), tải một lần
+      # Bộ dữ liệu đầy đủ (chỉ đọc) cho `chatbot seed --full`: data/seed-data của repo backend nằm cạnh (không có thì thư
+      # mục trống). `chatbot seed --sample` dùng bộ dữ liệu thử sample-data/ có sẵn trong image.
+      - ${SEED_DATA_HOST_DIR:-../Smart-Cosmetics-Backend/data/seed-data}:/seed-data:ro
     gpus: all                                       # máy không có GPU NVIDIA thì xoá dòng này
     depends_on:
       neo4j:

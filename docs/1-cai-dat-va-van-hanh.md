@@ -98,11 +98,11 @@ Xong bước này thì chat trong frontend của cửa hàng (http://localhost:3
 
 ## 5. Bước 4 — Nạp dữ liệu (chỉ khi cơ sở dữ liệu còn trống)
 
-Cần khi chạy trên máy mới, sau `docker compose down -v`, hoặc khi Docker Desktop bị reset. Dữ liệu gốc nằm ở `data/seed/`.
+Cần khi chạy trên máy mới, sau `docker compose down -v`, hoặc khi Docker Desktop bị reset. `seed` phải ghi rõ bộ dữ liệu: `--sample` là bộ dữ liệu thử `sample-data/` có trong git (30 sản phẩm, 12 khách, 24 đơn); `--full` là bộ đầy đủ, phiên bản mới nhất trong `data/seed-data/` của repo backend (không có trong git; docker compose gắn vào container ở `/seed-data`, chỉ đọc; đổi chỗ bằng `SEED_DATA_HOST_DIR`; `--version vYYYY.MM.DD` chọn phiên bản cũ hơn). Máy chưa có bộ đầy đủ thì `--full` báo lỗi; chép thư mục phiên bản từ máy đang có vào `Smart-Cosmetics-Backend/data/seed-data/`.
 
 ```powershell
 docker compose exec api chatbot migrate
-docker compose exec api chatbot seed
+docker compose exec api chatbot seed --full     # hoặc --sample
 docker compose exec api chatbot build-kg --yes
 docker compose restart api
 ```
@@ -110,25 +110,10 @@ docker compose restart api
 ![Nạp dữ liệu](images/huong-dan/term-05-nap-du-lieu.png)
 
 1. `migrate` tạo bảng PostgreSQL (migration 0001–0015), ba tài khoản cơ sở dữ liệu (`chatbot_ro`, `booking_rw`, `app_rw`), database `langgraph` và bảng lưu hội thoại. `booking_rw` là tài khoản của pool API (hội thoại, phân tích da, thẻ sản phẩm); tên giữ từ thời chatbot tự giữ lịch hẹn.
-2. `seed` nạp 2.288 sản phẩm (catalog Lâm Thảo) cùng 5.188 phân loại, 400 khách hàng, 1.429 đơn hàng từ Excel và JSON vào PostgreSQL. Sản phẩm, phân loại và dòng hàng được xoá rồi nạp lại mỗi lần chạy; khách và đơn được ghi đè theo mã. (Ảnh chụp từ bản dữ liệu cũ nên ghi 6.463 sản phẩm.)
+2. `seed` kiểm bộ dữ liệu được chọn (đủ tệp, đúng sha256 theo `manifest.json`) rồi nạp vào PostgreSQL; bộ đầy đủ hiện có 2.288 sản phẩm cùng 5.188 phân loại, 400 khách hàng, 1.429 đơn hàng. Sản phẩm, phân loại và dòng hàng được xoá rồi nạp lại mỗi lần chạy; khách và đơn được ghi đè theo mã. (Ảnh chụp từ bản dữ liệu cũ nên ghi 6.463 sản phẩm.) **Rating, số đánh giá, số hỏi đáp là số giả lập.** `chatbot seed-data` (không tham số) liệt kê các bộ có trên máy.
 
-`data/seed/` đã được chuẩn bị sẵn. Chỉ khi đổi file nguồn `data/LamThao_Data.json` mới cần chạy lại bước chuẩn bị, trên máy (image Docker chỉ chứa `data/seed/`), rồi `docker compose up -d --build api` để image nhận file mới trước khi `seed`:
-
-```powershell
-uv run chatbot prepare-data                             # thêm --fetch-images để hỏi web ảnh của biến thể còn thiếu (có cache)
-```
-
-Lệnh này làm sạch catalog, bổ sung dữ liệu suy ra từ chính văn bản nguồn (loại sản phẩm, loại da nêu trong tên, xuất xứ theo thương hiệu khi nguồn ghi cùng một xuất xứ cho từ hai sản phẩm của thương hiệu đó, hoạt chất và các nhóm thành phần hay bị tránh trong bảng thành phần, nhãn công dụng chuẩn — 34 nhãn — kèm mô tả công dụng đầy đủ của nguồn, dung tích) và ánh xạ các dòng hàng của 1.429 đơn mẫu sang sản phẩm Lâm Thảo cùng loại. Khung đơn hàng và khách gốc lấy từ `data/seed_hasaki/`. Lưu ý: lệnh ghi lại cả `data/seed/customers.json` từ dữ liệu gốc; nếu đã sửa tay file này thì sao lưu trước. **Rating, số đánh giá, số hỏi đáp là số giả lập** (nguồn Lâm Thảo không có), sinh tất định từ lượng bán thật.
-**Hệ đang chạy đã có ghi nhớ của khách hoặc kết quả phân tích da** thì không dựng lại đồ thị (`build-kg` xoá sạch đồ thị). Khi chỉ đổi nhãn công dụng, mô tả công dụng, nhóm thành phần hay xuất xứ của sản phẩm, áp thay đổi tại chỗ:
-
-```powershell
-Copy-Item data\seed\customers.json data\customers.keep.json     # prepare-data ghi đè file này
-uv run chatbot prepare-data
-Move-Item data\customers.keep.json data\seed\customers.json -Force
-uv run python data\apply_catalog_changes.py                     # PostgreSQL + Neo4j + Product.text + nhúng lại, có kiểm chứng
-```
-
-Dừng container `api` trước khi chạy và dựng lại sau đó (`docker compose up -d --build api`), vì API dùng cùng bộ quy tắc gắn nhãn.
+Bộ đầy đủ là trạng thái cuối, xuất từ database của cửa hàng và chatbot bằng lệnh `seed-data-export` của backend; repo này không còn bước chuẩn bị dữ liệu. Đổi dữ liệu: sửa trên trang quản trị của cửa hàng (ai-bridge đồng bộ sang chatbot), rồi backend xuất phiên bản mới (`npx nx run catalog:seed-data-export -- --version vYYYY.MM.DD`); các phiên bản cũ vẫn giữ, `--full` lấy bản mới nhất.
+**Hệ đang chạy đã có ghi nhớ của khách hoặc kết quả phân tích da** thì không dựng lại đồ thị (`build-kg` xoá sạch đồ thị): sản phẩm đổi ở cửa hàng được ai-bridge đẩy sang đồ thị từng phần (`resync-products`).
 
 3. `build-kg` dựng knowledge graph trên Neo4j từ PostgreSQL, tính embedding cho từng sản phẩm và tạo chỉ mục tìm kiếm (khoảng 10–20 phút trên GPU). Dòng `Kiểm chứng … khớp PostgreSQL 100%` là dấu hiệu đã xong.
 
@@ -238,8 +223,8 @@ trong trang Lịch hẹn của cửa hàng. Thư có link "Thêm vào Google Cal
 Khi BFF không trả lời giữa chừng một thao tác ghi, MCP server không gửi lại (không biết lịch đã được ghi hay chưa); trợ lý xem lại
 danh sách lịch của khách rồi mới trả lời.
 
-Hệ đang chạy có lịch hẹn cũ trong bảng `appointments` của chatbot thì phải chép sang `booking_db` (`tools/dev/migrate-appointments.mjs
---apply` của backend) **trước** khi chạy `chatbot migrate` tới bản 0014: migration này xoá bảng `appointments` và `notification_outbox`.
+Migration 0014 xoá bảng `appointments` và `notification_outbox` của chatbot. Lịch hẹn cũ của bản thật đã được chép sang `booking_db`
+một lần trước khi chạy migration này; hệ dựng mới từ đầu không có lịch cũ nên không cần bước nào thêm.
 
 ---
 

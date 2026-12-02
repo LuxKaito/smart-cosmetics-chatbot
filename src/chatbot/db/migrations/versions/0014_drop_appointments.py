@@ -7,8 +7,8 @@ giữ lịch hẹn, hàng đợi thư hay Google Calendar.
 - KHÔNG bỏ role `booking_rw`: đó cũng là role của pool API (hội thoại, phân tích da, thẻ sản phẩm, tra tên khách — xem 0005,
   0006, 0007). Không bỏ extension btree_gist (vô hại, có thể đang được dùng ở nơi khác).
 
-Thứ tự triển khai (BẮT BUỘC): build image chatbot + backend mới -> chạy `tools/dev/migrate-appointments.mjs --apply` của backend
-(chép lịch hẹn cũ sang booking_db, giữ mã LB-/LH-) -> rồi mới chạy migration này. Chạy trước khi chép là MẤT lịch hẹn cũ.
+Trên bản thật, lịch hẹn cũ đã được chép sang booking_db (giữ mã LB-/LH-) bằng script một lần của backend trước khi chạy
+migration này; script đó đã gỡ. Database dựng mới không có lịch cũ nên chạy thẳng được.
 
 `downgrade` dựng lại đúng cấu trúc sau 0013 (bảng rỗng: dữ liệu đã nằm ở booking_db).
 

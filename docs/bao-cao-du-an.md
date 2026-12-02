@@ -174,7 +174,7 @@ Kiểu phối hợp là **Generator–Evaluator** (một trợ lý sinh, một t
 | `src/chatbot/memory/` | Memory-writer và truy vấn trí nhớ dài hạn |
 | `src/chatbot/chat/` | chạy một lượt chat, đổi bước của agent thành sự kiện SSE, khoá hội thoại, thẻ sản phẩm |
 | `src/chatbot/knowledge/` | dựng đồ thị (`graph_build.py`), chỉ mục (`indexing.py`), tìm kiếm (`retriever.py`), `cypher/` (truy vấn viết sẵn) |
-| `src/chatbot/seeding/` | làm sạch và bổ sung dữ liệu (`lamthao.py`, `enrich.py`), nạp PostgreSQL |
+| `src/chatbot/seeding/` | quy tắc làm sạch và bổ sung dữ liệu (`lamthao.py`, `enrich.py`), tải bộ dữ liệu mẫu có phiên bản (`dataset.py`), nạp PostgreSQL |
 | `src/chatbot/skin/` | Phân tích da: kiểm ảnh, vùng da, mô hình, xếp loại, routine, lưu trữ |
 | `src/chatbot/vision/` | tìm sản phẩm bằng ảnh, phân biệt ảnh sản phẩm / ảnh da |
 | `src/chatbot/booking/` | client gọi BFF `/internal/booking/*` (`shop_client.py`), đổi kết quả và lỗi sang dạng agent đọc (`views.py`) |
@@ -187,7 +187,8 @@ Kiểu phối hợp là **Generator–Evaluator** (một trợ lý sinh, một t
 | `tests/` | 799 test tự động |
 | `models/skin/` | ba mô hình ONNX đóng kèm |
 | `ml/skin/`, `ml/vision/` | mã huấn luyện, số đo, khảo sát dữ liệu |
-| `data/` | dữ liệu nguồn và `data/seed/` (dữ liệu đã chuẩn bị) |
+| `data/` | tệp crawl gốc, chỉ giữ trên máy (không đưa lên git) |
+| `sample-data/` | bộ dữ liệu thử (30 sản phẩm, 12 khách, 24 đơn tự soạn) cho `chatbot seed --sample`; bộ đầy đủ ở `data/seed-data/` của repo backend (chỉ trên máy) |
 | `docs/` | tài liệu, sơ đồ, kế hoạch |
 
 ---
@@ -335,8 +336,8 @@ File `.mcp.json` ở gốc kho mã khai báo bốn server (neo4j, redis, postgre
 | Bước | Lệnh | Đọc | Ghi |
 |---|---|---|---|
 | 1. Tạo bảng | `chatbot migrate` | các migration Alembic 0001–0015 | bảng nghiệp vụ trong `smart_cosmetics`; cơ sở dữ liệu `langgraph` |
-| 2. Chuẩn bị | `chatbot prepare-data` | `data/LamThao_Data.json` (danh mục thô, 2.318 dòng), sheet phân loại, khách và đơn mẫu | `data/seed/`: `products.xlsx`, `variants.json`, `orders.json`, `customers.json` |
-| 3. Nạp PostgreSQL | `chatbot seed` | `data/seed/` | bảng `products`, `product_variants`, `customers`, `orders`, `order_items` |
+| 2. Kiểm bộ dữ liệu | `chatbot seed-data` (`seed` tự gọi) | `sample-data/` (`--sample`) hoặc `data/seed-data/<phiên bản>/` của repo backend (`--full`) | kiểm đủ tệp và sha256 theo `manifest.json` |
+| 3. Nạp PostgreSQL | `chatbot seed --sample` / `--full` | thư mục `chatbot/` của bộ đã chọn | bảng `products`, `product_variants`, `customers`, `orders`, `order_items` |
 | 4. Dựng đồ thị | `chatbot build-kg --yes` | PostgreSQL | toàn bộ đồ thị Neo4j, văn bản sản phẩm, hai chỉ mục, vector của 2.288 sản phẩm |
 | 5. Chỉ mục ảnh | `chatbot build-image-index` | ảnh sản phẩm | chỉ mục tìm sản phẩm bằng ảnh |
 
@@ -802,7 +803,7 @@ Docker Desktop; một khoá Gemini API (gói miễn phí dùng được; có th�
 
 ```
 docker compose exec api chatbot migrate
-docker compose exec api chatbot seed
+docker compose exec api chatbot seed --full     # hoặc --sample (bộ dữ liệu thử trong git)
 docker compose exec api chatbot build-kg --yes
 docker compose exec api chatbot build-image-index
 docker compose restart api
@@ -815,8 +816,8 @@ docker compose restart api
 | Lệnh | Việc |
 |---|---|
 | `migrate` | tạo / cập nhật bảng |
-| `prepare-data` | danh mục thô → `data/seed/` |
-| `seed` | `data/seed/` → PostgreSQL |
+| `seed-data [--sample \| --full]` | liệt kê các bộ dữ liệu có trên máy, hoặc kiểm một bộ (đủ tệp, đúng sha256) |
+| `seed --sample \| --full [--version vYYYY.MM.DD]` | bộ dữ liệu → PostgreSQL |
 | `build-kg --yes [--drop-memory]` | PostgreSQL → Neo4j, chỉ mục, vector |
 | `build-image-index` | chỉ mục tìm sản phẩm bằng ảnh |
 | `skin-models` | kiểm ba mô hình da đóng kèm |
@@ -924,7 +925,6 @@ Giao diện là frontend của cửa hàng (repo riêng); trình duyệt chỉ g
 | `evals/README.md`, `THANG_DO.md` | bộ đánh giá và thang đo |
 | `evals/runs/` | kết quả từng lần chạy (từng câu, từng công cụ, thời gian, chi phí) |
 | `ml/skin/README.md`, `DATASETS.md` | huấn luyện, số đo, khảo sát dữ liệu da |
-| `docs/superpowers/plans/` | kế hoạch và nhật ký từng đợt làm |
 
 ## Phụ lục C. Nguồn tham khảo chính
 

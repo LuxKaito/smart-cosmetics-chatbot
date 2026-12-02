@@ -230,30 +230,12 @@ def test_benefit_tag_guards_and_marketing_ingredients():
     assert labelled_volume("Tăng 2 lần độ ẩm trong 10 ml") is None
 
 
-def test_promo_prefix_is_stripped_and_variants_are_mapped():
-    from chatbot.seeding.lamthao_variants import build_variants
-
+def test_promo_prefix_is_stripped_and_duplicate_images_dropped():
     raw = pd.DataFrame([_lt(product_name_vn="[WEB: TẶNG CHẬU RỬA CỌ] Soáp Rửa Cọ X", product_id=7,
                             image_urls="https://x/1.png | https://x/2.png | https://x/1.png")])
     out = clean_lamthao(raw)
     assert out.iloc[0]["product_name_vn"] == "Soáp Rửa Cọ X"
     assert out.iloc[0]["image_urls"] == "https://x/1.png | https://x/2.png"
-    products = out.assign(product_id=["SP000001"])
-    variants = pd.DataFrame([
-        {"variant_id": 11, "source_product_id": 7, "variant_title": "88ml", "sale_price": 144000, "original_price": 170000,
-         "available": True, "inventory_quantity": 3, "barcode": 123.0, "sku": "A1", "image_url": "https://x/v11.png",
-         "variant_url": "u"},
-        {"variant_id": 12, "source_product_id": 7, "variant_title": "7ml", "sale_price": 29000, "original_price": None,
-         "available": False, "inventory_quantity": -2, "barcode": None, "sku": None, "image_url": None, "variant_url": "u"},
-        {"variant_id": 13, "source_product_id": 7, "variant_title": "473ml", "sale_price": 351000, "original_price": None,
-         "available": False, "inventory_quantity": 0, "barcode": None, "sku": None, "image_url": None, "variant_url": "u"},
-        {"variant_id": 99, "source_product_id": 999, "variant_title": "x", "sale_price": 1, "available": True},   # SP đã bị loại
-    ])
-    rows = build_variants(variants, products, {"12": "https://x/v12.png"})
-    assert [r["variant_id"] for r in rows] == [11, 12, 13] and all(r["product_id"] == "SP000001" for r in rows)
-    assert rows[0]["barcode"] == "123" and rows[1]["inventory_quantity"] == 0
-    assert (rows[1]["image_url"], rows[1]["image_is_fallback"]) == ("https://x/v12.png", False)    # lấy từ crawl bổ sung
-    assert (rows[2]["image_url"], rows[2]["image_is_fallback"]) == ("https://x/a.png", True)        # không có -> ảnh chính
 
 
 def test_water_resistant_reads_full_text_for_sunscreen_and_makeup_only():

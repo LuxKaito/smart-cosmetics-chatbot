@@ -33,12 +33,20 @@ gửi (outbox của `booking` → Kafka `appointment-notification` → dịch v�
 
 Máy không có GPU NVIDIA: xoá dòng `gpus: all` của service `api` trong `docker-compose.yml`.
 
-Volume trống thì dựng dữ liệu bằng ba lệnh `docker compose exec api chatbot migrate`, `... chatbot seed`, `... chatbot build-kg --yes`.
+Volume trống thì dựng dữ liệu bằng ba lệnh `docker compose exec api chatbot migrate`, `... chatbot seed --sample`
+(hoặc `--full`), `... chatbot build-kg --yes`.
 
-Dữ liệu sản phẩm là catalog **Lâm Thảo** (`data/LamThao_Data.json`, 2.288 sản phẩm sau làm sạch) đã chuẩn bị sẵn ở `data/seed/` bằng
-`uv run chatbot prepare-data` (làm sạch, bổ sung dữ liệu suy ra từ văn bản nguồn, ánh xạ đơn hàng mẫu). Rating, số đánh giá và số hỏi đáp
-là **số giả lập** vì nguồn không có; tồn kho, lượng đã bán, biến thể (màu / dung tích) là dữ liệu thật của cửa hàng.
-Bản Hasaki cũ giữ ở `data/seed_hasaki/`.
+`chatbot seed` phải ghi rõ nạp bộ dữ liệu nào (cùng định dạng và cùng mã với backend):
+
+| Lệnh | Bộ dữ liệu | Có trong git |
+|---|---|---|
+| `chatbot seed --sample` | Bộ dữ liệu thử `sample-data/`: 30 sản phẩm, 12 khách, 24 đơn tự soạn, khớp bộ thử của backend | Có |
+| `chatbot seed --full` | Bộ đầy đủ, phiên bản mới nhất trong `Smart-Cosmetics-Backend/data/seed-data/` (docker compose gắn vào container ở `/seed-data`, chỉ đọc; đổi chỗ bằng `SEED_DATA_HOST_DIR`). `--version vYYYY.MM.DD` chọn phiên bản cũ hơn | Không |
+
+Máy không có bộ đầy đủ thì `--full` báo lỗi, không tự chuyển sang bộ thử. Bộ đầy đủ do backend xuất từ database
+(`npx nx run catalog:seed-data-export -- --version vYYYY.MM.DD`), máy mới thì chép thư mục phiên bản từ máy đang có sang.
+Bộ thử do backend sinh (`npx nx run catalog:sample-data`), không sửa tay. Tệp crawl gốc để trong `data/` (gitignore), không
+đưa lên git. Rating, số đánh giá và số hỏi đáp là **số giả lập**.
 
 Phân tích da: các model ONNX tự huấn luyện đi kèm mã nguồn (`models/skin/`), không cần tải (`chatbot skin-models` chỉ
 kiểm tra). Ảnh phân tích da mà khách đồng ý lưu nằm trong bucket Cloudflare R2 riêng tư `luxberry`, thư mục `chatbot/skin-photos/`
@@ -69,7 +77,7 @@ mcp-toolbox/           các câu SQL cố định của tool đơn hàng (tools.
 models/skin/           ba model ONNX của Phân tích da (Git LFS)
 tests/                 test tự động (không gọi Gemini)
 evals/                 đo chất lượng (có gọi Gemini)
-data/seed/             dữ liệu gốc
+data/                  tệp crawl gốc trên máy (không đưa lên git)
 ml/                    mã huấn luyện model ảnh (không chạy trong sản phẩm)
 var/                   dữ liệu cục bộ: chỉ mục ảnh, model tuỳ chọn (không đưa lên git)
 docs/                  tài liệu PDF (nguồn .md); `uv run docs/build.py` dựng lại ảnh sơ đồ và PDF

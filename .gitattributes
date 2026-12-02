@@ -1,3 +1,5 @@
 *.onnx filter=lfs diff=lfs merge=lfs -text
 *.pt filter=lfs diff=lfs merge=lfs -text
 *.task filter=lfs diff=lfs merge=lfs -text
+# Bộ dữ liệu thử: giữ nguyên từng byte (manifest.json ghi sha256 của từng tệp).
+sample-data/** -text

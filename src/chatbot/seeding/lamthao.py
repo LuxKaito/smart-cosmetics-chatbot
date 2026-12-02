@@ -1,4 +1,5 @@
-"""Catalog Lâm Thảo (JSON crawl) -> bảng sản phẩm đúng cột của `data/seed/products.xlsx`.
+"""Catalog Lâm Thảo (JSON crawl) -> bảng sản phẩm sạch: các quy tắc đã dùng để dựng bộ dữ liệu mẫu (nay là bộ dữ liệu có
+phiên bản để trên máy, xem `dataset.py`); bộ đánh giá trong evals/ dùng lại một phần.
 
 Làm sạch: chuẩn hoá tên, bỏ dòng không tên / không giá / không xếp được ngành hàng / không phải mỹ phẩm, khử trùng theo
 tên. Bổ sung CÓ CƠ SỞ (xem `enrich.py`): loại sản phẩm + ngành hàng (`category_map.py`), loại da nêu rõ trong tên,
@@ -44,7 +45,6 @@ SEED_COLUMNS = [
     "stock_quantity", "is_active", "sold_count", "variant_names", "product_url",
     "image_urls", "source_product_id",      # bộ ảnh đầy đủ; mã sản phẩm của web (nối với sheet biến thể)
 ]
-EXCEL_CELL_LIMIT = 32_000
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 _PROMO_PREFIX = re.compile(r"^(?:\[[^\]]{2,120}\]\s*)+")      # "[KHÔNG ÁP DỤNG HTV] ", "[WEB: TẶNG ...] "
 
@@ -96,7 +96,7 @@ def _benefits_of_same_product(hasaki: pd.DataFrame) -> dict[tuple[str, ...], str
 
 
 def clean_lamthao(raw: pd.DataFrame, hasaki: pd.DataFrame | None = None, seed: int = SEED) -> pd.DataFrame:
-    """Bảng sản phẩm sạch, cột = `SEED_COLUMNS` (chưa có `product_id`; `read_products` cấp sau khi ghi Excel)."""
+    """Bảng sản phẩm sạch, cột = `SEED_COLUMNS` (chưa có `product_id`)."""
     df = raw.copy()
     # Bỏ ghi chú khuyến mãi nội bộ ở đầu tên ("[KHÔNG ÁP DỤNG HTV] ...", "[WEB: TẶNG ...] ...") — không phải tên sản phẩm
     df["product_name_vn"] = df["product_name_vn"].map(clean_text).map(
@@ -169,13 +169,3 @@ def clean_lamthao(raw: pd.DataFrame, hasaki: pd.DataFrame | None = None, seed: i
 
 def load_lamthao(path: str | Path) -> pd.DataFrame:
     return pd.DataFrame(json.loads(Path(path).read_text(encoding="utf-8")))
-
-
-def excel_safe(df: pd.DataFrame) -> pd.DataFrame:
-    """Ô Excel tối đa 32.767 ký tự; chuỗi bắt đầu bằng '=' bị openpyxl hiểu là công thức."""
-    def fix(v):
-        if isinstance(v, str):
-            v = v[:EXCEL_CELL_LIMIT]
-            return " " + v if v.startswith("=") else v
-        return v
-    return df.map(fix)

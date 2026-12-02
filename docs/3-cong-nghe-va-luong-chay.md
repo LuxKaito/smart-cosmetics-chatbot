@@ -50,9 +50,9 @@ So với mẫu "RAG Project Structure – Scalable" (Brij Kishore Pandey), cấu
 |---|---|---|
 | `README.md`, `.env`, `.gitignore`, `Dockerfile`, `docker-compose.yaml` | có (`Dockerfile`, `docker-compose.yml`) | |
 | `requirements.txt`, `config.yaml` | `pyproject.toml` + `uv.lock`; `.env` đọc qua `core/config.py` | cách làm hiện hành của uv và pydantic-settings |
-| `data/raw, parsed, eval` | `data/seed/` (dữ liệu gốc); bộ câu hỏi đo ở `evals/datasets/` | dữ liệu đã có cấu trúc (Excel, JSON) nên không có bước `parsed` |
+| `data/raw, parsed, eval` | bộ dữ liệu đầy đủ ở `data/seed-data/<phiên bản>/` của repo backend (chỉ trên máy, không nằm trong git), bộ dữ liệu thử ở `sample-data/` (trong git); bộ câu hỏi đo ở `evals/datasets/` | dữ liệu đã có cấu trúc (Excel, JSON) nên không có bước `parsed` |
 | `src/schemas` | `src/chatbot/schemas/` | |
-| `ingestion`, `chunking` | `seeding/` (Excel/JSON → PostgreSQL), `knowledge/graph_build.py` (PostgreSQL → Neo4j) | không cắt đoạn: mỗi sản phẩm là một bản ghi đầy đủ |
+| `ingestion`, `chunking` | `seeding/` (bộ dữ liệu NDJSON → PostgreSQL), `knowledge/graph_build.py` (PostgreSQL → Neo4j) | không cắt đoạn: mỗi sản phẩm là một bản ghi đầy đủ |
 | `embeddings`, `vectordb`, `lexical` | `knowledge/embeddings.py`, `knowledge/indexing.py` | Neo4j giữ cả vector index lẫn full-text index |
 | `retrieval` | `knowledge/retriever.py`, `knowledge/cypher/` | tìm kết hợp vector + từ khoá, rồi mở rộng theo đồ thị |
 | `rerank`, `query` | `agent/middleware/evaluator.py` | Evaluator lọc kết quả không khớp và viết lại câu tìm khi lệch |
@@ -199,7 +199,7 @@ Những chỗ giữ nguyên có chủ ý:
 
 ### 5.6 Dữ liệu sản phẩm: catalog Lâm Thảo
 
-`chatbot prepare-data` biến `data/LamThao_Data.json` (2.318 dòng) thành `data/seed/products.xlsx` (2.288 sản phẩm) và ánh xạ lại 1.429 đơn mẫu:
+Bộ dữ liệu mẫu được dựng một lần từ bản crawl `data/LamThao_Data.json` (2.318 dòng, chỉ giữ trên máy) thành 2.288 sản phẩm và ánh xạ lại 1.429 đơn mẫu theo các bước dưới đây (lệnh chuẩn bị cũ đã gỡ khỏi repo; các quy tắc làm sạch và bổ sung vẫn ở `seeding/lamthao.py`, `seeding/enrich.py`, `seeding/category_map.py`). Từ đó dữ liệu chỉ đổi qua cửa hàng và được xuất thành phiên bản mới trong `data/seed-data/` của repo backend (README):
 
 | Bước | Cách làm |
 |---|---|
@@ -219,7 +219,7 @@ sản phẩm hết hàng kèm `in_stock: false` để trợ lý nói rõ "tạm 
 
 ### 5.7 Phân tích da (tên cũ: Soi da — cập nhật 23/11/2026)
 
-Kế hoạch: `docs/superpowers/plans/2026-11-18-phan-tich-da-v2.md`. Mã huấn luyện, số đo, khảo sát dữ liệu: `ml/skin/README.md`,
+Mã huấn luyện, số đo, khảo sát dữ liệu: `ml/skin/README.md`,
 `ml/skin/DATASETS.md`.
 
 ![Luồng Phân tích da](images/luong-phan-tich-da.png)
@@ -270,7 +270,6 @@ Chat: get_my_skin_profile ◄─────────────────
 
 > Mục này ghi lại thiết kế của giao diện thử riêng của chatbot (thư mục `frontend/`, đã gỡ ngày 28/11/2026). Khách nay chat trong frontend của cửa hàng (smart-cosmetics-frontend) qua BFF; các đường dẫn `/appointments/*` của giao diện cũ không còn trong chatbot.
 
-Kế hoạch, khảo sát tham khảo và ba bản mẫu: `docs/superpowers/plans/2026-11-12-chat-ui-redesign.md`, `docs/superpowers/mockups/`.
 Hướng được chọn là **A — Tinh gọn**, dựng theo số đo thật của ChatGPT, Gemini, Perplexity (thanh bên 260–288px, cột chat 720–768px,
 ô nhập bo 28px, chữ 16/26, khoảng 95% màu trung tính) và cách các trang mỹ phẩm Việt Nam trình bày thẻ sản phẩm.
 
@@ -430,8 +429,7 @@ Bộ 100 câu của hai bản gần như giống nhau; bản hiện tại đổi
 
 ## 10. Giới hạn và hướng phát triển (rà soát 23/11/2026)
 
-Project là đồ án khoá luận; các mục dưới đây là giới hạn đã biết, kèm căn cứ. Kế hoạch và số đo chi tiết:
-`docs/superpowers/plans/2026-11-23-cai-thien-sau-ra-soat.md`.
+Project là đồ án khoá luận; các mục dưới đây là giới hạn đã biết, kèm căn cứ.
 
 ### 10.1 Chatbot
 

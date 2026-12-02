@@ -1,8 +1,6 @@
 """Các hàm làm sạch của seeding và graph_build trên mẫu nhỏ — không cần database."""
 import unicodedata
 
-import pandas as pd
-
 from chatbot.knowledge.graph_build import (
     CUSTOMER_FIELDS,
     classify_price_segment,
@@ -16,7 +14,7 @@ from chatbot.knowledge.graph_build import (
 from chatbot.knowledge.graph_build import clean_text as kg_clean_text
 from chatbot.seeding.postgres_loader import rows, upsert_sql
 from chatbot.seeding.postgres_loader import to_date as loader_to_date
-from chatbot.seeding.products import clean_products, clean_text, product_records
+from chatbot.seeding.products import clean_text
 
 
 def test_clean_text_normalises_nfc_and_whitespace():
@@ -37,26 +35,6 @@ def test_graph_clean_text_treats_placeholders_as_missing():
     for value in ("", "nan", "None", "Đang cập nhật", "  đang cập nhật "):
         assert kg_clean_text(value) is None
     assert kg_clean_text("  Da   dầu ") == "Da dầu"
-
-
-def test_clean_products_dedups_by_normalised_name_and_assigns_ids():
-    raw = pd.DataFrame({
-        "product_name_vn": ["Kem A", "Kem  A", unicodedata.normalize("NFD", "Sữa B"), None, "Sữa B", "Kem C"],
-        "brand": ["x", "y", "z", "w", "v", "u"],
-    })
-    out = clean_products(raw)
-    assert out["product_name_vn"].tolist() == ["Kem A", "Sữa B", "Kem C"]
-    assert out["product_id"].tolist() == ["SP000001", "SP000002", "SP000003"]
-    assert out["brand"].tolist() == ["x", "z", "u"]            # giữ dòng đầu của mỗi nhóm trùng
-    assert out.columns[0] == "product_id"
-
-
-def test_product_records_turns_nan_and_numpy_into_python():
-    df = pd.DataFrame({"product_id": ["SP000001", "SP000002"], "sale_price": [100.0, float("nan")], "review_count": [3, 4]})
-    recs = product_records(df)
-    assert recs[1]["sale_price"] is None
-    assert type(recs[0]["review_count"]) is int
-    assert type(recs[0]["sale_price"]) is float
 
 
 def test_split_ingredients_keeps_commas_inside_brackets():
@@ -211,3 +189,91 @@ def test_product_document_keeps_highlights_as_a_property_not_as_benefit_nodes():
     doc = product_to_graph_document(_product_row(benefits="Dưỡng ẩm", highlights="Kết cấu gel mỏng nhẹ; Không chứa cồn"))
     assert doc.nodes[0].properties["highlights"] == ["Kết cấu gel mỏng nhẹ", "Không chứa cồn"]
     assert [n.id for n in doc.nodes if n.type == "Benefit"] == ["Dưỡng ẩm"]
+
+
+def _write_dataset(root, files: dict[str, bytes], version: str = "v2026.01.01"):
+    """Bộ dữ liệu giả trên máy: {đường dẫn: nội dung} + manifest, trong root/<phiên bản>/."""
+    import hashlib
+    import json
+
+    folder = root / version
+    for path, body in files.items():
+        (folder / path).parent.mkdir(parents=True, exist_ok=True)
+        (folder / path).write_bytes(body)
+    manifest = {"version": version, "files": [{"path": p, "sha256": hashlib.sha256(b).hexdigest()} for p, b in files.items()]}
+    (folder / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    return folder
+
+
+def test_full_dataset_uses_the_latest_version_and_checks_sha256(tmp_path, monkeypatch):
+    import gzip
+
+    import pytest
+
+    from chatbot.seeding.dataset import ensure_dataset, read_table
+
+    monkeypatch.setenv("SEED_DATA_DIR", str(tmp_path))
+    with pytest.raises(RuntimeError, match="chưa có bộ dữ liệu đầy đủ"):  # không tự chuyển sang bộ thử
+        ensure_dataset(sample=False)
+    body = gzip.compress(b'{"order_id": "DH000001", "items": [{"product_id": "SP000001"}]}\n')
+    old = _write_dataset(tmp_path, {"chatbot/orders.ndjson.gz": body}, "v2026.01.02")
+    newest = _write_dataset(tmp_path, {"chatbot/orders.ndjson.gz": body}, "v2026.01.10")
+    assert ensure_dataset(sample=False) == newest                               # 10 > 02: so theo số, không theo chữ
+    assert ensure_dataset(sample=False, version="v2026.01.02") == old
+    assert read_table(newest, "chatbot/orders")[0]["order_id"] == "DH000001"
+
+    (newest / "chatbot" / "orders.ndjson.gz").write_bytes(b"hong")              # tệp hỏng -> báo lỗi, không nạp
+    with pytest.raises(RuntimeError, match="thiếu hoặc hỏng 1 tệp"):
+        ensure_dataset(sample=False)
+
+
+def test_sample_dataset_in_git_is_complete_and_consistent():
+    from chatbot.seeding.dataset import SAMPLE_DIR, describe, ensure_dataset, read_table
+
+    folder = ensure_dataset(sample=True)
+    assert folder == SAMPLE_DIR and describe(folder).startswith("Bộ dữ liệu thử")
+    products = read_table(folder, "chatbot/products")
+    orders = read_table(folder, "chatbot/orders")
+    customers = read_table(folder, "chatbot/customers")
+    assert len(products) == 30 and len(orders) == 24 and len(customers) == 12
+    known = {p["product_id"] for p in products}
+    assert all(item["product_id"] in known for order in orders for item in order["items"])
+    assert {o["customer_id"] for o in orders} <= {c["customer_id"] for c in customers}
+
+
+def test_seed_command_requires_exactly_one_of_sample_or_full():
+    import pytest
+    import typer
+
+    from chatbot.cli import _dataset_choice
+
+    assert _dataset_choice(True, False, None) is True
+    assert _dataset_choice(False, True, None) is False
+    assert _dataset_choice(False, False, "v2026.12.02.1") is False               # --version = bộ đầy đủ
+    for wrong in ((False, False, None), (True, True, None), (True, False, "v2026.12.02.1")):
+        with pytest.raises(typer.BadParameter):
+            _dataset_choice(*wrong)
+
+
+def test_dataset_rejects_paths_outside_the_folder_and_bad_versions():
+    import pytest
+
+    from chatbot.seeding.dataset import resolve_dataset, safe_relative
+
+    assert safe_relative("chatbot/products.ndjson.gz") == "chatbot/products.ndjson.gz"
+    for bad in ("../x", "/etc/passwd", "a/../../b", "a" + chr(92) + "b", ""):
+        with pytest.raises(ValueError):
+            safe_relative(bad)
+    with pytest.raises(ValueError):
+        resolve_dataset(sample=False, version="latest")
+    with pytest.raises(ValueError):
+        resolve_dataset(sample=True, version="v2026.12.02")
+
+
+def test_order_item_rows_flatten_items_of_each_order():
+    from chatbot.seeding.postgres_loader import order_item_rows
+
+    orders = [{"order_id": "DH000001", "items": [{"product_id": "SP000001", "product_name": "Kem A", "quantity": 2,
+                                                  "unit_price": 100, "line_total": 200}]},
+              {"order_id": "DH000002", "items": []}]
+    assert order_item_rows(orders) == [("DH000001", "SP000001", "Kem A", 2, 100, 200)]

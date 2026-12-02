@@ -8,7 +8,7 @@
 !src/
 !models/
 !mcp-toolbox/
-!data/seed/
+!sample-data/
 mcp-toolbox/toolbox.exe
 **/__pycache__/
 **/.pytest_cache/

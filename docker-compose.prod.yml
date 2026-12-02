@@ -119,10 +119,14 @@ services:
       SHOP_API_URL: http://bff:3300/api/v1
       PRODUCT_IMAGE_DIR: /models/product_images
       SKIN_MODEL_DIR: /models/skin
+      SEED_DATA_DIR: /seed-data
       # Máy chủ không có GPU: model embedding chạy trên CPU (float32, khoảng 2,3 GB RAM).
       EMBEDDING_DEVICE: cpu
     volumes:
       - hf_cache:/models                            # model embedding (~2,2 GB), tải một lần
+      # Bộ dữ liệu đầy đủ (chỉ đọc) cho `chatbot seed --full`: /opt/luxberry/backend/data/seed-data nếu có. Máy chủ đang
+      # chạy thật không seed lại; dữ liệu thật giữ bằng bản sao lưu database.
+      - ${SEED_DATA_HOST_DIR:-../backend/data/seed-data}:/seed-data:ro
     healthcheck:
       # Server chỉ nghe cổng sau khi nạp xong Neo4j + model embedding (lần đầu còn phải tải model ~2,2 GB).
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=4)"]

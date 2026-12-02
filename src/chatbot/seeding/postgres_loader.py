@@ -1,11 +1,11 @@
-"""Excel + JSON -> PostgreSQL. Idempotent: UPSERT theo khoá nghiệp vụ, chạy lại bao nhiêu lần cũng ra một trạng thái.
+"""Bộ dữ liệu (`seeding/dataset.py`, phần `chatbot/`) -> PostgreSQL. Idempotent: UPSERT theo khoá nghiệp vụ, chạy lại
+bao nhiêu lần cũng ra một trạng thái.
 
-Khách hàng và đơn hàng KHÔNG sinh lại: đọc từ `customers.json` / `orders.json` (kết quả đã lưu của bộ sinh dữ liệu
-tất định). Sản phẩm đọc và làm sạch từ file Excel gốc.
+Bộ dữ liệu là trạng thái cuối của sản phẩm, khách mẫu và đơn mẫu, cùng mã với cửa hàng: bộ dữ liệu thử `sample-data/`
+(30 sản phẩm, 12 khách, 24 đơn) hoặc bộ đầy đủ của backend (2.288 sản phẩm, KH0001–KH0400, DH000001–DH001429).
 """
 from __future__ import annotations
 
-import json
 from datetime import date, datetime
 from pathlib import Path
 
@@ -13,22 +13,18 @@ import psycopg
 from psycopg import sql
 
 from chatbot.core.config import get_settings
-from chatbot.seeding.products import product_records, read_products
-
-SEED_DIR = Path(__file__).resolve().parents[3] / "data" / "seed"      # <repo>/data/seed
-EXCEL_NAME, CUSTOMERS_NAME, ORDERS_NAME = "products.xlsx", "customers.json", "orders.json"
-VARIANTS_NAME = "variants.json"          # tuỳ chọn: biến thể (màu / dung tích) của catalog Lâm Thảo
+from chatbot.seeding.dataset import describe, ensure_dataset, read_table
 
 PRODUCT_COLS = ["product_id", "product_name_vn", "product_name_en", "brand", "origin", "category_group", "category",
                 "category_level_1", "category_level_2", "category_level_3", "category_level_4", "skin_type",
                 "main_ingredients", "benefits", "highlights", "volume", "original_price", "sale_price", "rating", "review_count",
                 "qa_count", "usage_instructions", "description", "full_ingredients", "contains", "image_url",
-                "stock_quantity", "is_active", "sold_count", "variant_names", "product_url", "image_urls"]
-PRODUCT_DEFAULTS = {"stock_quantity": 0, "is_active": True, "sold_count": 0}     # cột NOT NULL khi file nguồn không có
+                "stock_quantity", "is_active", "sold_count", "variant_names", "product_url", "image_urls", "discontinued_at"]
 CUSTOMER_COLS = ["customer_id", "full_name", "gender", "date_of_birth", "phone", "email", "address", "city",
                  "joined_at", "membership_tier", "total_spent", "order_count", "last_order_date"]
-ORDER_COLS = ["order_id", "customer_id", "order_date", "status", "channel", "payment_method", "shipping_address",
-              "item_count", "subtotal", "voucher_code", "discount", "shipping_fee", "total"]
+ORDER_COLS = ["order_id", "customer_id", "order_date", "status", "channel", "payment_method", "payment_status",
+              "refund_required", "shipping_address", "item_count", "subtotal", "voucher_code", "discount", "shipping_fee",
+              "total"]
 DATE_COLS = {"date_of_birth", "joined_at", "last_order_date", "order_date"}
 TABLES = ("products", "product_variants", "customers", "orders", "order_items")
 VARIANT_COLS = ["variant_id", "product_id", "variant_title", "option1", "option2", "option3", "sale_price",
@@ -72,34 +68,38 @@ def rows(docs, cols):
     return out
 
 
-def seed(database_url: str | None = None, seed_dir: str | Path | None = None, echo=print) -> dict[str, int]:
-    """Nạp sản phẩm, khách hàng, đơn hàng và dòng hàng; trả về số dòng của từng bảng sau khi nạp."""
-    url = database_url or get_settings().postgres_uri
-    folder = Path(seed_dir) if seed_dir else SEED_DIR
+def order_item_rows(orders: list[dict]) -> list[tuple]:
+    """Dòng hàng của các đơn: (order_id, product_id, product_name, quantity, unit_price, line_total)."""
+    return [(o["order_id"], it["product_id"], it.get("product_name"), int(it["quantity"]), int(it["unit_price"]),
+             int(it["line_total"])) for o in orders for it in o.get("items", [])]
 
-    products = [{**PRODUCT_DEFAULTS, **{k: v for k, v in p.items() if v is not None}}
-                for p in product_records(read_products(folder / EXCEL_NAME))]
-    for p in products:
-        p["is_active"] = bool(p["is_active"])
-    customers = json.loads((folder / CUSTOMERS_NAME).read_text(encoding="utf-8"))
-    orders = json.loads((folder / ORDERS_NAME).read_text(encoding="utf-8"))
-    echo(f"Seed: products={len(products)} customers={len(customers)} orders={len(orders)}")
+
+def seed(database_url: str | None = None, dataset_dir: str | Path | None = None, echo=print, *, sample: bool = False,
+         version: str | None = None) -> dict[str, int]:
+    """Nạp sản phẩm, biến thể, khách hàng, đơn hàng và dòng hàng; trả về số dòng của từng bảng sau khi nạp.
+
+    Bộ dữ liệu: `dataset_dir` nếu có, không thì bộ thử (`sample=True`) hoặc bộ đầy đủ (`version`, mặc định mới nhất)."""
+    url = database_url or get_settings().postgres_uri
+    folder = Path(dataset_dir) if dataset_dir else ensure_dataset(sample, version)
+
+    products = read_table(folder, "chatbot/products")
+    variants = read_table(folder, "chatbot/product_variants")
+    customers = read_table(folder, "chatbot/customers")
+    orders = read_table(folder, "chatbot/orders")
+    echo(f"Seed — {describe(folder)}: products={len(products)} variants={len(variants)} customers={len(customers)} "
+         f"orders={len(orders)}")
     assert products and customers and orders, f"Thiếu dữ liệu mẫu trong {folder}"
 
     with psycopg.connect(url) as pg:
         with pg.cursor() as cur:
             # Catalog thay toàn bộ: dòng hàng là bảng DUY NHẤT tham chiếu products, nên xoá dòng hàng rồi xoá products
             # trong cùng transaction (tránh trùng UNIQUE(product_name_vn) giữa catalog cũ và mới, không để sót sản phẩm
-            # cũ). Khách / đơn / lịch hẹn vẫn upsert như trước nên lịch hẹn của khách không mất.
+            # cũ); biến thể xoá theo sản phẩm (ON DELETE CASCADE). Khách / đơn vẫn upsert nên dữ liệu khác không mất.
             cur.execute("DELETE FROM order_items")
             cur.execute("DELETE FROM products")
             cur.executemany(upsert_sql("products", PRODUCT_COLS, "product_id"), rows(products, PRODUCT_COLS))
             echo(f"  products   : {len(products)} (thay toàn bộ catalog)")
-
-            variants_file = folder / VARIANTS_NAME
-            variants = json.loads(variants_file.read_text(encoding="utf-8")) if variants_file.exists() else []
-            if variants:                                   # biến thể xoá theo sản phẩm (ON DELETE CASCADE) ở trên
-                cur.executemany(upsert_sql("product_variants", VARIANT_COLS, "variant_id"), rows(variants, VARIANT_COLS))
+            cur.executemany(upsert_sql("product_variants", VARIANT_COLS, "variant_id"), rows(variants, VARIANT_COLS))
             echo(f"  variants   : {len(variants)}")
 
             cur.executemany(upsert_sql("customers", CUSTOMER_COLS, "customer_id"), rows(customers, CUSTOMER_COLS))
@@ -108,13 +108,12 @@ def seed(database_url: str | None = None, seed_dir: str | Path | None = None, ec
             cur.executemany(upsert_sql("orders", ORDER_COLS, "order_id"), rows(orders, ORDER_COLS))
             echo(f"  orders     : {len(orders)} upsert")
 
-            items = [(o["order_id"], it["product_id"], it.get("product_name"), int(it["quantity"]),
-                      int(it["unit_price"]), int(it["line_total"]))
-                     for o in orders for it in o.get("items", [])]
+            items = order_item_rows(orders)
             cur.executemany(
                 "INSERT INTO order_items (order_id, product_id, product_name, quantity, unit_price, line_total) "
                 "VALUES (%s, %s, %s, %s, %s, %s) ON CONFLICT (order_id, product_id) DO UPDATE SET "
-                "quantity = order_items.quantity + EXCLUDED.quantity, line_total = order_items.line_total + EXCLUDED.line_total",
+                "product_name = EXCLUDED.product_name, quantity = EXCLUDED.quantity, unit_price = EXCLUDED.unit_price, "
+                "line_total = EXCLUDED.line_total",
                 items)
             echo(f"  order_items: {len(items)} dòng")
         pg.commit()
