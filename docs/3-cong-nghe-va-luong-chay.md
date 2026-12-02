@@ -65,7 +65,7 @@ So với mẫu "RAG Project Structure – Scalable" (Brij Kishore Pandey), cấu
 | `api` | `api/` | |
 | `pipelines` | `cli.py` (`seed`, `build-kg` = đường nạp ngoại tuyến); `chat/service.py` (đường hỏi đáp trực tuyến) | |
 | `cache` | không có | chưa cần; câu thường gặp đã được trả lời soạn sẵn ở tầng 2 |
-| `jobs` | lệnh `chatbot sync-kg` (đồng bộ sản phẩm vừa đổi sang Neo4j), chạy tay; backend gọi `POST /internal/kg/products` cho cùng việc | chưa cần lịch chạy tự động |
+| `jobs` | lệnh `chatbot sync-kg` (đồng bộ sản phẩm vừa đổi sang Neo4j, `knowledge/incremental.py`; chỉ tính lại embedding của sản phẩm có `Product.text` đổi), chạy tay; backend gọi `POST /internal/kg/products` cho cùng việc | chưa cần lịch chạy tự động |
 | `tests/`, `logs/`, `main.py` | `tests/`; log JSON ra stdout (Docker giữ); `src/chatbot/main.py` | |
 
 Ngoài mẫu, chatbot có thêm các thư mục cho phần agent có hành động: `agent/` (middleware, tool), `evaluator/`, `booking/` (client gọi BFF `/internal/booking/*`, đổi kết quả sang dạng agent đọc), `mcp/`, `mcp_servers/`, `memory/`, `chat/`, `db/` (migration, lưu hội thoại); cho phần ảnh: `skin/`, `vision/`, `models/skin/` (ba mô hình ONNX đóng kèm), `ml/` (mã huấn luyện).
@@ -142,7 +142,7 @@ Lớp khai báo trước bọc ngoài, nên Evaluator (10) chỉ chấm câu tr�
 | Trí nhớ (1) | `recall_user_facts` | Neo4j |
 | Hồ sơ da (1) | `get_my_skin_profile` (kết quả Phân tích da gần nhất và routine đã lưu) | Neo4j |
 | Thông tin cửa hàng (1) | `get_shop_policies(topic)`: `giao_hang`, `khuyen_mai`, `doi_tra`, `thanh_toan`, `lien_he`, `tat_ca` | BFF công khai: cài đặt cửa hàng (`/shop`), voucher đang chạy (`/vouchers`), bài chính sách đổi trả (loại `POLICY`); không cần đăng nhập |
-| Đơn hàng (2) | `get_my_orders`, `get_my_order_detail` | PostgreSQL qua MCP Toolbox (SQL cố định, tài khoản chỉ đọc) |
+| Đơn hàng (2) | `get_my_orders` (xếp đơn mới nhất trước), `get_my_order_detail` | PostgreSQL qua MCP Toolbox (SQL cố định, tài khoản chỉ đọc) |
 | Đặt lịch (5) | `find_consultation_slots`, `book_consultation`, `list_my_consultations`, `reschedule_my_consultation`, `cancel_my_consultation` | dịch vụ `booking` của cửa hàng: MCP server đặt lịch gọi BFF `/internal/booking/*` bằng token khách của lượt chat |
 
 Mười ba tool đầu (đến `get_shop_policies`) luôn có mặt; nhóm đơn hàng và đặt lịch chỉ mở khi hội thoại cần (`scope_tools`). Không tool nào có tham số mã khách: tool tự lấy mã khách (và token khách cho đặt lịch) từ phiên đăng nhập, nên model không tra được dữ liệu người khác dù bị dụ, và không bao giờ tự viết SQL hay Cypher.

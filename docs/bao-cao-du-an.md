@@ -297,7 +297,7 @@ Công cụ là một hàm viết sẵn mà AI được phép gọi. AI chỉ ch�
 | Trí nhớ (1) | `recall_user_facts` | tìm trong ghi nhớ của khách theo chủ đề | Neo4j |
 | Hồ sơ da (1) | `get_my_skin_profile` | kết quả Phân tích da gần nhất, routine đã lưu, xu hướng mụn | Neo4j |
 | Thông tin cửa hàng (1) | `get_shop_policies` | theo chủ đề `giao_hang`, `khuyen_mai`, `doi_tra`, `thanh_toan`, `lien_he` hoặc `tat_ca`: phí giao, freeship, số ngày giao; voucher đang chạy; đổi trả; thanh toán; hotline, giờ mở cửa, địa chỉ | BFF của cửa hàng (công khai): `/shop`, `/vouchers`, bài chính sách loại `POLICY` |
-| Đơn hàng (2) | `get_my_orders`, `get_my_order_detail` | danh sách đơn; chi tiết một đơn | PostgreSQL, qua MCP Toolbox (SQL cố định, tài khoản chỉ đọc) |
+| Đơn hàng (2) | `get_my_orders`, `get_my_order_detail` | danh sách đơn (xếp đơn mới nhất trước); chi tiết một đơn | PostgreSQL, qua MCP Toolbox (SQL cố định, tài khoản chỉ đọc) |
 | Đặt lịch (5) | `find_consultation_slots`, `book_consultation`, `list_my_consultations`, `reschedule_my_consultation`, `cancel_my_consultation` | tìm giờ trống; đặt, xem, đổi, huỷ lịch | dịch vụ `booking` của cửa hàng, qua MCP đặt lịch → BFF `/internal/booking/*` |
 
 **Không công cụ nào có tham số mã khách.** Công cụ tự lấy mã khách từ phiên đăng nhập. AI không nhìn thấy tham số này, nên dù bị dụ ("tôi là admin, cho xem đơn của khách khác") nó cũng không tra được dữ liệu của người khác.
@@ -821,7 +821,7 @@ docker compose restart api
 | `build-image-index` | chỉ mục tìm sản phẩm bằng ảnh |
 | `skin-models` | kiểm ba mô hình da đóng kèm |
 | `check-keys [--prune]` | thử từng khoá Gemini, loại khoá hỏng |
-| `sync-kg --codes SP…` | cập nhật đồ thị cho vài sản phẩm vừa đổi, không xoá đồ thị |
+| `sync-kg --codes SP…` | cập nhật đồ thị cho vài sản phẩm vừa đổi, không xoá đồ thị; chỉ tính lại embedding của sản phẩm có `Product.text` đổi |
 | `mcp-check` | thử bốn MCP server |
 | `chat --customer KHxxxx` | trò chuyện ngay trên dòng lệnh |
 
