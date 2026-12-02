@@ -1,8 +1,7 @@
 # Huấn luyện mô hình phân tích da
 
 Mã nguồn huấn luyện và đo mô hình cho tính năng **Phân tích da**. Dữ liệu (`data/`), kết quả chạy (`runs/`) và môi trường
-(`.venv/`) không đưa vào git. Kế hoạch: `docs/superpowers/plans/2026-11-19-phan-loai-mun-chuan-bo-y-te.md` (mụn theo QĐ 75),
-`2026-11-18-phan-tich-da-v2.md` (nếp nhăn).
+(`.venv/`) không đưa vào git.
 
 ## 1. Mụn — từng loại tổn thương, chấm mức theo QĐ 75/QĐ-BYT
 
