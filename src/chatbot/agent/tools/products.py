@@ -4,7 +4,7 @@ import re
 from langchain.tools import ToolRuntime, tool
 
 from chatbot.agent.context import CustomerContext
-from chatbot.agent.tools._notes import add_details, caution_note, fetch_extras, is_sensitive
+from chatbot.agent.tools._notes import add_details, benefit_highlights, fetch_extras
 from chatbot.agent.tools._shared import _json, _last_user_text
 from chatbot.knowledge.client import get_embeddings, get_graph, get_vector_store
 from chatbot.knowledge.cypher.products import FILTER_PRODUCTS, PRODUCT_PROFILE, SIMILAR_PRODUCTS
@@ -53,6 +53,27 @@ SCAR_NOTE = ("(về SẸO: sản phẩm chỉ HỖ TRỢ làm mờ thâm và s�
              "điều này với khách và khuyên gặp bác sĩ da liễu nếu muốn điều trị sẹo)")
 
 
+# Câu hỏi ROUTINE ("buổi sáng / tối nên dùng gì", "routine", "các bước") không nêu loại sản phẩm: tìm theo nghĩa trên cả kho ra sản
+# phẩm lạc đề -> chỉ model sang đúng tool routine
+# chỉ cụm chắc chắn là hỏi routine: "nên dùng gì" chung chung là câu tả tình trạng da (cần đúng tool này), "công dụng gì" bỏ dấu
+# cũng chứa "dung gi"
+ROUTINE_ASK = re.compile(r"\bbuoi (sang|toi|trua|dem)\b|\broutine\b|chu trinh|skin ?care|cac buoc|\bbuoc nao\b")
+ROUTINE_REDIRECT = ("Câu này hỏi ROUTINE, không mô tả một loại sản phẩm nên tìm theo nghĩa không ra kết quả đúng — KHÔNG trả lời từ tool "
+                    "này. {who}Trình bày routine theo buổi khách hỏi, tên sản phẩm nguyên văn kèm giá từ tool đó.")
+
+
+def _routine_redirect(text: str, runtime) -> str | None:
+    from chatbot.agent.middleware._shared import _norm
+    from chatbot.agent.middleware.personalize_prompt import mentions_category  # import trong hàm: tránh import vòng
+
+    if not ROUTINE_ASK.search(_norm(text)) or mentions_category(text):
+        return None
+    logged_in = bool(getattr(getattr(runtime, "context", None), "customer_id", None))
+    who = ("Khách đã đăng nhập: gọi get_my_skin_profile (routine đã lưu theo kết quả soi da, nếu có); chưa soi da thì gọi "
+           "build_my_routine. " if logged_in else "Gọi build_my_routine (thêm skin_type nếu khách đã nói loại da). ")
+    return ROUTINE_REDIRECT.format(who=who)
+
+
 @tool
 def search_products_semantic(query: str, runtime: ToolRuntime[CustomerContext], k: int = 5, exclude_shown: bool = False) -> str:
     """Tìm sản phẩm theo NGỮ NGHĨA khi khách mô tả tình trạng da/tóc/nhu cầu bằng lời tự nhiên, không có tiêu chí lọc rõ.
@@ -67,6 +88,8 @@ def search_products_semantic(query: str, runtime: ToolRuntime[CustomerContext], 
     # Model nhỏ hay "bịa" query (chép ví dụ, đổi chủ đề) -> nếu query không chung từ nào với câu khách thì dùng câu khách
     if user_text and not (_content_words(query) & _content_words(user_text)):
         query = user_text
+    if redirect := _routine_redirect(user_text or query, runtime):
+        return redirect
     k = max(1, min(k, 8))
     # Lấy dư gấp 4 rồi bỏ hàng hết: ~30% catalog hết hàng nhưng có cụm sản phẩm hết hơn nửa, không đẩy cho khách món không mua được
     shown = set(_shown_products(runtime)) if exclude_shown else set()
@@ -87,10 +110,24 @@ def search_products_semantic(query: str, runtime: ToolRuntime[CustomerContext], 
     narrow = f"(chỉ gồm sản phẩm có nêu '{need[0]}' trong tên / mô tả)\n" if docs else ""
     docs = docs or usable(get_vector_store().similarity_search_with_score(query, k=pool))
     scar = SCAR_NOTE + "\n" if SCAR_QUERY.search(f"{query} {user_text}") else ""
-    names = [d.metadata.get("product") for d, _ in docs]
-    caution = caution_note(fetch_extras(get_graph(), names), names, is_sensitive(query, user_text))
-    return (f"(truy vấn: {query})\n" + narrow + scar + _allergy_note(allergy) + (caution + "\n" if caution else "") + "\n"
-            + ("\n\n---\n\n".join(f"[score={s:.3f}]\n{d.page_content[:900]}" for d, s in docs) or "Không tìm thấy."))
+    extras = fetch_extras(get_graph(), [d.metadata.get("product") for d, _ in docs])
+    blocks = [f"[score={s:.3f}]\n{_with_benefit_line(d.page_content, extras.get(d.metadata.get('product')), user_text or query)[:900]}"
+              for d, s in docs]
+    return (f"(truy vấn: {query})\n" + narrow + scar + _allergy_note(allergy) + "\n"
+            + ("\n\n---\n\n".join(blocks) or "Không tìm thấy."))
+
+
+HIGHLIGHT_LINE = re.compile(r"\nĐiểm nổi bật:[^\n]*")
+PRICE_LINE = re.compile(r"\nGiá bán: \d+đ")
+
+
+def _with_benefit_line(text: str, extra: dict | None, wanted: str) -> str:
+    """Văn bản sản phẩm của tìm kiếm ngữ nghĩa: dòng "Điểm nổi bật" thay bằng `benefit_highlights` (ý công dụng đã chọn); sản phẩm
+    nhiều phân loại ghi giá "từ" = giá thấp nhất của các phân loại đang bán (giá trong văn bản là của phân loại làm nguồn giá)."""
+    picked = benefit_highlights(extra["highlights"], extra["product"], extra["benefits"], wanted) if extra else []
+    if extra and extra.get("min_price"):
+        text = PRICE_LINE.sub(f"\nGiá bán: từ {extra['min_price']}đ", text)
+    return HIGHLIGHT_LINE.sub(f"\nbenefit_highlights: {'; '.join(picked)}" if picked else "", text)
 
 
 @tool
@@ -157,7 +194,7 @@ def filter_products(
     max_volume: int = 0,
     category_group: str = "",
     sort_by: str = "rating",
-    limit: int = 6,
+    limit: int = 4,
     exclude_shown: bool = False,
     runtime: ToolRuntime[CustomerContext] = None,
 ) -> str:
@@ -302,9 +339,11 @@ def filter_products(
         note = f"{note} {SCAR_NOTE}".strip()
     if any(r.get("from_price") for r in rows):
         note = f"{note} {FROM_PRICE_NOTE}".strip()
+    if origin and rows:                                  # lọc xuất xứ không bao giờ bị nới: mọi dòng đều đúng xuất xứ khách hỏi
+        note = f"{note} (mọi sản phẩm dưới đây có xuất xứ {origin})".strip()
     if rows:
-        caution = add_details(graph, rows, f"{user_text} {benefit}", is_sensitive(user_text, skin_type))
-        return "\n".join(x for x in (note, caution) if x) + ("\n" if note or caution else "") + _json(rows)
+        add_details(graph, rows, f"{user_text} {benefit}")
+        return (note + "\n" if note else "") + _json(rows)
     return "Không có sản phẩm nào khớp tiêu chí. Hãy nới lỏng điều kiện hoặc hỏi lại khách."
 
 
@@ -315,12 +354,14 @@ FROM_PRICE_NOTE = ("(dòng có from_price: sale_price là giá phân loại RẺ
 
 
 def _from_price(row: dict) -> dict:
-    """Sản phẩm nhiều phân loại: `sale_price` là giá phân loại rẻ nhất (vd. mẫu thử 9ml 3.000đ của sữa tắm 250ml / 500ml) -> giữ
-    tên các phân loại (cắt gọn) và đánh dấu `from_price`; sản phẩm một phân loại bỏ `variant_names` cho đỡ token."""
+    """Sản phẩm nhiều phân loại: `sale_price` thành giá thấp nhất của các phân loại đang bán (`min_price`; giá ở cấp sản phẩm là
+    của phân loại làm nguồn giá) -> giữ tên các phân loại (cắt gọn) và đánh dấu `from_price`; sản phẩm một phân loại bỏ
+    `variant_names` cho đỡ token."""
     names = row.get("variant_names") or ""
+    rest = {k: v for k, v in row.items() if k not in ("variant_names", "min_price")}
     if "|" not in names:
-        return {k: v for k, v in row.items() if k != "variant_names"}
-    return {**row, "variant_names": names[:80], "from_price": True}
+        return rest
+    return {**rest, "sale_price": row.get("min_price") or row.get("sale_price"), "variant_names": names[:80], "from_price": True}
 
 
 def _price_on_its_variant(attrs: dict) -> None:
@@ -356,9 +397,11 @@ def get_product_details(name: str, runtime: ToolRuntime[CustomerContext] = None)
         if attrs.get("usage_instructions"):
             attrs["usage_instructions"] = attrs["usage_instructions"][:400]
         _price_on_its_variant(attrs)
-    names = [r["product"] for r in rows]
-    if caution := caution_note(fetch_extras(get_graph(), names), names, is_sensitive(_last_user_text(runtime))):
-        note += caution + "\n"
+        # hỏi riêng một sản phẩm: đủ mọi ý công dụng
+        picked = benefit_highlights(attrs.pop("highlights", None) or [], r["product"], r.get("benefits") or [],
+                                    _last_user_text(runtime), limit=None)
+        if picked:
+            attrs["benefit_highlights"] = picked
     return note + _json(rows) if rows else f"Không tìm thấy sản phẩm chứa '{name}'. Thử resolve_product_entities(entity_type='Product')."
 
 
@@ -383,7 +426,7 @@ def _reference_name(graph, name: str, user_text: str) -> str:
 
 
 @tool
-def find_similar_products(name: str, limit: int = 5, cheaper: bool = False, runtime: ToolRuntime[CustomerContext] = None) -> str:
+def find_similar_products(name: str, limit: int = 4, cheaper: bool = False, runtime: ToolRuntime[CustomerContext] = None) -> str:
     """Sản phẩm TƯƠNG TỰ một sản phẩm cho trước (chung thành phần x3, công dụng x2, loại da x1) — cho câu
     "có gì giống X", "thay thế X", "rẻ hơn X".
 
@@ -400,6 +443,6 @@ def find_similar_products(name: str, limit: int = 5, cheaper: bool = False, runt
         # Sản phẩm gốc tách riêng để giá của nó không bị đọc nhầm thành "giá gốc" của gợi ý.
         reference = {"product": rows[0]["reference_product"], "sale_price": rows[0]["reference_price"]}
         similar = [{k: v for k, v in r.items() if k not in ("reference_product", "reference_price")} for r in rows]
-        caution = add_details(get_graph(), similar, name, sensitive=False)
-        return (caution + "\n" if caution else "") + _json({"reference": reference, "similar": similar})
+        add_details(get_graph(), similar, name)
+        return _json({"reference": reference, "similar": similar})
     return f"Không có sản phẩm tương tự '{name}' {'rẻ hơn' if cheaper else ''} trong kho.".replace("  ", " ")

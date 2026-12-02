@@ -83,12 +83,15 @@ def rotation_enabled(features: set[str]) -> bool:
 
 
 def structured(schema, model_name: str, timeout: float | None = None, *, rotate: bool):
-    """`.invoke(messages)` trả về object theo `schema`, xoay key khi lỗi gắn với key. Dùng cho Evaluator và memory-writer."""
+    """`.invoke(messages)` trả về object theo `schema`, xoay key khi lỗi gắn với key. Dùng cho Evaluator và memory-writer.
+    Qua cổng Beeknoee dùng tool call: cổng không chuyển `response_format` sang mọi model (Claude trả văn xuôi)."""
+    options = {"method": "function_calling"} if model_name.startswith(BEEKNOEE) else {}
     if not rotate:
-        return make_model(0.0, model=model_name, timeout=timeout, max_retries=0).with_structured_output(schema).invoke
+        return make_model(0.0, model=model_name, timeout=timeout, max_retries=0).with_structured_output(schema, **options).invoke
     built = {}                                        # một model cho mỗi key, dựng một lần
     pool = pool_for(model_name)
     return lambda messages: call_rotating(
         pool, model_name,
-        lambda key: built.get(key) or built.setdefault(key, make_model(0.0, model=model_name, api_key=key, timeout=timeout).with_structured_output(schema)),
+        lambda key: built.get(key) or built.setdefault(
+            key, make_model(0.0, model=model_name, api_key=key, timeout=timeout).with_structured_output(schema, **options)),
         lambda m: m.invoke(messages))

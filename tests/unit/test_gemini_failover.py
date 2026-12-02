@@ -41,6 +41,12 @@ def test_google_overload_switches_to_the_backup_model_without_trying_other_keys(
     assert out.startswith("backup/") and [t for t in tried if t[0] == "main"] == [("main", "k1")]
 
 
+def test_a_gateway_call_past_its_deadline_moves_to_the_backup_model():
+    models = ["beeknoee:bee-tok/gemini-3.5-flash-lite", "beeknoee:bee-tok/claude-haiku-5-5", "gemini-3.5-flash-lite"]
+    out, tried = _run(KeyPool(["k1"]), models, lambda m, k: "Request timed out." if m == models[0] else None)
+    assert out == f"{models[1]}/k1" and [t[0] for t in tried] == models[:2]
+
+
 def test_request_errors_are_raised_at_once():
     with pytest.raises(RuntimeError, match="INVALID_ARGUMENT"):
         _run(KeyPool(["k1", "k2"]), ["main", "backup"], lambda m, k: "400 INVALID_ARGUMENT: bad schema")

@@ -14,6 +14,7 @@ from chatbot.agent.middleware._shared import (
     _turn_tool_messages,
     money_amounts,
     parse_price_constraints,
+    stage,
 )
 
 log = logging.getLogger(__name__)
@@ -250,7 +251,7 @@ MEDICAL = re.compile(r"thuốc|kê đơn|mang thai|có bầu|bầu bí|cho con b
 # Hỏi CÁCH DÙNG một món khách đang có ("quên cách dùng serum"): hỏi lại "serum nào" là đúng, không phải đi tìm sản phẩm mới
 HOW_TO_USE = re.compile(r"dùng (thế nào|như thế nào|ra sao|sao)|cách (dùng|sử dụng|thoa|bôi)|hướng dẫn", re.IGNORECASE)
 ASK_BACK_NUDGE = ("Khách đã nêu loại sản phẩm kèm tiêu chí / nhu cầu nên KHÔNG hỏi lại trước. Hãy gọi tool tìm (filter_products hoặc "
-                  "search_products_semantic) theo đúng câu khách, gợi ý 3-5 sản phẩm, rồi mới hỏi thêm (loại da, ngân sách) nếu cần.")
+                  "search_products_semantic) theo đúng câu khách, gợi ý 4 sản phẩm, rồi mới hỏi thêm (loại da, ngân sách) nếu cần.")
 DANGLING_NUDGE = ("Câu trả lời dừng ở dấu ':' như sắp liệt kê / gửi thêm thông tin nhưng phía sau không có gì. Nếu cần sản phẩm hay dữ "
                   "liệu, hãy GỌI TOOL phù hợp (filter_products / search_products_semantic / get_product_details) rồi trình bày đầy đủ "
                   "từ kết quả; nếu không cần thì bỏ câu dẫn đó.")
@@ -264,6 +265,11 @@ def _dangling_list(msg) -> bool:
     return bool(text) and text.endswith((":", "："))
 
 
+# Khách xin chọn sản phẩm ("nên dùng ... gì / nào", "loại nào", "tone nào", "gợi ý") -> phải tìm, không chỉ khuyên chung
+WANTS_PICKS = re.compile(r"nên (dùng|mua|chọn)\b.*\b(gì|nào)|\b(loại|dòng|tone|màu|mã màu|sản phẩm|sp) nào\b|gợi ý|recommend",
+                         re.IGNORECASE)
+
+
 def _asks_back_instead_of_search(msg, request) -> bool:
     """Chưa gọi tool, câu trả lời hỏi lại nhu cầu hoặc kết thúc bằng một câu hỏi, trong khi câu khách đã có loại sản phẩm + chi
     tiết (không trống không) hoặc đã tả rõ tình trạng của mình."""
@@ -272,11 +278,11 @@ def _asks_back_instead_of_search(msg, request) -> bool:
     if getattr(msg, "tool_calls", None) or _any_tool_called_this_turn(request.messages):
         return False
     text = (msg.text if hasattr(msg, "text") else str(msg.content)) or ""
-    asks = ("?" in text and ASKS_NEEDS.search(text)) or text.rstrip().endswith("?")
-    if not asks or PRICE_CLAIM.search(text):
-        return False
     last_human = next((m for m in reversed(request.messages) if m.type == "human"), None)
     question = (last_human.text if hasattr(last_human, "text") else str(last_human.content)) if last_human is not None else ""
+    asks = ("?" in text and ASKS_NEEDS.search(text)) or text.rstrip().endswith("?")
+    if not (asks or WANTS_PICKS.search(question)) or PRICE_CLAIM.search(text):
+        return False
     return (bool(question) and not MEDICAL.search(question) and not HOW_TO_USE.search(question)
             and (mentions_category(question) or bool(DESCRIBES_CONDITION.search(question))) and not is_bare_ask(question))
 
@@ -285,8 +291,9 @@ def _asks_back_instead_of_search(msg, request) -> bool:
 SEARCH_TOOLS = {"filter_products", "search_products_semantic", "recommend_for_me"}
 ONE_WANTED = re.compile(r"nhất|một (sản phẩm|loại|món|cái)|\b1 (sản phẩm|loại|món|cái)\b|chọn giúp|nào tốt hơn|hay là", re.IGNORECASE)
 DOCTOR = re.compile(r"bác sĩ|da liễu", re.IGNORECASE)
-FEW_NUDGE = ("Tool đã trả nhiều sản phẩm hợp tiêu chí nhưng câu trả lời chỉ giới thiệu 1. Hãy gợi ý 2-4 sản phẩm từ kết quả tool "
-             "(tên đầy đủ, giá, vì sao hợp) để khách có lựa chọn; sản phẩm nào không hợp tiêu chí thì bỏ qua.")
+FEW_NUDGE = ("Tool đã trả nhiều sản phẩm hợp tiêu chí nhưng câu trả lời giới thiệu chưa tới 2 sản phẩm. Hãy gợi ý 2-4 sản phẩm từ "
+             "kết quả tool, mỗi sản phẩm một dòng tên đầy đủ in đậm đúng như tool trả về, để khách có lựa chọn; sản phẩm nào không "
+             "hợp tiêu chí thì bỏ qua.")
 
 
 def _too_few_suggestions(msg, request) -> bool:
@@ -303,16 +310,19 @@ def _too_few_suggestions(msg, request) -> bool:
     if not question or ONE_WANTED.search(question):
         return False
     texts = [str(m.content) for m in outputs]
-    if len({n for n in _tool_product_prices(request.messages) if len(n) >= 15}) < 3 or mentioned_products(texts, question, limit=1):
-        return False                                    # khách hỏi về đúng một sản phẩm có tên trong câu
+    found = len({n for n in _tool_product_prices(request.messages) if len(n) >= 15})
+    if not found or mentioned_products(texts, question, limit=1):
+        return False                                    # tool không ra gì / khách hỏi về đúng một sản phẩm có tên trong câu
     answer = (msg.text if hasattr(msg, "text") else str(msg.content)) or ""
     if DOCTOR.search(answer):                           # khuyên gặp bác sĩ (mụn viêm kéo dài...) thì không ép gợi ý thêm
         return False
     # gạch đầu dòng cấp ngoài cùng có tên in đậm = một sản phẩm được liệt kê (tên viết gọn mentioned_products có thể không nhận ra);
-    # nhãn in đậm ở dòng con thụt vào ("**Vì sao phù hợp:**") không tính
-    listed = sum(bool(line[:1] in "-*+•" and BULLET.match(line) and re.search(r"\*\*[^*]{15,}\*\*", line))
+    # nhãn in đậm kết thúc bằng dấu hai chấm ("**Cushion (Phấn nước):**", "**Vì sao phù hợp:**") không phải tên sản phẩm
+    listed = sum(bool(line[:1] in "-*+•" and BULLET.match(line) and re.search(r"\*\*[^*]{15,}(?<!:)\*\*(?!\s*:)", line))
                  for line in answer.splitlines())
-    return listed < 2 and len(mentioned_products(texts, answer, limit=None)) == 1
+    named = len(mentioned_products(texts, answer, limit=None))
+    # không nêu sản phẩm nào dù tool đã tìm ra; hoặc chỉ nêu 1 khi tool có từ 3 lựa chọn
+    return listed < 2 and (named == 0 or (named == 1 and found >= 3))
 
 
 # Nêu khung giờ trống ("09:00 - 10:00 còn trống") thì phải có kết quả tra lịch của lượt này.
@@ -457,7 +467,8 @@ def grounding_guard(request: ModelRequest, handler: Callable[[ModelRequest], Mod
                                    f"(ví dụ 21000 -> 21.000đ), không làm tròn hay suy đoán.")
         return None, None
 
-    response = handler(request)
+    with stage("model"):
+        response = handler(request)
     for attempt in (1, 2):
         last = response.result[-1] if response.result else None
         kind, nudge = _problem(last) if last is not None else (None, None)
@@ -465,7 +476,8 @@ def grounding_guard(request: ModelRequest, handler: Callable[[ModelRequest], Mod
             return response
         log.info(f"🛡️  {kind} — sinh lại lần {attempt}")
         regenerations[kind] += 1
-        response = handler(request if kind == "bad" else request.override(messages=[*request.messages, SystemMessage(nudge)]))
+        with stage("guard_rewrite"):
+            response = handler(request if kind == "bad" else request.override(messages=[*request.messages, SystemMessage(nudge)]))
     last = response.result[-1] if response.result else None
     if (last is not None and (_ungrounded_product_claim(last, request) or _asks_back_instead_of_search(last, request))
             and (forced := _forced_tool_call(request)) is not None):

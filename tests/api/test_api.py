@@ -36,8 +36,9 @@ def login(client: TestClient, customer_id: str | None) -> dict:
     return {"Authorization": f"Bearer {create_access_token(customer_id)}"}
 
 
-def parse_sse(response) -> list[tuple[str, dict]]:
-    """Thân `text/event-stream` -> [(tên sự kiện, dữ liệu JSON)]; kiểm luôn đúng khung `event:` / `data:` ngăn bằng dòng trống."""
+def parse_sse(response, stages: bool = False) -> list[tuple[str, dict]]:
+    """Thân `text/event-stream` -> [(tên sự kiện, dữ liệu JSON)]; kiểm luôn đúng khung `event:` / `data:` ngăn bằng dòng trống.
+    Sự kiện `stage` (giai đoạn xử lý, chỉ để giao diện hiển thị) bị bỏ trừ khi `stages=True`."""
     events = []
     for block in response.text.replace("\r\n", "\n").split("\n\n"):
         if not block.strip() or block.startswith(":"):                # dòng trống / comment keep-alive
@@ -45,14 +46,14 @@ def parse_sse(response) -> list[tuple[str, dict]]:
         fields = dict(line.split(": ", 1) for line in block.split("\n") if line and not line.startswith(":"))
         assert set(fields) <= {"event", "data", "id", "retry"}, fields
         events.append((fields["event"], json.loads(fields["data"])))
-    return events
+    return events if stages else [e for e in events if e[0] != "stage"]
 
 
-def stream(client, headers, message, thread_id=None, **extra):
+def stream(client, headers, message, thread_id=None, stages=False, **extra):
     r = client.post(f"{API}/chat/stream", json={"message": message, "thread_id": thread_id, **extra}, headers=headers)
     assert r.status_code == 200, r.text
     assert r.headers["content-type"].startswith("text/event-stream")
-    return parse_sse(r)
+    return parse_sse(r, stages)
 
 
 def decide(client, headers, thread_id, decision, message=None):
@@ -214,7 +215,10 @@ def test_stream_smalltalk_guard_reports_tier_2_and_the_group(client):
 
 
 def test_stream_tool_question_emits_tool_events_then_the_validated_answer_with_usage(client):
-    events = stream(client, login(client, "KH0010"), "[profile] cho mình xem hồ sơ")
+    events = stream(client, login(client, "KH0010"), "[profile] cho mình xem hồ sơ", stages=True)
+    stages = [(d["name"], d["status"]) for n, d in events if n == "stage"]
+    assert stages == [("model", "start"), ("model", "end")] * 2 and all(d["ms"] >= 0 for n, d in events if d.get("status") == "end")
+    events = [e for e in events if e[0] != "stage"]
     assert collapse(events) == ["meta", "tool_start", "tool_end", "token", "final"]
     start, end = events[1][1], events[2][1]
     assert start["name"] == "get_my_profile" and start["args"] == {} and start["id"] == end["id"]
@@ -457,6 +461,7 @@ def test_a_model_call_that_times_out_ends_the_turn_with_an_error_event_and_frees
     service = ChatService(build_agent(model=kit.ScriptedModel(script=script), checkpointer=InMemorySaver(), features=set()), config_tag="test")
     who = {"owner": "guest:slow", "customer_id": None, "thread_id": "t-timeout"}
     failed = list(service.stream_turn("Tư vấn kem chống nắng cho da dầu", **who))
+    failed = [e for e in failed if e.name != "stage"]
     assert [e.name for e in failed] == ["meta", "error"] and failed[1].data["code"] == "AGENT_ERROR"
     assert "TimeoutError" not in failed[1].data["message"] and not service.is_busy("guest:slow", "t-timeout")
     again = list(service.stream_turn("Tư vấn kem chống nắng cho da dầu", **who))
@@ -480,7 +485,7 @@ def test_evaluator_verdicts_are_streamed_live_before_the_answer(kit, monkeypatch
         def grade(self, question, items):
             raise AssertionError("không chấm truy hồi trong kịch bản này")
 
-        def critique(self, question, tool_data, answer):
+        def critique(self, question, tool_data, answer, author=None):
             return SimpleNamespace(faithful="yes", unsupported_claims=[], feedback="")
 
     monkeypatch.setattr(builder, "build_evaluator", lambda features: FakeEvaluator())
@@ -496,9 +501,13 @@ def test_evaluator_verdicts_are_streamed_live_before_the_answer(kit, monkeypatch
     agent = build_agent(model=kit.ScriptedModel(script=script), checkpointer=InMemorySaver(), features={"evaluator"})
     service = ChatService(agent, config_tag="test")
     events = list(service.stream_turn("Gợi ý serum cho tôi", owner="KH0169", customer_id="KH0169", thread_id="t-eval"))
+    stages = [(e.data["name"], e.data["status"]) for e in events if e.name == "stage"]
+    events = [e for e in events if e.name != "stage"]
     got = [e.name for e in events]
     assert got[:4] == ["meta", "tool_start", "tool_end", "evaluator"] and got[-1] == "final"
     assert events[3].data == {"kind": "critique", "verdict": "yes"} and got.index("evaluator") < got.index("token")
+    assert stages == [("model", "start"), ("model", "end"), ("model", "start"), ("model", "end"),
+                      ("critique", "start"), ("critique", "end")]
     # cùng middleware, không có stream writer (invoke) -> không lỗi
     out = agent.invoke({"messages": [{"role": "user", "content": "Gợi ý serum cho tôi"}]},
                        {"configurable": {"thread_id": "t-eval-invoke"}}, context=SimpleNamespace(customer_id="KH0169", role="customer"))

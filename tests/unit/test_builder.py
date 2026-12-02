@@ -16,10 +16,10 @@ from chatbot.chat.service import ChatService, config_tag
 FULL = set(ALL_FEATURES)
 ALL_TOOLS = [*CUSTOMER_TOOLS, *ORDER_TOOLS, *BOOKING_TOOLS]
 FULL_ORDER = ["security_guard", "smalltalk_guard", "policy_guard", "booking_login_guard", "personalize_prompt", "scope_tools",
-              "CallLimit", "ToolCallLimitMiddleware", "grade_retrieval", "critique_answer", "grounding_guard",
+              "CallLimit", "ToolCallLimitMiddleware", "grade_retrieval", "critique_answer", "grounding_guard", "product_blocks",
               "ContextEditingMiddleware", "HumanInTheLoopMiddleware"]
 BASE_ORDER = ["security_guard", "smalltalk_guard", "policy_guard", "personalize_prompt", "CallLimit", "ToolCallLimitMiddleware",
-              "grounding_guard", "ContextEditingMiddleware"]
+              "grounding_guard", "product_blocks", "ContextEditingMiddleware"]
 
 
 class ScriptedModel(BaseChatModel):
@@ -128,3 +128,15 @@ def test_model_sees_previous_turns_tool_output_trimmed_but_the_thread_keeps_it()
     assert tools_sent[0].content == PLACEHOLDER and tools_sent[-1].content != PLACEHOLDER
     kept = [m for m in agent.get_state(cfg).values["messages"] if isinstance(m, ToolMessage)]
     assert all(m.content != PLACEHOLDER for m in kept)
+
+
+def test_advisor_models_called_through_the_gateway_get_the_gateway_deadline(monkeypatch):
+    from chatbot.agent import builder
+
+    built, captured = [], {}
+    monkeypatch.setattr(builder, "make_gemini_failover", lambda pool_of, models, build: captured.setdefault("build", build) and "fo")
+    monkeypatch.setattr(builder, "make_model", lambda temperature, **kw: built.append(kw))
+    builder.build_middleware(set())
+    captured["build"]("beeknoee:bee-tok/gemini-3.5-flash-lite", "k")
+    captured["build"]("gemini-3.5-flash-lite", "k")
+    assert built[0]["timeout"] == builder.get_settings().advisor_gateway_timeout and built[1]["timeout"] is None

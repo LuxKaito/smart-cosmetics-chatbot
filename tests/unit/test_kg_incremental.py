@@ -21,7 +21,7 @@ def product_row(**overrides) -> dict:
         "main_ingredients": "Ceramide, Hyaluronic Acid", "usage_instructions": "Thoa sáng tối", "category": "Kem dưỡng da mặt",
         "category_group": "Chăm sóc da mặt", "stock_quantity": 12, "sold_count": 40, "variant_names": "30ml | 50ml",
         "product_url": "https://shop.example/products/kem-a", "contains": "", "full_ingredients": "Water, Ceramide NP",
-        "variants": ["30ml: 150.000đ, còn hàng", "50ml: 250.000đ, còn hàng"], "is_active": True,
+        "variants": ["30ml: 150.000đ, còn hàng", "50ml: 250.000đ, còn hàng"], "min_price": 150000, "is_active": True,
     }
     return {**row, **overrides}
 
@@ -285,3 +285,20 @@ def test_nothing_is_embedded_when_no_text_changed():
     _, graph, embeddings = run([product_row()], graph=graph)
     assert embeddings.documents == []
     assert not any("setNodeVectorProperty" in q for q, _ in graph.queries)
+
+
+def test_the_from_price_is_the_cheapest_variant_on_sale_not_the_price_source_variant():
+    assert graph_build.min_variant_price([(175000, True), (142000, True), (99000, False)]) == 142000
+    assert graph_build.min_variant_price([(175000, False), (142000, False)]) == 142000      # hết cả: xét mọi phân loại
+    assert graph_build.min_variant_price([]) is None
+
+    class Cursor:
+        def execute(self, query, params=None):
+            pass
+
+        def fetchall(self):
+            return [{"product_id": "SP1", "sale_price": 175000, "available": True},
+                    {"product_id": "SP1", "sale_price": 142000, "available": True},
+                    {"product_id": "SP2", "sale_price": 90000, "available": True}]
+
+    assert graph_build.read_min_prices(Cursor()) == {"SP1": 142000}                          # một phân loại: không có giá "từ"

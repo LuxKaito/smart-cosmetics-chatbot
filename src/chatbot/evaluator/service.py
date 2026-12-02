@@ -38,11 +38,11 @@ class Evaluator:
         self._pause = get_settings().evaluator_pause if pause is None else pause
         self._paused_until = 0.0
 
-    def _call(self, schema: type[BaseModel], messages: list) -> BaseModel:
+    def _call(self, schema: type[BaseModel], messages: list, author: str | None = None) -> BaseModel:
         if time.monotonic() < self._paused_until:
             raise EvaluatorPaused(f"{self.model_name} đang nghỉ sau lỗi quá tải")
         try:
-            return self._invoke(schema, messages)
+            return self._invoke(schema, messages, avoid=author) if author else self._invoke(schema, messages)
         except Exception as exc:
             if self._pause > 0 and is_overload_error(exc):
                 self._paused_until = time.monotonic() + self._pause
@@ -53,10 +53,11 @@ class Evaluator:
         return self._call(RetrievalGrade, [("system", GRADE_PROMPT),
                                            ("human", f"KHÁCH HỎI: {question}\n\n<results>\n{listing}\n</results>")])
 
-    def critique(self, question: str, tool_data: str, answer: str) -> AnswerCritique:
-        """`tool_data` đã được `fit_tool_data` cắt vừa TOOL_DATA_BUDGET."""
+    def critique(self, question: str, tool_data: str, answer: str, author: str | None = None) -> AnswerCritique:
+        """`tool_data` đã được `fit_tool_data` cắt vừa TOOL_DATA_BUDGET. `author`: model đã viết câu trả lời (không dùng để chấm)."""
         return self._call(AnswerCritique, [("system", CRITIQUE_PROMPT),
-                                           ("human", f"KHÁCH HỎI: {question}\n\n<tool_data>\n{tool_data}\n</tool_data>\n\n<answer>\n{answer}\n</answer>")])
+                                           ("human", f"KHÁCH HỎI: {question}\n\n<tool_data>\n{tool_data}\n</tool_data>\n\n<answer>\n{answer}\n</answer>")],
+                          author)
 
 
 TOOL_DATA_BUDGET = 12000          # ký tự dữ liệu đưa cho bước chấm câu trả lời
@@ -64,7 +65,7 @@ TOOL_DATA_BUDGET = 12000          # ký tự dữ liệu đưa cho bước chấ
 
 def fit_tool_data(blocks: list[str], budget: int = TOOL_DATA_BUDGET) -> str:
     """Ghép dữ liệu cho bước chấm, ưu tiên khối MỚI NHẤT: câu trả lời dựa trên kết quả tool cuối cùng, nên khi quá dài thì khối
-    cũ bị cắt bớt trước (trước đây cắt từ đầu chuỗi -> khối mới nhất bị mất và bước chấm báo "không có căn cứ" oan)."""
+    cũ bị cắt bớt trước."""
     kept: list[str] = []
     left = budget
     for block in reversed(blocks):

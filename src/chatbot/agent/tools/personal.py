@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from langchain.tools import ToolRuntime, tool
 
 from chatbot.agent.context import CustomerContext
-from chatbot.agent.tools._notes import add_details, is_sensitive
+from chatbot.agent.tools._notes import add_details, fetch_extras, use_from_price
 from chatbot.agent.tools._shared import NO_HISTORY, NOT_LOGGED_IN, _cid, _json, _last_user_text
 from chatbot.core.config import get_settings
 from chatbot.knowledge.client import get_graph
@@ -28,10 +28,9 @@ from chatbot.knowledge.entity_resolution import resolve_entities
 # Tool cá nhân hoá (đọc customer_id từ runtime context)
 
 def _with_details(graph, runtime, rows: list[dict], payload: dict, *skin_types: str) -> str:
-    """Kết quả gợi ý (`payload` chứa `rows`) kèm điểm nổi bật của từng sản phẩm và dòng lưu ý khi dùng nếu có."""
-    text = _last_user_text(runtime)
-    caution = add_details(graph, rows, text, is_sensitive(text, *skin_types))
-    return (caution + "\n" if caution else "") + _json(payload)
+    """Kết quả gợi ý (`payload` chứa `rows`) kèm `benefit_highlights` của từng sản phẩm."""
+    add_details(graph, rows, _last_user_text(runtime))
+    return _json(payload)
 
 
 @tool
@@ -79,7 +78,7 @@ def get_my_purchases(runtime: ToolRuntime[CustomerContext], keyword: str = "", d
 
 @tool
 def recommend_for_me(runtime: ToolRuntime[CustomerContext], category: str = "", brand: str = "", favorite_brand: bool = False,
-                     max_price: int = 0, limit: int = 5) -> str:
+                     max_price: int = 0, limit: int = 4) -> str:
     """GỢI Ý CÁ NHÂN HOÁ cho khách đang đăng nhập dựa trên lịch sử mua: (1) khách có gu giống cũng mua,
     (2) cùng loại / thương hiệu khách đã mua. Tự loại trừ mọi món khách đã mua. Dùng cho "gợi ý sản phẩm tiếp theo",
     "có gì mới hợp gu tôi", "không trùng đồ đã mua", "sản phẩm khác của thương hiệu tôi hay mua".
@@ -121,7 +120,7 @@ def recommend_for_me(runtime: ToolRuntime[CustomerContext], category: str = "", 
 
 @tool
 def suggest_complementary_products(runtime: ToolRuntime[CustomerContext], product_name: str = "", category: str = "",
-                                   max_price: int = 0, limit: int = 5) -> str:
+                                   max_price: int = 0, limit: int = 4) -> str:
     """Sản phẩm DÙNG KÈM / BƯỚC TIẾP THEO cho một sản phẩm: (1) khách mua sản phẩm đó thường mua kèm gì,
     (2) sản phẩm ở bước routine khác, cùng loại da / cùng thương hiệu. Dùng cho "đang dùng A nên thêm gì",
     "serum này kết hợp kem dưỡng nào", "mua kèm với X". Để trống product_name = lấy các món khách đăng nhập mua gần đây làm mốc.
@@ -237,7 +236,10 @@ def build_my_routine(runtime: ToolRuntime[CustomerContext], skin_type: str = "",
         soi = get_graph().query(LATEST_SKIN_TYPE, params={"customer_id": cid})
         if soi:
             st, source = soi[0]["skin_type"], f"lần soi da ngày {soi[0]['date']}"
-    rows = get_graph().query(ROUTINE_FOR_ME, params={"customer_id": cid, "skin_type": st, "max_price": max_price_per_item or None})
+    graph = get_graph()
+    rows = graph.query(ROUTINE_FOR_ME, params={"customer_id": cid, "skin_type": st, "max_price": max_price_per_item or None})
+    suggestions = [s for r in rows for s in r.get("suggestions") or []]
+    use_from_price(suggestions, fetch_extras(graph, [s["product"] for s in suggestions if s.get("product")]))
     out = {"logged_in": bool(cid), "skin_type_used": rows[0]["skin_type_used"] if rows else None,
            "skin_type_source": source or "lịch sử mua / mặc định"}
     n = _step_number(after_step) if after_step else None

@@ -104,6 +104,17 @@ def test_unfaithful_answer_is_regenerated_once_with_the_judges_feedback():
     assert msgs[-1].content == "Gợi ý **Kem Dưỡng B** giá 250.000đ" and len(seen) == 2
 
 
+def test_a_no_verdict_that_names_no_unsupported_claim_keeps_the_answer():
+    calls = []
+
+    def judge(schema, messages):
+        calls.append(1)
+        return AnswerCritique(reasoning="có vẻ chưa ổn", faithful="no", unsupported_claims=[])
+
+    msgs = _run(judge, ["Gợi ý **Kem Dưỡng B** giá 250.000đ", "bản viết lại không được dùng"], [make_critique_answer])
+    assert msgs[-1].content == "Gợi ý **Kem Dưỡng B** giá 250.000đ" and calls == [1]
+
+
 def test_answers_without_product_claims_are_not_sent_to_the_judge():
     calls = []
     msgs = _run(lambda schema, m: calls.append(1) or AnswerCritique(reasoning="", faithful="yes"),
@@ -229,3 +240,13 @@ def test_critique_data_keeps_the_newest_tool_output_when_too_long():
     data = fit_tool_data([old, new], budget=5000)
     assert data.endswith(new) and len(data) <= 5002
     assert fit_tool_data(["x", "y"]) == "x\n\ny"
+
+
+def test_the_judge_reads_the_models_draft_not_the_code_rendered_blocks():
+    from langchain_core.messages import AIMessage
+
+    from chatbot.agent.middleware.evaluator import _author, _draft
+
+    shown = AIMessage("**Kem A**\n- Giá: 100.000đ", response_metadata={"draft": "**Kem A**", "model_name": "claude-haiku-5-5"})
+    assert _draft(shown) == "**Kem A**" and _author(shown) == "claude-haiku-5-5"
+    assert _draft(AIMessage("Chào bạn")) == "Chào bạn" and _author(AIMessage("x")) is None

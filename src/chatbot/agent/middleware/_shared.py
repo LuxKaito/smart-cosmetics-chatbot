@@ -1,7 +1,9 @@
 """Hàm dùng chung của nhiều middleware: chuẩn hoá chữ, đọc ràng buộc giá trong câu khách, ToolMessage của lượt hiện tại,
 phát sự kiện ra luồng stream."""
 import re
+import time
 import unicodedata
+from contextlib import contextmanager
 
 from langgraph.config import get_stream_writer
 
@@ -13,6 +15,17 @@ def emit(event: dict) -> None:
         get_stream_writer()(event)
     except Exception:
         pass
+
+
+@contextmanager
+def stage(name: str):
+    """Báo giao diện một giai đoạn đang chạy (`status: start`) và khi xong (`status: end`, kèm `ms`)."""
+    started = time.perf_counter()
+    emit({"type": "stage", "name": name, "status": "start"})
+    try:
+        yield
+    finally:
+        emit({"type": "stage", "name": name, "status": "end", "ms": int((time.perf_counter() - started) * 1000)})
 
 
 def _norm(text: str) -> str:

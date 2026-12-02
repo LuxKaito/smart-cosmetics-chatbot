@@ -405,6 +405,8 @@ class ChatService:
                 return [ChatEvent("guard", {"tier": chunk["tier"], "group": chunk["group"]})]
             if isinstance(chunk, dict) and chunk.get("type") == "evaluator":
                 return [ChatEvent("evaluator", {"kind": chunk["kind"], "verdict": chunk["verdict"]})]
+            if isinstance(chunk, dict) and chunk.get("type") == "stage":
+                return [ChatEvent("stage", {k: chunk[k] for k in ("name", "status", "ms") if k in chunk})]
             return []
         if mode != "updates":
             return []

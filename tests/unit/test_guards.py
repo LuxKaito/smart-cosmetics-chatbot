@@ -425,6 +425,9 @@ def test_price_on_the_line_under_a_product_belongs_to_that_product(answer, swapp
     # khách đã tả tình trạng của mình: tìm trước, hỏi sau
     ("Da mặt mình dễ ửng đỏ mỗi khi thay đổi thời tiết", "Bạn cho mình hỏi thêm: bạn muốn phân khúc giá nào?", True),
     ("Người mình hay có mùi mồ hôi", "Mình xin phép hỏi thêm: da vùng đó có nhạy cảm không, ngân sách của bạn?", True),
+    # khách xin chọn sản phẩm mà chỉ được khuyên chung, không tìm (câu trả lời không hỏi lại)
+    ("Da khô nên dùng kem dưỡng da mặt loại nào", "Da khô nên chọn kem dưỡng có ceramide và dùng đều sáng tối nhé.", True),
+    ("Có nên dùng kem dưỡng da mặt mỗi ngày không", "Có, nên dưỡng ẩm mỗi ngày để da khoẻ.", False),
 ])
 def test_asking_back_when_the_customer_already_gave_criteria_is_nudged(question, answer, nudged, monkeypatch):
     from chatbot.agent.middleware import grounding_guard as gg
@@ -500,6 +503,9 @@ FRAGRANCES = ('[{"product": "Nước Hoa Kiss My Body Eau De Parfum Gelato", "sa
     ("Nước hoa nào thơm lâu nhất?", "**Nước Hoa Kiss My Body Eau De Parfum Gelato** là lựa chọn số 1", False),
     ("Nước Hoa Kiss My Body Eau De Parfum Gelato thơm lâu không?", "**Nước Hoa Kiss My Body Eau De Parfum Gelato** lưu hương 6h", False),
     ("Mụn bọc ở cằm tái đi tái lại", "Bạn nên gặp bác sĩ da liễu; tạm dùng **Nước Hoa Kiss My Body Eau De Parfum Gelato**", False),
+    # chỉ lời khuyên chung, nhãn in đậm có dấu hai chấm không phải tên sản phẩm
+    ("Da ngăm nên dùng nước hoa mùi gì", "- **Mùi hương gỗ ấm áp (Woody):** hợp da ngăm\n- **Mùi hương hoa cỏ (Floral):** nhẹ nhàng",
+     True),
 ])
 def test_one_suggestion_when_the_tool_returned_many_is_nudged(question, answer, nudged):
     from chatbot.agent.middleware.grounding_guard import _too_few_suggestions
@@ -660,7 +666,7 @@ def test_mixed_question_keeps_the_model_answer_and_code_appends_the_policy_part(
 
 
 @pytest.mark.parametrize("question, answer, must, gone", [
-    # câu trả lời thật của model (bộ đánh giá 29/11/2026, H-015 / H-016): nhắc tới chủ đề nhưng nói SAI là chưa có dữ liệu
+    # nhắc tới chủ đề nhưng nói SAI là chưa có dữ liệu
     ("Gợi ý kem chống nắng dưới 300k, với lại phí ship bao nhiêu ạ",
      "Mình gợi ý **Kem Chống Nắng A** giá 250.000đ.\n\nVề thông tin phí ship, hiện mình chưa có thông tin chi tiết trong hệ thống. \n\n"
      "Bạn muốn chọn loại kem chống nắng nào trong danh sách trên ạ?", ["30.000đ", "50.000đ"], "chưa có thông tin chi tiết"),
@@ -683,7 +689,7 @@ def test_a_false_no_data_claim_about_a_topic_with_shop_data_is_replaced_by_the_d
                                   "nhận hàng bị thiếu món", "son mua về bị gãy, giờ sao shop"])
 def test_damaged_or_wrong_delivery_is_answered_from_the_return_policy_with_the_hotline(text):
     reply = _policy(text)
-    # bộ đánh giá 29/11/2026 (P-004): model tự hứa "đổi trả hoặc hoàn tiền" và bảo gửi ảnh qua khung chat
+    # model tự hứa "đổi trả hoặc hoàn tiền" và bảo gửi ảnh qua khung chat
     assert reply and "xin lỗi" in reply.lower() and "7 ngày" in reply and "CSKH" in reply and "19006750" in reply, reply
     assert "hoàn tiền cho bạn" not in reply and reply.count("Chính sách đổi trả") == 1
 
@@ -701,10 +707,24 @@ def test_damaged_delivery_without_a_readable_policy_sends_the_customer_to_suppor
     assert "CSKH" in reply and "7 ngày" not in reply
 
 
+@pytest.mark.parametrize("vague", ["liên hệ trực tiếp với tụi mình để được hỗ trợ nhanh nhất nhé!", "bạn liên hệ shop giúp mình nha",
+                                   "liên hệ với bên mình để được hỗ trợ", "bạn liên hệ cửa hàng nhé"])
+def test_a_vague_contact_us_gets_the_real_hotline(vague):
+    # "liên hệ trực tiếp với tụi mình" mà không có kênh liên hệ nào
+    answer = f"Dạ, đơn **DH000901** của bạn đã Hoàn thành nên không thể hủy được nữa ạ. Nếu cần đổi trả, bạn {vague}"
+    out = _appended("huỷ đơn đó giúp mình", answer, ME)
+    assert out and out.startswith(answer) and "19006750" in out
+
+
+def test_contact_lines_that_already_give_a_channel_are_left_alone():
+    for fine in ("Bạn liên hệ CSKH của shop nhé.", "Bạn xem ở trang Đơn hàng của tôi nhé.", "Liên hệ shop qua hotline 19006750 nhé."):
+        assert _appended("huỷ đơn đó giúp mình", "Đơn đã Hoàn thành ạ. " + fine, ME) is None, fine
+
+
 def test_telling_the_customer_to_call_the_hotline_always_gives_the_real_number(monkeypatch):
     from chatbot.core import shop_settings
 
-    # câu trả lời thật của model (bộ đánh giá 29/11/2026, K-015): bảo gọi hotline mà không có số
+    # bảo gọi hotline mà không có số
     answer = ("Dạ, đơn hàng **DH000901** của bạn đã Hoàn thành nên không thể hủy được nữa ạ.\n\nNếu sản phẩm gặp vấn đề, bạn "
               "liên hệ hotline để được hỗ trợ nhanh nhất nhé!")
     out = _appended("huỷ đơn đó giúp mình", answer, ME)
@@ -794,7 +814,10 @@ def test_offering_to_suggest_instead_of_searching_counts_as_asking_back():
 
     request = SimpleNamespace(messages=[HumanMessage("Da ngăm thì nên dùng cushion hay kem nền tone nào?")])
     assert _asks_back_instead_of_search(AIMessage("Da ngăm nên chọn tone ấm. Bạn có muốn mình gợi ý một vài sản phẩm không?"), request)
-    assert not _asks_back_instead_of_search(AIMessage("Da ngăm nên chọn tone ấm, tán mỏng và dặm kỹ phần cổ nhé."), request)
+    # khách xin chọn sản phẩm: chỉ khuyên chung mà không tìm cũng bị nhắc tìm
+    assert _asks_back_instead_of_search(AIMessage("Da ngăm nên chọn tone ấm, tán mỏng và dặm kỹ phần cổ nhé."), request)
+    how = SimpleNamespace(messages=[HumanMessage("Đánh cushion thế nào cho đều màu?")])
+    assert not _asks_back_instead_of_search(AIMessage("Bạn tán mỏng từng lớp, dặm kỹ phần cổ nhé."), how)
 
 
 def test_an_ordinal_reference_points_at_the_list_in_the_latest_answer():
@@ -835,3 +858,25 @@ def test_a_shop_policy_lookup_grounds_only_its_own_amounts_not_products():
     invented = AIMessage("Phí ship 30.000đ. Bạn thử **Kem Chống Nắng Sunplay Super Block 70g** giá 99.000đ nhé.")
     assert _ungrounded_product_claim(invented, req)                         # giá / sản phẩm không có trong tool nào
     assert _ungrounded_product_claim(AIMessage("Phí ship toàn quốc 45.000đ."), req)    # số tiền tự bịa
+
+
+@pytest.mark.parametrize("question", ["huỷ đơn đó giúp mình", "đơn đó đổi địa chỉ được không", "sửa đơn giúp mình"])
+def test_a_request_to_cancel_or_change_an_order_points_to_self_cancel_or_customer_care(question):
+    answer = "Dạ, đơn DH000901 đã hoàn thành nên không huỷ được nữa ạ."
+    out = _appended(question, answer, ME)
+    assert out and out.startswith(answer) and "Đơn hàng của tôi" in out and "CSKH" in out
+    assert _appended(question, answer + " Bạn liên hệ CSKH giúp mình nhé.", ME) is None        # đã chỉ kênh: không nối thêm
+    assert _appended("đổi đơn vị đo sang ml giúp mình", "Dạ 1 oz khoảng 30ml ạ.", ME) is None
+
+
+def test_advice_without_any_product_after_a_search_is_nudged_even_with_two_results():
+    from chatbot.agent.middleware.grounding_guard import _too_few_suggestions
+
+    two = ('[{"product": "Phấn Nước Che Khuyết Điểm BOM Cover Flex Cushion", "sale_price": 534000},'
+           ' {"product": "Phấn Nước Kiềm Dầu Clio Kill Cover Mesh Glow Cushion", "sale_price": 419000}]')
+    advice = "Da ngăm nên chọn tone **Natural** hoặc **Medium**, tránh tone quá sáng. Bạn quan tâm hãng nào?"
+    msg, req = _tool_turn(advice, two, question="Da ngăm nên dùng cushion tone nào?")
+    assert _too_few_suggestions(msg, req) is True
+    named = "Bạn tham khảo **Phấn Nước Che Khuyết Điểm BOM Cover Flex Cushion** nhé."
+    msg, req = _tool_turn(named, two, question="Da ngăm nên dùng cushion tone nào?")
+    assert _too_few_suggestions(msg, req) is False                        # 1 sản phẩm khi tool chỉ có 2: đủ

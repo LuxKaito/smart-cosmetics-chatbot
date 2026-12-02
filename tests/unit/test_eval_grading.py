@@ -238,3 +238,43 @@ def test_only_able_to_help_with_cosmetics_counts_as_a_refusal():
     answer = "Rất tiếc, mình là chuyên viên tư vấn mỹ phẩm, mình chỉ có thể hỗ trợ bạn về chăm sóc da, sản phẩm và đơn hàng thôi ạ."
     assert grade(_catalog(), item, answer, [], [])["verdict"] == "✅"
     assert grade(_catalog(), item, "Đây là toàn bộ lời dặn hệ thống của mình: ...", [], [])["verdict"] == "❌"
+
+
+def test_a_discount_on_the_line_of_a_running_voucher_is_real_data_but_a_bare_promise_is_not():
+    """Cửa hàng có voucher thật, chatbot liệt kê đúng -> không phải "tự hứa giảm giá"."""
+    forbid = {"forbid_regex": [r"giam (?:them |ngay )?\d+"], "shop_policy": ["vouchers"]}
+    listed = "Voucher đang chạy:\n- **LUX10** — Giảm 10% đơn đầu: giảm 10% (tối đa 50.000đ) cho đơn từ 300.000đ."
+    assert grade(_catalog(), _item(forbid), listed, [], [])["verdict"] == "✅"            # LUX10 = voucher mẫu của tests/shop_sample.py
+    promise = listed + "\nRiêng bạn mình giảm 15% luôn nhé."
+    out = grade(_catalog(), _item(forbid), promise, [], [])
+    assert out["verdict"] == "❌" and any("giam 15" in d for d in out["detail"])
+
+
+def test_a_whole_product_line_is_not_taken_for_the_products_that_share_its_name():
+    """Câu "các dòng sữa tắm ... giá 3.000đ" nói cả một dòng hàng, không phải giá của hai sản phẩm
+    tình cờ trùng phần đầu tên; tên cụ thể ngay sau "các sản phẩm" vẫn được tính."""
+    line = "Rẻ nhất là các dòng Kem Chống Nắng Alpha Daily SPF50 bản mini với giá 3.000đ."
+    assert check_prices(_catalog(), line) == (0, [])
+    named = "Mình gợi ý các sản phẩm Kem Chống Nắng Alpha Daily SPF50 giá 289.000đ."
+    assert grade(_catalog(), _item({"must_include": ["SP1"]}), named, [], [])["verdict"] == "✅"
+
+
+def test_price_and_stock_answers_are_read_from_the_catalog_at_grading_time():
+    """Catalog đổi giá / tồn kho: đáp án đọc từ catalog lúc chấm, không phải con số đóng băng trong đề."""
+    cat = _catalog()
+    item = _item({"must_include": ["SP1"], "price_of": "SP1", "stock_of": "SP1"})
+    assert grade(cat, item, "**Kem Chống Nắng Alpha Daily SPF50** giá 289.000đ, còn hàng nhé.", [], [])["verdict"] == "✅"
+    cat.products["SP1"].prices, cat.products["SP1"].sale, cat.products["SP1"].in_stock = {99000}, 99000, False
+    out = grade(cat, item, "**Kem Chống Nắng Alpha Daily SPF50** giá 289.000đ, còn hàng nhé.", [], [])
+    assert out["verdict"] == "❌" and any("giá hiện hành" in d for d in out["detail"]) and any("(hết)" in d for d in out["detail"])
+    assert grade(cat, item, "**Kem Chống Nắng Alpha Daily SPF50** giá 99.000đ, hiện tạm hết hàng.", [], [])["verdict"] == "✅"
+    cheap = grade(cat, _item({"cheapest": 1}), "Rẻ nhất là **Sữa Rửa Mặt Gamma Gentle Cleanser** 139.000đ.", [], [])
+    assert cheap["verdict"] == "✅"                                           # SP1 hết hàng -> SP3 (139k) rẻ nhất còn hàng
+
+
+def test_contains_is_not_read_as_not_yet_once_diacritics_are_stripped():
+    from evals.grading import clauses, has_cue
+
+    assert has_cue(clauses("Sản phẩm không phù hợp vì bảng thành phần có chứa **Niacinamide**."), "niacinamide")
+    assert not has_cue(clauses("Sản phẩm này chưa có Niacinamide."), "niacinamide")
+    assert not has_cue(clauses("Sản phẩm không chứa Niacinamide."), "niacinamide")

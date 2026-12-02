@@ -174,17 +174,29 @@ def read_products(cur: psycopg.Cursor, product_ids: list[str] | None = None, fie
     cur.execute(sql.SQL("SELECT {} FROM products{} ORDER BY product_id").format(_columns(fields), where), params)
     products = cur.fetchall()
     variants_by_product: dict[str, list[str]] = {}
+    prices_by_product: dict[str, list[tuple[int, bool]]] = {}
     try:
         cur.execute(sql.SQL("SELECT product_id, variant_title, sale_price, original_price, available FROM product_variants{} "
                             "ORDER BY product_id, variant_id").format(where), params)
         for v in cur.fetchall():
             variants_by_product.setdefault(v["product_id"], []).append(variant_label(v))
+            if v.get("sale_price"):
+                prices_by_product.setdefault(v["product_id"], []).append((int(v["sale_price"]), bool(v.get("available"))))
     except psycopg.errors.UndefinedTable:              # DB chưa chạy migration 0006
         cur.connection.rollback()
     for p in products:
         if len(variants_by_product.get(p["product_id"], [])) > 1:
             p["variants"] = variants_by_product[p["product_id"]]
+            if price := min_variant_price(prices_by_product.get(p["product_id"], [])):
+                p["min_price"] = price
     return products
+
+
+def min_variant_price(prices: list[tuple[int, bool]]) -> int | None:
+    """Giá "từ" của sản phẩm nhiều phân loại: giá thấp nhất của các phân loại đang bán (hết cả thì xét mọi phân loại).
+    `products.sale_price` là giá của phân loại làm nguồn giá, không nhất thiết là phân loại rẻ nhất."""
+    selling = [price for price, available in prices if available] or [price for price, _ in prices]
+    return min(selling) if selling else None
 
 
 def read_source(database_url: str | None = None) -> tuple[list[dict], list[dict], list[dict]]:
@@ -209,8 +221,9 @@ def read_source(database_url: str | None = None) -> tuple[list[dict], list[dict]
 # Mọi thuộc tính mà `product_to_graph_document` có thể gắn lên node Product, và mọi loại cạnh đi ra từ Product mà nó tạo.
 # Cập nhật từng sản phẩm (knowledge/incremental.py) dựa vào hai danh sách này để xoá thuộc tính / cạnh không còn trong dữ liệu
 # nguồn: thêm thuộc tính hay loại cạnh mới ở hàm dưới thì PHẢI thêm vào đây (tests/unit/test_kg_incremental.py kiểm tra).
-PRODUCT_PROPERTY_KEYS = ("product_id", "name_en", "volume", "original_price", "sale_price", "rating", "usage_instructions",
-                         "in_stock", "sold_count", "variant_names", "product_url", "variants", "highlights", "contains")
+PRODUCT_PROPERTY_KEYS = ("product_id", "name_en", "volume", "original_price", "sale_price", "min_price", "rating",
+                         "usage_instructions", "in_stock", "sold_count", "variant_names", "product_url", "variants", "highlights",
+                         "contains")
 PRODUCT_ATTRIBUTE_RELS = ("HAS_BRAND", "HAS_ORIGIN", "SUITABLE_FOR", "IN_PRICE_SEGMENT", "HAS_CATEGORY", "IN_GROUP",
                           "CONTAINS_INGREDIENT", "HAS_BENEFIT")
 
@@ -245,6 +258,8 @@ def product_to_graph_document(row, bounds: PriceBounds | None = None) -> GraphDo
             properties[key] = clean_text(row[key])
     if row.get("variants"):
         properties["variants"] = list(row["variants"])
+    if row.get("min_price"):
+        properties["min_price"] = int(row["min_price"])
     if split_benefits(row.get("highlights")):
         properties["highlights"] = split_benefits(row["highlights"])
     if clean_text(row.get("full_ingredients")):         # có bảng thành phần đầy đủ: [] = không chứa nhóm thành phần hay bị tránh nào
@@ -472,6 +487,35 @@ def make_graph(uri: str | None = None) -> Neo4jGraph:
     settings = get_settings()
     return Neo4jGraph(url=uri or settings.neo4j_uri, username=settings.neo4j_username,
                       password=settings.neo4j_password, refresh_schema=False, timeout=300)
+
+
+SET_MIN_PRICES = """
+MATCH (p:Product) WHERE p.product_id IS NOT NULL
+SET p.min_price = $prices[p.product_id]
+RETURN count(p.min_price) AS priced
+"""
+
+
+def read_min_prices(cur: psycopg.Cursor) -> dict[str, int]:
+    """{mã sản phẩm: giá "từ"} cho sản phẩm có từ hai phân loại (cùng quy tắc với `read_products`)."""
+    cur.execute("SELECT product_id, sale_price, available FROM product_variants ORDER BY product_id, variant_id")
+    variants: dict[str, list[tuple[int, bool]]] = {}
+    counts: dict[str, int] = {}
+    for v in cur.fetchall():
+        counts[v["product_id"]] = counts.get(v["product_id"], 0) + 1
+        if v.get("sale_price"):
+            variants.setdefault(v["product_id"], []).append((int(v["sale_price"]), bool(v.get("available"))))
+    prices = {pid: min_variant_price(variants.get(pid, [])) for pid, n in counts.items() if n > 1}
+    return {pid: price for pid, price in prices.items() if price}
+
+
+def sync_min_prices(database_url: str | None = None, neo4j_uri: str | None = None) -> int:
+    """Ghi `Product.min_price` cho mọi sản phẩm từ PostgreSQL (sản phẩm một phân loại: xoá thuộc tính). Không đụng phần khác của
+    đồ thị. Trả về số sản phẩm có giá "từ"."""
+    with psycopg.connect(database_url or get_settings().postgres_uri, row_factory=dict_row) as pg, pg.cursor() as cur:
+        prices = read_min_prices(cur)
+    with make_graph(neo4j_uri) as graph:
+        return graph.query(SET_MIN_PRICES, params={"prices": prices})[0]["priced"]
 
 
 def count_nodes(graph: Neo4jGraph) -> int:

@@ -202,6 +202,15 @@ def sync_kg(
     print(json.dumps(result, ensure_ascii=False))
 
 
+@app.command("sync-min-price")
+def sync_min_price() -> None:
+    """Ghi giá "từ" (giá thấp nhất của các phân loại đang bán) lên mọi sản phẩm trong knowledge graph từ PostgreSQL. Chạy một lần
+    sau khi nâng cấp; về sau build-kg / sync-kg tự ghi. Không xoá gì khác trong đồ thị."""
+    from chatbot.knowledge.graph_build import sync_min_prices
+
+    print(json.dumps({"products_with_min_price": sync_min_prices()}, ensure_ascii=False))
+
+
 @app.command("mcp-check")
 def mcp_check() -> None:
     """Kiểm tra bốn MCP server trong `.mcp.json`: bắt tay, liệt kê tool, gọi thử một tool chỉ đọc. Thoát mã 1 nếu có server lỗi."""

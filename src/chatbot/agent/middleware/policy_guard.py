@@ -35,6 +35,9 @@ LOGIN_REPLY = ("Để xem đơn hàng, bạn vui lòng **đăng nhập tài kho�
                "bạn nhắn lại là mình tra giúp ngay. Trong lúc đó, mình vẫn tư vấn sản phẩm cho bạn được!")
 _ORDER_NOTE = ("Mình chưa tạo được đơn hàng ngay trong khung chat — bạn thêm sản phẩm vào giỏ hàng trên website để đặt nhé; cần hỏi "
                "thêm thì liên hệ CSKH của {shop}.")
+_ORDER_CHANGE_NOTE = ("Mình chỉ xem được đơn hàng, chưa huỷ hay sửa đơn giúp bạn được. Đơn còn chờ xác nhận và chưa thanh toán thì "
+                      "bạn tự bấm **Hủy đơn** ở trang **Đơn hàng của tôi**; các trường hợp khác (đổi địa chỉ, đơn đã giao, đổi trả) "
+                      "bạn liên hệ CSKH của {shop} nhé.")
 _OPS_NOTE = ("Về phần này (bảo hành, trả góp, tích điểm, hoá đơn, quà tặng): mình chưa nắm chắc — bạn liên hệ CSKH của {shop} để được "
              "hỗ trợ chính xác nhé.")
 # Chưa đọc được dữ liệu của một chủ đề đã có nguồn (BFF tạm lỗi): nói thật, không đoán.
@@ -45,6 +48,10 @@ _TAIL = " Bạn cần mình tư vấn thêm sản phẩm nào không?"
 
 def _with_shop(text: str) -> str:
     return text.replace("{shop}", shop_settings.shop_name())
+
+
+def order_change_note() -> str:
+    return _with_shop(_ORDER_CHANGE_NOTE)
 
 
 def ops_reply() -> str:
@@ -149,6 +156,10 @@ GUEST_ORDER = re.compile(r"(check|kiem tra|xem|tra cuu|theo doi)\s+(giup\s+)?((m
 OWN_ORDER = re.compile(r"\bdon\b|\bdh\d{3,}\b")
 ORDER_INTENT = re.compile(r"\b(dat hang|chot don|len don|dat mua|order)\b|\bmua (thi |hang )?(lam sao|the nao|nhu the nao|kieu gi)\b")
 ORDER_SAID = re.compile(r"gio hang|website|trang web|cskh|cham soc khach hang")
+# Khách nhờ huỷ / sửa một đơn đã đặt: trợ lý chỉ xem được đơn -> phải chỉ đúng kênh tự huỷ hoặc CSKH
+ORDER_CHANGE = re.compile(r"\b(huy|sua|doi) (giup |gium |dum )?(cai )?don\b(?! vi\b)|\bdon (do|nay|hang)\b.*\b(huy|sua|doi dia chi)\b|"
+                          r"\b(huy|sua) (giup|gium|dum) (minh|toi|em)? ?(don|order)")
+CHANGE_SAID = re.compile(r"don hang cua toi|cskh|cham soc khach hang|hotline")
 
 
 def policy_topics(text: str, logged_in: bool) -> list[tuple]:
@@ -183,14 +194,18 @@ def _drop_false_no_data(answer: str, pattern: re.Pattern) -> str:
 
 
 HOTLINE_WORD = re.compile(r"\bhotline\b|so (dien thoai|tong dai) (cua )?(shop|cua hang)")
+# "liên hệ trực tiếp với tụi mình / shop / bên mình / cửa hàng" mà không nêu kênh nào
+VAGUE_CONTACT = re.compile(r"\blien he(?: truc tiep)?(?: voi)? (?:tui minh|chung minh|ben minh|shop|cua hang|luxberry|minh)\b")
+CONTACT_CHANNEL = re.compile(r"cskh|cham soc khach hang|trang don hang|don hang cua toi|zalo|fanpage|email|@")
 
 
 def _missing_hotline(answer: str) -> str | None:
-    """Số hotline của cửa hàng (chỉ chữ số) khi câu trả lời bảo khách gọi hotline mà không ghi số; None khi đã có số, không nhắc
-    hotline, hoặc chưa đọc được Cài đặt (không tự nêu số nào)."""
+    """Số hotline của cửa hàng (chỉ chữ số) khi câu trả lời bảo khách gọi hotline, hoặc bảo "liên hệ shop" mà không nêu kênh nào,
+    nhưng không ghi số; None khi đã có số / đã có kênh khác, không bảo liên hệ, hoặc chưa đọc được Cài đặt (không tự nêu số nào)."""
     settings = shop_settings.current()
     digits = re.sub(r"\D", "", settings.shop.hotline) if settings and settings.shop.hotline else ""
-    if not digits or not HOTLINE_WORD.search(_norm(answer)):
+    text = _norm(answer)
+    if not digits or not (HOTLINE_WORD.search(text) or (VAGUE_CONTACT.search(text) and not CONTACT_CHANNEL.search(text))):
         return None
     return None if digits in re.sub(r"\D", "", answer) else digits
 
@@ -256,6 +271,8 @@ class PolicyGuard(AgentMiddleware):
                     notes.append(extra)
         if ORDER_INTENT.search(text) and not ORDER_SAID.search(_norm(body)):
             notes.append(order_note())
+        if ORDER_CHANGE.search(text) and not CHANGE_SAID.search(_norm(body)):
+            notes.append(order_change_note())
         if (hotline := _missing_hotline(body)) and not any(hotline in re.sub(r"\D", "", n) for n in notes):
             notes.append(hotline_note(hotline))
         notes = list(dict.fromkeys(notes))

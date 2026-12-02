@@ -52,6 +52,7 @@ class Settings(BaseSettings):
     gemini_thinking_level: str = "minimal"          # minimal | low | medium | high; rỗng = mặc định của model
     gemini_cooldown: float = 65                     # giây một key nghỉ sau khi dính 429
     gemini_timeout: float = 30                      # giây tối đa cho một request Gemini của Advisor / memory-writer; quá hạn là lỗi
+    advisor_gateway_timeout: float = 15             # giây tối đa cho một lần gọi model trả lời qua cổng Beeknoee; quá hạn -> model dự phòng
     google_api_key: str = ""
     google_api_keys: Annotated[list[str], NoDecode] = []     # GOOGLE_API_KEYS=key1,key2,… để xoay vòng
     # Cổng Beeknoee (API kiểu OpenAI): model có tên dạng `beeknoee:<mã model>` được gọi qua đây thay vì gọi thẳng Google
@@ -92,7 +93,9 @@ class Settings(BaseSettings):
     chatbot_stats: bool = False                     # in bộ đếm của Evaluator khi tiến trình kết thúc
     evaluator_model: str = "gemini-3.1-flash-lite"
     evaluator_timeout: float = 12                   # giây (Gemini API từ chối deadline < 10 s) — chậm hơn thì coi như lỗi và fail-open
-    evaluator_pause: float = 300                    # giây Evaluator nghỉ sau một lỗi quá tải của Google (0 = không nghỉ)
+    evaluator_gateway_timeout: float = 5            # giây chờ một model chấm qua cổng Beeknoee (cổng nhận deadline ngắn)
+    evaluator_budget: float = 15                    # tổng giây cho mọi model chấm của một lần chấm; model kế tiếp không vừa thì fail-open
+    evaluator_pause: float = 60                     # giây một model chấm bị bỏ qua sau khi quá tải / quá hạn (0 = không nghỉ)
 
     # Cài đặt cửa hàng (tên, địa chỉ, hotline, giờ nhận lịch…) do admin sửa trên trang Cài đặt, đọc qua BFF: GET {SHOP_API_URL}/shop.
     # Mặc định là BFF trên mạng Docker dùng chung cosmetics-chatbot-link; chạy ngoài Docker thì đặt http://localhost:3300/api/v1.

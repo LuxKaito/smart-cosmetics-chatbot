@@ -17,7 +17,7 @@ from collections.abc import Callable
 from langchain.agents.middleware import ModelRequest, ModelResponse, wrap_model_call, wrap_tool_call
 from langchain.messages import SystemMessage, ToolMessage
 
-from chatbot.agent.middleware._shared import _turn_tool_messages, emit
+from chatbot.agent.middleware._shared import _turn_tool_messages, emit, stage
 from chatbot.evaluator.service import Evaluator, fit_tool_data, stats
 from chatbot.memory.queries import open_facts
 
@@ -69,7 +69,8 @@ def make_grade_retrieval(ev: Evaluator, min_results: int = 2):
             return result
         try:
             stats["grade"] += 1
-            g = ev.grade(question, items)
+            with stage("grade"):
+                g = ev.grade(question, items)
         except Exception as exc:                              # FAIL-OPEN
             stats["error"] += 1
             log.warning(f"⚖️  evaluator lỗi khi chấm truy hồi ({type(exc).__name__}) — dùng nguyên kết quả")
@@ -92,6 +93,16 @@ def make_grade_retrieval(ev: Evaluator, min_results: int = 2):
     return grade_retrieval
 
 
+def _author(message) -> str | None:
+    """Model đã viết câu trả lời (tên trong phản hồi của nhà cung cấp)."""
+    return (getattr(message, "response_metadata", None) or {}).get("model_name")
+
+
+def _draft(message) -> str:
+    """Phần model tự viết: bỏ các khối dữ liệu do mã điền từ Neo4j (product_blocks) — những dòng đó không cần chấm."""
+    return (getattr(message, "response_metadata", None) or {}).get("draft") or _text(message)
+
+
 def needs_critique(answer: str, messages) -> bool:
     """Chỉ chấm câu trả lời CUỐI có nêu giá hoặc tên sản phẩm in đậm, và lượt này có tool sản phẩm trả dữ liệu."""
     if not any(getattr(m, "name", "") in PRODUCT_TOOLS for m in _turn_tools(messages)):
@@ -109,7 +120,7 @@ def make_critique_answer(ev: Evaluator):
         last = response.result[-1] if response.result else None
         if last is None or getattr(last, "tool_calls", None):
             return response
-        answer = _text(last)
+        answer = _draft(last)
         if not needs_critique(answer, request.messages):
             return response
         question = _last_human(request.messages)
@@ -120,24 +131,27 @@ def make_critique_answer(ev: Evaluator):
         tool_data = fit_tool_data(blocks)
         try:
             stats["critique"] += 1
-            c = ev.critique(question, tool_data, answer)
+            with stage("critique"):
+                c = ev.critique(question, tool_data, answer, _author(last))
         except Exception as exc:                              # FAIL-OPEN
             stats["error"] += 1
             log.warning(f"⚖️  evaluator lỗi khi chấm câu trả lời ({type(exc).__name__}) — trả lời bình thường")
             return response
         emit({"type": "evaluator", "kind": "critique", "verdict": c.faithful})
         log.info(f"⚖️  critique: faithful={c.faithful}" + (f" · {len(c.unsupported_claims)} claim vô căn cứ" if c.unsupported_claims else ""))
-        if c.faithful != "no":
+        if c.faithful != "no" or not c.unsupported_claims:     # "no" mà không chỉ ra claim nào: không có gì để sửa
             return response
         stats["regenerate"] += 1
         nudge = ("Bản nháp vừa rồi có thông tin KHÔNG có trong dữ liệu tool: " + "; ".join(c.unsupported_claims[:5])
                  + f". {c.feedback} Viết lại câu trả lời, chỉ dùng dữ liệu tool đã trả về trong lượt này; thiếu thì nói là chưa có thông tin.")
-        second = handler(request.override(messages=[*request.messages, SystemMessage(nudge)]))
+        with stage("regenerate"):
+            second = handler(request.override(messages=[*request.messages, SystemMessage(nudge)]))
         last2 = second.result[-1] if second.result else None
         if last2 is None or getattr(last2, "tool_calls", None):
             return second                                     # model chọn gọi thêm tool để có căn cứ -> để vòng lặp chạy tiếp
         try:
-            c2 = ev.critique(question, tool_data, _text(last2))
+            with stage("critique"):
+                c2 = ev.critique(question, tool_data, _draft(last2), _author(last2))
             better = c2.faithful != "no" or len(c2.unsupported_claims) <= len(c.unsupported_claims)
             if c2.faithful == "no":
                 log.info("⚖️  vẫn chưa trung thực sau 1 lần sinh lại — giữ bản ít claim vô căn cứ hơn (needs_review)")
