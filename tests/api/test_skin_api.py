@@ -310,7 +310,7 @@ def test_a_dark_photo_is_still_analysed_with_an_honest_note(client):
     d = client.post(f"{API}/skin/analyses", json=_body(image=_image(brightness=30)), headers=h).json()
     assert d["measures"]["photo_issues"]["front"] == ["too_dark"]
     final = client.post(f"{API}/skin/analyses/{d['analysis_id']}/answers", headers=h, json=OILY_ANSWERS).json()
-    assert final["result"]["capture"]["notes"][0] == "Ảnh hơi tối nên AI có thể bỏ sót một số dấu hiệu."
+    assert final["result"]["capture"]["notes"][0] == "Ảnh hơi tối nên mô hình có thể bỏ sót một số dấu hiệu."
     assert client.delete(f"{API}/skin/analyses/{d['analysis_id']}", headers=h).status_code == 204
 
 

@@ -176,11 +176,11 @@ def test_a_photo_with_little_detail_never_claims_there_is_no_acne():
     answers = {"oil": "none", "tight": "normal", "sensitive": "rarely"}
     low = finalize(_zones(), answers, {"chin": 1}, quality={"sharpness": 47.0}, photos=["front"])
     assert low["capture"]["detail"] == "low" and low["capture"]["views"] == 1 and low["capture"]["notes"] == [
-        "Ảnh hơi ít chi tiết nên AI có thể bỏ sót nốt mụn nhỏ.",
+        "Ảnh hơi ít chi tiết nên mô hình có thể bỏ sót nốt mụn nhỏ.",
         "Có đủ 3 ảnh (nhìn thẳng, nghiêng trái, nghiêng phải) thì kết quả sẽ đầy đủ và chính xác hơn."]
     assert "chưa thể khẳng định" in low["summary"] and "không thấy dấu hiệu mụn rõ" not in low["summary"]
     good = finalize(_zones(), answers, {"chin": 1}, quality={"sharpness": 95.0}, photos=["front", "left", "right"])
     assert good["capture"] == {"views": 3, "photos": ["front", "left", "right"], "detail": "ok", "sharpness": 95.0, "notes": []}
-    assert "AI không thấy dấu hiệu mụn rõ trên ảnh." in good["summary"]
+    assert "Mô hình không thấy dấu hiệu mụn rõ trên ảnh." in good["summary"]
     many = finalize(_zones(), answers, {"chin": 20}, quality={"sharpness": 40.0}, photos=["front", "left", "right"])
     assert "số nốt thật có thể nhiều hơn" in many["summary"]

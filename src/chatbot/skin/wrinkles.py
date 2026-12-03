@@ -11,6 +11,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
+from scipy import ndimage as ndi
 
 ALIGN = 1024
 MODEL_FILE = "wrinkle_luxberry_unet_r34_1024.onnx"
@@ -116,7 +117,8 @@ def get_segmenter() -> WrinkleSegmenter:
 
 
 def measure(img: Image.Image, xy: np.ndarray) -> dict | None:
-    """Mật độ nếp nhăn (đã quy đổi về thang mặt nạ vẽ tay) của các vùng được hiển thị, trên ảnh CHÍNH DIỆN.
+    """Mật độ nếp nhăn (đã quy đổi về thang mặt nạ vẽ tay) của các vùng được hiển thị, trên ảnh CHÍNH DIỆN, kèm `lines`: từng
+    nếp mô hình tô, toạ độ chuẩn hoá theo ảnh để trang kết quả vẽ.
     None khi chưa có vùng nào được đưa vào sản phẩm hoặc thiếu tệp model — nếp nhăn là số đo bổ sung, không chặn kết quả."""
     if not SHOWN_ZONES:
         return None
@@ -124,9 +126,51 @@ def measure(img: Image.Image, xy: np.ndarray) -> dict | None:
         segmenter = get_segmenter()
     except FileNotFoundError:
         return None
-    aligned, points = align(img, *anchors_from_mesh(xy, *img.size))
-    raw = densities(segmenter.predict(aligned) > THRESHOLD, points)
-    return {"density": {z: round(raw[z] * SCALE[z], 5) for z in SHOWN_ZONES}}
+    anchors = anchors_from_mesh(xy, *img.size)
+    aligned, points = align(img, *anchors)
+    mask = segmenter.predict(aligned) > THRESHOLD
+    raw = densities(mask, points)
+    return {"density": {z: round(raw[z] * SCALE[z], 5) for z in SHOWN_ZONES},
+            "lines": wrinkle_lines(mask, points, ffhq_quad(*anchors), img.size)}
+
+
+MAX_LINES = 80                    # số nếp vẽ tối đa trên ảnh (dài nhất trước)
+MIN_LINE = 14                     # nếp ngắn hơn (pixel ảnh đã căn 1024) không vẽ: thường là lông, nốt ruồi, nhiễu
+
+
+def wrinkle_lines(mask: np.ndarray, points: np.ndarray, quad: np.ndarray, size: tuple[int, int]) -> list[list[list[float]]]:
+    """Từng nếp nhăn mô hình tô (đúng mặt nạ dùng để tính mật độ, chỉ trong ba vùng đo) thành một đường gấp khúc theo trục dọc
+    của nếp, đưa về toạ độ chuẩn hoá của ảnh gốc qua khung FFHQ `quad`. Để trang kết quả vẽ lên ảnh, không dùng để tính."""
+    side = mask.shape[0]
+    inside = np.zeros_like(mask, dtype=bool)
+    for zone in zone_masks(points, side).values():
+        inside |= zone
+    labels, count = ndi.label(mask & inside, structure=np.ones((3, 3)))
+    if not count:
+        return []
+    origin, ex, ey = quad[0], quad[3] - quad[0], quad[1] - quad[0]
+    width, height = size
+    found = []
+    for index, box in enumerate(ndi.find_objects(labels), start=1):
+        ys, xs = np.nonzero(labels[box] == index)
+        if len(xs) < 8:
+            continue
+        pts = np.stack([xs + box[1].start, ys + box[0].start], axis=1).astype(np.float64)
+        center = pts.mean(axis=0)
+        axis = np.linalg.svd(pts - center, full_matrices=False)[2][0]
+        t = (pts - center) @ axis
+        length = float(t.max() - t.min())
+        if length < MIN_LINE:
+            continue
+        edges = np.linspace(t.min(), t.max(), int(np.clip(length // 12, 2, 12)) + 1)
+        line = [pts[(t >= a) & (t <= b)].mean(axis=0) for a, b in zip(edges[:-1], edges[1:], strict=True) if ((t >= a) & (t <= b)).any()]
+        found.append((length, line))
+    found.sort(key=lambda item: -item[0])
+    out = []
+    for _, line in found[:MAX_LINES]:
+        original = [origin + (x / side) * ex + (y / side) * ey for x, y in line]
+        out.append([[round(float(px / width), 4), round(float(py / height), 4)] for px, py in original])
+    return out
 
 
 def wrinkle_levels(density: dict[str, float]) -> dict[str, str]:

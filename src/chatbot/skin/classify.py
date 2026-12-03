@@ -182,9 +182,9 @@ def capture_info(quality: dict | None, photos: list[str], measures: dict | None 
         parts = [(f"Ảnh {photos.index(name) + 1} " if len(photos) > 1 else "Ảnh ")
                  + ", ".join(ISSUE_LABELS.get(code, code) for code in codes)
                  for name, codes in issues.items() if name in photos]
-        notes.append("; ".join(parts) + " nên AI có thể bỏ sót một số dấu hiệu.")
+        notes.append("; ".join(parts) + " nên mô hình có thể bỏ sót một số dấu hiệu.")
     elif detail == "low":
-        notes.append("Ảnh hơi ít chi tiết nên AI có thể bỏ sót nốt mụn nhỏ.")
+        notes.append("Ảnh hơi ít chi tiết nên mô hình có thể bỏ sót nốt mụn nhỏ.")
     if not has_front:
         notes.append("Chưa có ảnh nhìn thẳng nên vùng da đỏ, nếp nhăn và độ bóng dầu chưa đo từ ảnh; loại da dựa trên câu trả lời "
                      "của bạn.")
@@ -223,12 +223,12 @@ def finalize(zones: dict, answers: dict[str, str], acne_by_region: dict[str, int
     concerns = []
     if level != LEVELS[0]:
         acne = {"id": "acne", "label": "Mụn trứng cá", "level": level, "regions": acne_overview(acne_by_region, measures)["regions"],
-                "basis": "ảnh (AI tìm được khoảng hai phần ba số nốt)"}
+                "basis": "ảnh (mô hình tìm được khoảng hai phần ba số nốt)"}
         if _closeup_max(measures):
             acne["where"] = ["ảnh chụp cận"]
         if groups:
             acne["lesions"] = {k: groups[k] for k in ("non_inflammatory", "inflammatory", "nodular")}
-            acne["basis"] = "ảnh, thang QĐ 75/QĐ-BYT (mức ước tính: AI có thể bỏ sót hoặc nhận nhầm tổn thương)"
+            acne["basis"] = "ảnh, thang QĐ 75/QĐ-BYT (mức ước tính: mô hình có thể bỏ sót hoặc nhận nhầm tổn thương)"
         concerns.append(acne)
     if groups and groups["scars"]:
         concerns.append({"id": "scar", "label": "Sẹo mụn", "level": f"{groups['scars']} vết",
@@ -249,7 +249,7 @@ def finalize(zones: dict, answers: dict[str, str], acne_by_region: dict[str, int
     if len(lines) >= 2:
         concerns.append({"id": "wrinkle", "label": "Nếp nhăn", "level": "nhiều" if len(lines) >= 3 else "vừa",
                          "where": [ZONE_LABELS[z].lower() for z in lines],
-                         "basis": "ảnh (AI khoanh nếp nhăn, so với 800 khuôn mặt mẫu; nếp do cười hay nhíu mày cũng được tính)"})
+                         "basis": "ảnh (mô hình tô nếp nhăn, so với 800 khuôn mặt mẫu; nếp do cười hay nhíu mày cũng được tính)"})
     red = redness_levels((measures or {}).get("redness") or {})
     red_parts = {name: lv for name, lv in red.items() if lv != "không thấy rõ"}
     if red_parts:
@@ -282,19 +282,19 @@ def summary_text(result: dict, acne_by_region: dict[str, int]) -> str:
         if g:
             parts.append(f"Mụn trứng cá ở mức {result['acne_level']} theo thang của Bộ Y tế (QĐ 75/QĐ-BYT){place}: "
                          f"{g['non_inflammatory']} nhân mụn (đầu đen, đầu trắng), {g['inflammatory']} tổn thương viêm (sẩn, "
-                         f"mụn mủ), {g['nodular']} nang / cục. AI có thể bỏ sót hoặc nhận nhầm tổn thương nên đây là mức ước tính.")
+                         f"mụn mủ), {g['nodular']} nang / cục. Mô hình có thể bỏ sót hoặc nhận nhầm tổn thương nên đây là mức ước tính.")
         else:
-            parts.append(f"AI nhận thấy dấu hiệu mụn{place}. Mô hình chưa tách được loại mụn nên mức độ chỉ để tham khảo.")
+            parts.append(f"Mô hình nhận thấy dấu hiệu mụn{place}. Mô hình chưa tách được loại mụn nên mức độ chỉ để tham khảo.")
         if result.get("capture", {}).get("detail") == "low":
             parts.append("Ảnh hơi ít chi tiết nên số nốt thật có thể nhiều hơn.")
     elif result.get("capture", {}).get("detail") == "low":
-        parts.append("AI chưa thấy dấu hiệu mụn rõ, nhưng ảnh hơi ít chi tiết nên chưa thể khẳng định là không có mụn. "
+        parts.append("Mô hình chưa thấy dấu hiệu mụn rõ, nhưng ảnh hơi ít chi tiết nên chưa thể khẳng định là không có mụn. "
                      "Bạn chụp lại gần hơn, đủ sáng, bỏ kính để kiểm tra kỹ hơn.")
     else:
-        parts.append("AI không thấy dấu hiệu mụn rõ trên ảnh.")
+        parts.append("Mô hình không thấy dấu hiệu mụn rõ trên ảnh.")
     wrinkle_concern = next((c for c in result["concerns"] if c["id"] == "wrinkle"), None)
     if wrinkle_concern:
-        parts.append(f"AI thấy nhiều nếp nhăn ở vùng {', '.join(wrinkle_concern['where'])} so với mặt bằng chung "
+        parts.append(f"Mô hình thấy nhiều nếp nhăn ở vùng {', '.join(wrinkle_concern['where'])} so với mặt bằng chung "
                      "(nếp do cười hay nhíu mày cũng được tính).")
     red_concern = next((c for c in result["concerns"] if c["id"] == "redness"), None)
     if red_concern:

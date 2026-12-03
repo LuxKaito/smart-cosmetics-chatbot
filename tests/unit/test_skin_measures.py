@@ -142,3 +142,22 @@ def test_wrinkles_become_a_concern_only_when_two_zones_are_in_the_top_group():
     three = finalize(ZONES_T, ANSWERS, {}, density(forehead="nhiều", eyes="nhiều", mouth="nhiều"))
     assert next(c for c in three["concerns"] if c["id"] == "wrinkle")["level"] == "nhiều"
     assert "Retinol" in TARGETS["wrinkle"]["actives"] and TARGETS["wrinkle"]["benefits"] == ["Chống lão hoá"]
+
+
+def test_wrinkle_lines_follow_each_wrinkle_inside_the_zones_and_map_back_to_the_photo():
+    from chatbot.skin.wrinkles import wrinkle_lines
+
+    mask = np.zeros((1024, 1024), dtype=bool)
+    mask[240:244, 400:600] = True                              # nếp ngang trán: được vẽ
+    mask[1000:1004, 60:160] = True                             # ngoài ba vùng đo: bỏ
+    mask[300:304, 700:708] = True                              # quá ngắn: bỏ
+    identity = np.array([[0, 0], [0, 1024], [1024, 1024], [1024, 0]], dtype=float)
+    lines = wrinkle_lines(mask, FFHQ_POINTS, identity, (1024, 1024))
+    assert len(lines) == 1
+    xs, ys = [p[0] for p in lines[0]], [p[1] for p in lines[0]]
+    assert 0.38 < min(xs) and max(xs) < 0.6 and all(0.23 < y < 0.24 for y in ys)
+
+    # ảnh gốc gấp đôi, khung FFHQ nằm ở góc trên-trái: toạ độ chuẩn hoá theo ảnh gốc
+    lines = wrinkle_lines(mask, FFHQ_POINTS, identity, (2048, 2048))
+    assert all(x < 0.3 and y < 0.12 for x, y in lines[0])
+    assert wrinkle_lines(np.zeros((1024, 1024), dtype=bool), FFHQ_POINTS, identity, (1024, 1024)) == []
