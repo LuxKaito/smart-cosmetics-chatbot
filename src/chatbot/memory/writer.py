@@ -5,6 +5,7 @@ Chạy SAU KHI đã trả lời khách (lượt được tầng 1–2 trả lờ
 Kèm `forget_customer()` — quyền được quên (privacy).
 """
 import logging
+import re
 import uuid
 from datetime import datetime, timezone
 from functools import lru_cache
@@ -17,7 +18,8 @@ from chatbot.knowledge.client import get_embeddings, get_graph
 from chatbot.knowledge.entity_resolution import resolve_entities
 from chatbot.llm.factory import advisor_models, rotation_enabled, structured
 from chatbot.llm.key_pool import is_key_error, is_overload_error
-from chatbot.memory.queries import MEM_ABOUT, MEM_CLOSE_CONFLICT, MEM_EPISODE, MEM_FACT, ensure_memory_schema
+from chatbot.memory.queries import MEM_ABOUT, MEM_CLOSE_CONFLICT, MEM_EPISODE, MEM_FACT, MEM_OPEN, ensure_memory_schema
+from chatbot.seeding.enrich import avoidable_for_query
 
 log = logging.getLogger(__name__)
 
@@ -35,9 +37,10 @@ class MemExtraction(BaseModel):
     facts: list[MemFact] = Field(default_factory=list)
 
 
-MEM_EXTRACT_PROMPT = """Bạn trích xuất GHI NHỚ DÀI HẠN về khách hàng từ một lượt hội thoại tư vấn mỹ phẩm.
+MEM_EXTRACT_PROMPT = """Bạn trích xuất GHI NHỚ DÀI HẠN về khách hàng từ MỘT tin nhắn của khách gửi trợ lý tư vấn mỹ phẩm.
 CHỈ lấy fact bền vững về CHÍNH khách: dị ứng/kích ứng với thành phần (kind=allergy), tình trạng da-tóc hiện tại (skin_state),
 sở thích lâu dài về mùi/kết cấu/thương hiệu/phong cách (preference), mục tiêu chăm sóc (goal), phản hồi về sản phẩm ĐÃ dùng (feedback).
+Fact phải là điều khách TỰ NÓI về mình trong tin nhắn. Tin nhắn chỉ là câu hỏi / yêu cầu (kể cả hỏi lại trợ lý còn nhớ gì) -> facts rỗng.
 KHÔNG lấy: câu hỏi về sản phẩm, ngân sách nêu một lần cho một câu hỏi, thông tin suy ra được từ đơn hàng, chuyện phiếm.
 Khách phủ định / cập nhật trạng thái cũ ("da mình ổn rồi", "giờ mình hết thích mùi ngọt") -> vẫn tạo fact MỚI mô tả trạng thái
 hiện tại với CÙNG topic của trạng thái cũ. Không có gì đáng nhớ -> trả facts rỗng."""
@@ -70,9 +73,12 @@ def _extract(messages: list):
 
 def _ground_abouts(names: list[str]) -> list[str]:
     """Khớp CHÍNH XÁC (không phân biệt hoa thường) trước, fuzzy sau — DB có cả node gõ sai chính tả
-    ('Niacianamide') nên fuzzy top-1 có thể trượt sang node lỗi."""
+    ('Niacianamide') nên fuzzy top-1 có thể trượt sang node lỗi. Nhóm thành phần hay tránh ("cồn", "hương liệu"...) không gắn
+    vào node nào: fuzzy trượt sang "Không chứa cồn", và cả nhóm được lọc theo bảng thành phần (`skin/allergies.py`)."""
     ids = []
     for name in names[:4]:
+        if avoidable_for_query(name):
+            continue
         exact = get_graph().query(
             "MATCH (t) WHERE toLower(t.id) = toLower($n) AND (t:Ingredient OR t:SkinType OR t:Category "
             "OR t:Brand OR t:Benefit OR t:Product) RETURN t.id AS id LIMIT 1", params={"n": name.strip()})
@@ -85,14 +91,24 @@ def _ground_abouts(names: list[str]) -> list[str]:
     return ids
 
 
-def write_memory(customer_id: str, user_text: str, assistant_text: str = "") -> int:
-    """Trích + ghi fact của MỘT lượt hội thoại. Trả về số fact đã ghi (0 nếu không có gì đáng nhớ)."""
+def _same(text: str) -> str:
+    return re.sub(r"\s+", " ", text.strip().lower()).rstrip(" .!?…")
+
+
+def _topic(f: MemFact) -> str:
+    """Dị ứng một nhóm thành phần ("cồn", "hương liệu") lấy tên nhóm làm topic: model đặt topic mỗi lần một kiểu ('con',
+    'alcohol_allergy') nên hai câu cùng ý không đóng được nhau."""
+    tag = avoidable_for_query(f.text) if f.kind == "allergy" else None
+    return (tag or f.topic).strip().lower()
+
+
+def write_memory(customer_id: str, user_text: str) -> int:
+    """Trích + ghi fact từ MỘT tin nhắn của khách. Chỉ đưa lời khách cho model: câu trả lời của trợ lý (mô tả sản phẩm, loại da
+    theo phân tích) không phải điều khách tự kể. Trả về số fact mới đã ghi (0 nếu không có gì đáng nhớ hoặc chỉ nhắc lại)."""
     if not customer_id or len((user_text or "").strip()) < 8:
         return 0
     try:
-        out = _extract(
-            [("system", MEM_EXTRACT_PROMPT),
-             ("human", f"KHÁCH NÓI: {user_text}\n\nTRỢ LÝ ĐÁP (tham khảo ngữ cảnh): {assistant_text[:400]}")])
+        out = _extract([("system", MEM_EXTRACT_PROMPT), ("human", f"KHÁCH NÓI: {user_text}")])
     except Exception as exc:
         t = f"{type(exc).__name__}: {exc}".lower()
         if "429" in t or "quota" in t or "resource_exhausted" in t:
@@ -104,20 +120,28 @@ def write_memory(customer_id: str, user_text: str, assistant_text: str = "") -> 
         return 0
     ensure_memory_schema()
     graph, embeddings = get_graph(), get_embeddings()
+    known = {(r["kind"], _same(r["text"])) for r in graph.query(MEM_OPEN, params={"cid": customer_id, "limit": 200})}
+    fresh = []
+    for f in facts:                                 # nhắc lại nguyên văn điều đã nhớ: không ghi thêm bản trùng
+        if (f.kind, _same(f.text)) not in known:
+            known.add((f.kind, _same(f.text)))
+            fresh.append(f)
+    if not fresh:
+        return 0
     now = datetime.now(timezone.utc).isoformat()
     eid = f"EP-{uuid.uuid4().hex[:12]}"
     graph.query(MEM_EPISODE, params={"customer_id": customer_id, "eid": eid, "at": now, "user_text": user_text})
-    for f in facts:
+    for f in fresh:
         graph.query(MEM_CLOSE_CONFLICT, params={"customer_id": customer_id, "eid": eid, "kind": f.kind,
-                                                "topic": f.topic.strip().lower(), "text": f.text, "at": now})
+                                                "topic": _topic(f), "text": f.text, "at": now})
         fid = f"UF-{uuid.uuid4().hex[:12]}"
         emb = [float(x) for x in embeddings.embed_query(f.text)]
-        graph.query(MEM_FACT, params={"eid": eid, "fid": fid, "kind": f.kind, "topic": f.topic.strip().lower(),
+        graph.query(MEM_FACT, params={"eid": eid, "fid": fid, "kind": f.kind, "topic": _topic(f),
                                       "text": f.text, "confidence": float(f.confidence), "at": now, "embedding": emb})
         abouts = _ground_abouts(f.about)
         if abouts:
             graph.query(MEM_ABOUT, params={"fid": fid, "abouts": abouts})
-    return len(facts)
+    return len(fresh)
 
 
 def forget_customer(customer_id: str) -> int:

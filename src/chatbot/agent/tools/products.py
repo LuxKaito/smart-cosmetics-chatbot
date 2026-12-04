@@ -111,7 +111,7 @@ def search_products_semantic(query: str, runtime: ToolRuntime[CustomerContext], 
     docs = docs or usable(get_vector_store().similarity_search_with_score(query, k=pool))
     scar = SCAR_NOTE + "\n" if SCAR_QUERY.search(f"{query} {user_text}") else ""
     extras = fetch_extras(get_graph(), [d.metadata.get("product") for d, _ in docs])
-    blocks = [f"[score={s:.3f}]\n{_with_benefit_line(d.page_content, extras.get(d.metadata.get('product')), user_text or query)[:900]}"
+    blocks = [f"[score={s:.3f}]\n{_with_benefit_line(_related_line(d.page_content, allergy), extras.get(d.metadata.get('product')), user_text or query)[:900]}"
               for d, s in docs]
     return (f"(truy vấn: {query})\n" + narrow + scar + _allergy_note(allergy) + "\n"
             + ("\n\n---\n\n".join(blocks) or "Không tìm thấy."))
@@ -119,6 +119,12 @@ def search_products_semantic(query: str, runtime: ToolRuntime[CustomerContext], 
 
 HIGHLIGHT_LINE = re.compile(r"\nĐiểm nổi bật:[^\n]*")
 PRICE_LINE = re.compile(r"\nGiá bán: \d+đ")
+RELATED_LINE = re.compile(r"\nSản phẩm liên quan \(dùng chung thành phần\):[^\n]*")
+
+
+def _related_line(text: str, allergy) -> str:
+    """Dòng "sản phẩm liên quan" của graph expansion chưa qua bộ lọc dị ứng: khách có dị ứng thì bỏ cả dòng."""
+    return RELATED_LINE.sub("", text) if allergy else text
 
 
 def _with_benefit_line(text: str, extra: dict | None, wanted: str) -> str:

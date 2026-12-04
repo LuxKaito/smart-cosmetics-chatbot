@@ -26,7 +26,7 @@ class Allergies:
     flags: list[str] = field(default_factory=list)             # nhóm thành phần (Cồn, Hương liệu...) nêu trong các câu `unfiltered`
 
     def __bool__(self) -> bool:
-        return bool(self.ingredients or self.product_ids or self.unfiltered)
+        return bool(self.ingredients or self.product_ids or self.unfiltered or self.flags)
 
 
 def load(graph, customer_id: str | None) -> Allergies:
@@ -37,9 +37,14 @@ def load(graph, customer_id: str | None) -> Allergies:
     for row in graph.query(ALLERGY_TARGETS, params={"customer_id": customer_id}):
         if not row["ingredients"] and not row["products"]:
             unfiltered.append(row["text"])
-            if (tag := avoidable_for_query(row["text"])) and tag not in flags:      # "dị ứng cồn": lọc được theo cột `contains`
+        if (tag := avoidable_for_query(row["text"])) and tag not in flags:          # "dị ứng cồn": lọc được theo cột `contains`
+            flags.append(tag)
+        for i in row["ingredients"]:
+            tag = avoidable_for_query(i)            # nút "Không chứa cồn" mà ghi nhớ cũ nối nhầm: lọc theo nhóm, không theo nút
+            if tag and tag not in flags:
                 flags.append(tag)
-        ingredients += [i for i in row["ingredients"] if i not in ingredients]
+            elif not tag and i not in ingredients:
+                ingredients.append(i)
         for p in row["products"]:
             if p["product_id"] and p["product_id"] not in product_ids:
                 product_ids.append(p["product_id"])

@@ -75,3 +75,48 @@ def test_a_remembered_alcohol_allergy_filters_by_the_full_ingredient_list(monkey
         assert shown and all(contains[n] is not None and "Cồn" not in contains[n] for n in shown)
     finally:
         forget_customer(CUSTOMER)
+
+
+def test_an_alcohol_allergy_tagged_with_the_word_alcohol_is_not_linked_to_an_alcohol_free_ingredient(monkeypatch):
+    from chatbot.skin import allergies
+
+    forget_customer(CUSTOMER)
+    try:
+        monkeypatch.setattr(writer, "_extract", lambda messages: MemExtraction(facts=[MemFact(
+            kind="allergy", topic="cồn", text="Khách bị dị ứng với cồn.", confidence=0.95, about=["cồn", "Niacinamide"])]))
+        assert write_memory(CUSTOMER, "Mình bị dị ứng với cồn và niacinamide nhé") == 1
+        found = allergies.load(get_graph(), CUSTOMER)
+        assert found.ingredients == ["Niacinamide"]       # không trượt sang "Không chứa cồn"
+        assert found.flags == ["Cồn"]                     # cồn lọc theo bảng thành phần đầy đủ
+    finally:
+        forget_customer(CUSTOMER)
+
+
+def _allergy(text, topic):
+    return MemFact(kind="allergy", topic=topic, text=text, confidence=0.95, about=[])
+
+
+def test_the_same_allergy_told_twice_with_different_topic_keys_stays_one_open_fact(monkeypatch):
+    forget_customer(CUSTOMER)
+    try:
+        monkeypatch.setattr(writer, "_extract", lambda messages: MemExtraction(facts=[_allergy("Khách bị dị ứng với cồn", "con")]))
+        write_memory(CUSTOMER, "Mình bị dị ứng với cồn nhé")
+        monkeypatch.setattr(writer, "_extract", lambda messages: MemExtraction(
+            facts=[_allergy("Khách dị ứng với cồn, đọc kỹ bảng thành phần.", "alcohol_allergy")]))
+        write_memory(CUSTOMER, "Nhắc lại là mình dị ứng cồn đó")
+        rows = get_graph().query(OPEN_FACTS, params={"c": CUSTOMER})
+        assert [r["text"] for r in rows] == ["Khách dị ứng với cồn, đọc kỹ bảng thành phần."]
+    finally:
+        forget_customer(CUSTOMER)
+
+
+def test_a_fact_repeated_word_for_word_is_not_stored_again(monkeypatch):
+    forget_customer(CUSTOMER)
+    try:
+        monkeypatch.setattr(writer, "_extract", lambda messages: MemExtraction(facts=[_fact("Khách có làn da dầu.", "loại da")]))
+        assert write_memory(CUSTOMER, "Da mình dầu lắm") == 1
+        assert write_memory(CUSTOMER, "Như mình nói, da mình dầu") == 0
+        rows = get_graph().query(OPEN_FACTS, params={"c": CUSTOMER})
+        assert [r["text"] for r in rows] == ["Khách có làn da dầu."]
+    finally:
+        forget_customer(CUSTOMER)

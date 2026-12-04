@@ -52,9 +52,9 @@ def _memory_pool() -> ThreadPoolExecutor:
     return pool
 
 
-def _remember(write_memory, customer_id: str, question: str, answer: str) -> None:
+def _remember(write_memory, customer_id: str, question: str) -> None:
     try:
-        n_new = write_memory(customer_id, question, answer)
+        n_new = write_memory(customer_id, question)
         if n_new:
             log.info(f"🧠 memory-writer: +{n_new} fact ({customer_id})")
     except Exception as exc:                             # ghi nhớ hỏng không được làm hỏng hội thoại
@@ -166,7 +166,7 @@ class ChatService:
     chờ khách. Mỗi thread chỉ chạy một lượt tại một thời điểm (chat/locks.py); lượt tới chồng nhận lỗi THREAD_BUSY.
     """
 
-    def __init__(self, agent, *, write_memory: Callable[[str, str, str], int] | None = None, config_tag: str = "full",
+    def __init__(self, agent, *, write_memory: Callable[[str, str], int] | None = None, config_tag: str = "full",
                  locks: ThreadLocks | None = None, cards: Callable[[list[str]], dict[str, dict]] | None = None,
                  threads=None):
         self.agent = agent
@@ -216,7 +216,7 @@ class ChatService:
             if remember and customer_id and self._write_memory is not None and not pending:
                 # lượt do tầng 1/2 trả lời soạn sẵn (không có lượt model nào) -> không có gì đáng nhớ
                 if any(m.type == "ai" and getattr(m, "usage_metadata", None) for m in turn):
-                    _memory_pool().submit(_remember, self._write_memory, customer_id, message, answer)
+                    _memory_pool().submit(_remember, self._write_memory, customer_id, message)
         return TurnResult(thread_id=thread_id, answer=answer, interrupted=bool(interrupts), actions=actions,
                           tool_calls=tool_calls, messages=turn)
 
@@ -380,7 +380,7 @@ class ChatService:
                     q.put(ChatEvent("products", {"items": items}))
             if (remember and customer_id and self._write_memory is not None and not pending
                     and any(m.type == "ai" and getattr(m, "usage_metadata", None) for m in made)):
-                _memory_pool().submit(_remember, self._write_memory, customer_id, message, answer)
+                _memory_pool().submit(_remember, self._write_memory, customer_id, message)
         by_model = usage_by_model(usage_cb.usage_metadata)
         root = runs_cb.traced_runs[0].id if get_settings().langsmith_tracing and runs_cb.traced_runs else None
         return ChatEvent("final", {"thread_id": thread_id, "answer": answer, "interrupted": bool(interrupts), "usage": by_model,
