@@ -137,7 +137,9 @@ def make_critique_answer(ev: Evaluator):
             stats["error"] += 1
             log.warning(f"⚖️  evaluator lỗi khi chấm câu trả lời ({type(exc).__name__}) — trả lời bình thường")
             return response
-        emit({"type": "evaluator", "kind": "critique", "verdict": c.faithful})
+        # "no" mà không chỉ ra claim nào thì câu trả lời được giữ nguyên: báo "unclear" thay vì "chưa đạt" trong Luồng xử lý
+        verdict = "unclear" if c.faithful == "no" and not c.unsupported_claims else c.faithful
+        emit({"type": "evaluator", "kind": "critique", "verdict": verdict})
         log.info(f"⚖️  critique: faithful={c.faithful}" + (f" · {len(c.unsupported_claims)} claim vô căn cứ" if c.unsupported_claims else ""))
         if c.faithful != "no" or not c.unsupported_claims:     # "no" mà không chỉ ra claim nào: không có gì để sửa
             return response

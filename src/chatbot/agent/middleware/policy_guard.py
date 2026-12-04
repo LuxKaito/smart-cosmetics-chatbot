@@ -176,7 +176,7 @@ DATA_TOPICS = {"giao hàng": "giao_hang", "khuyến mãi / voucher": "khuyen_mai
 # "chưa có thông tin / dữ liệu", "hệ thống chưa có", "mình chưa nắm"... trên câu đã chuẩn hoá bằng _norm
 NO_DATA_CLAIM = re.compile(r"(chua|khong) (co |duoc )?(thong tin|du lieu|cap nhat)|he thong (hien )?(chua|khong) co|"
                            r"(chua|khong) nam (duoc |ro )?|chua ro")
-SENTENCE = re.compile(r"[^.!?\n]+[.!?]*[ \t]*")
+SENTENCE = re.compile(r"[^.!?\n]+[.!?]*\s*")      # mỗi câu mang theo khoảng trắng / xuống dòng sau nó: ghép lại không mất dòng
 FACT_NUMBER = re.compile(r"\d{2,}")          # con số của dữ liệu chủ đề: 30000, 500000, 19006750, 7 ngay -> "7" quá ngắn, xem _facts
 
 

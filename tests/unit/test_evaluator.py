@@ -115,6 +115,19 @@ def test_a_no_verdict_that_names_no_unsupported_claim_keeps_the_answer():
     assert msgs[-1].content == "Gợi ý **Kem Dưỡng B** giá 250.000đ" and calls == [1]
 
 
+def test_the_trace_shows_unclear_not_failed_when_the_judge_names_no_unsupported_claim(monkeypatch):
+    from chatbot.agent.middleware import evaluator as mw
+
+    events = []
+    monkeypatch.setattr(mw, "emit", events.append)
+
+    def judge(schema, messages):
+        return AnswerCritique(reasoning="có vẻ chưa ổn", faithful="no", unsupported_claims=[])
+
+    _run(judge, ["Gợi ý **Kem Dưỡng B** giá 250.000đ"], [make_critique_answer])
+    assert [e["verdict"] for e in events if e.get("kind") == "critique"] == ["unclear"]
+
+
 def test_answers_without_product_claims_are_not_sent_to_the_judge():
     calls = []
     msgs = _run(lambda schema, m: calls.append(1) or AnswerCritique(reasoning="", faithful="yes"),

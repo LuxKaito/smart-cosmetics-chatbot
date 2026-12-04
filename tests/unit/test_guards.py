@@ -685,6 +685,22 @@ def test_a_false_no_data_claim_about_a_topic_with_shop_data_is_replaced_by_the_d
         assert gone not in out                                                              # câu "chưa có thông tin" sai bị bỏ
 
 
+def test_the_canned_return_policy_reply_keeps_its_lines_through_the_after_agent_check():
+    reply = _policy("Shop có cho đổi trả hàng không?")
+    assert reply.count("\n") >= 3, reply
+    assert _appended("Shop có cho đổi trả hàng không?", reply) is None          # after_agent không đụng tới câu soạn sẵn
+
+
+def test_dropping_a_false_no_data_sentence_keeps_the_line_breaks_of_the_product_list():
+    answer = ("Mình gửi bạn vài lựa chọn nhé:\n\n**Kem Chống Nắng A**\n- Giá: 289.000đ (50ml)\n- Đánh giá: 5/5\n\n"
+              "**Kem Chống Nắng B**\n- Giá: 88.000đ (70g)\n\nVề phí ship, hiện mình chưa có thông tin chi tiết. \n\n"
+              "Bạn quan tâm sản phẩm nào?")
+    out = _appended("Gợi ý kem chống nắng dưới 300k, với lại phí ship bao nhiêu ạ", answer)
+    assert out and "chưa có thông tin chi tiết" not in out
+    assert out.startswith("Mình gửi bạn vài lựa chọn nhé:\n\n**Kem Chống Nắng A**\n- Giá: 289.000đ (50ml)\n- Đánh giá: 5/5\n\n"
+                          "**Kem Chống Nắng B**\n- Giá: 88.000đ (70g)\n\nBạn quan tâm sản phẩm nào?"), out
+
+
 @pytest.mark.parametrize("text", ["hang giao toi bi vo, gio lam sao", "Đơn hàng giao tới bị móp méo, chai bị nứt", "shop giao sai hàng rồi",
                                   "nhận hàng bị thiếu món", "son mua về bị gãy, giờ sao shop"])
 def test_damaged_or_wrong_delivery_is_answered_from_the_return_policy_with_the_hotline(text):
