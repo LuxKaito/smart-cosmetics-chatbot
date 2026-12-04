@@ -74,7 +74,8 @@ def test_personal_recommendation_reads_the_logged_in_customers_graph():
     assert payload["goi_y"][0]["product"] in result.answer and len(model.seen) == 2          # không lượt sinh lại nào
     system = model.seen[0]["system"]
     assert "LuxBerry Beauty" in system and f"(mã {CUSTOMER}), ĐÃ có lịch sử mua" in system
-    assert len(model.seen[0]["tools"]) == 12
+    from chatbot.agent.tools import CUSTOMER_TOOLS
+    assert sorted(model.seen[0]["tools"]) == sorted(t.name for t in CUSTOMER_TOOLS)
 
 
 def test_favourite_brand_flag_recommends_only_the_customers_top_brand():
@@ -135,7 +136,8 @@ def test_guest_asking_for_products_and_booking_is_answered_by_the_model_with_the
     assert "KHÔNG trả lời phần lịch hẹn" in model.seen[0]["system"]
     # trợ lý trả lời phần sản phẩm; phần đặt lịch là câu soạn sẵn nối vào cuối, đúng một lần
     assert result.answer == f"Về kem chống nắng, mình sẽ chọn loại hợp ngân sách của bạn.\n\n{GUEST_BOOKING_REPLY}"
-    assert [m.type for m in result.messages].count("ai") == 1
+    # grounding_guard có thể chèn một lượt tìm sản phẩm thật; câu trả lời chữ vẫn chỉ có một
+    assert [m for m in result.messages if m.type == "ai" and not m.tool_calls and m.content] == [result.messages[-1]]
 
 
 def test_grounding_guard_forces_a_real_semantic_search_when_the_model_invents_products():
@@ -287,6 +289,8 @@ def test_benefit_nodes_are_only_the_controlled_labels():
 
 
 def test_asking_for_more_tops_up_with_the_same_product_type_when_strict_criteria_run_dry():
+    """Khách xin thêm nhiều lần: không lặp món đã gợi ý; khi món khớp đủ tiêu chí cạn thì bổ sung cùng loại sản phẩm và nói rõ
+    món nào khớp đủ. Lật trang tới khi cạn nên không phụ thuộc kho có bao nhiêu món khớp."""
     from types import SimpleNamespace
 
     from langchain_core.messages import HumanMessage, ToolMessage
@@ -294,18 +298,23 @@ def test_asking_for_more_tops_up_with_the_same_product_type_when_strict_criteria
     from chatbot.agent.tools.products import filter_products
 
     criteria = {"category": "Serum", "benefit": "cấp ẩm", "skin_type": "Da nhạy cảm"}
-    everything = filter_products.func(**criteria, limit=10, runtime=None)
-    shown = [r["product"] for r in json.loads(everything[everything.index("["):])]
-    keep = shown[-1]                                             # còn đúng một món chưa giới thiệu
-    state = {"messages": [HumanMessage("serum cấp ẩm cho da nhạy cảm"),
-                          AIMessage("", tool_calls=[{"name": "filter_products", "args": criteria, "id": "1"}]),
-                          ToolMessage(everything, tool_call_id="1"), AIMessage("Gợi ý cho bạn: " + "; ".join(shown[:-1])),
-                          HumanMessage("5 sản phẩm khác")]}
-    more = filter_products.func(**criteria, limit=5, exclude_shown=True, runtime=SimpleNamespace(state=state))
-    rows = json.loads(more[more.index("["):])
-    names = [r["product"] for r in rows]
-    assert len(rows) == 5 and names[0] == keep and not set(names) & set(shown[:-1])
-    assert all("serum" in r["category"].lower() for r in rows) and "khớp đủ tiêu chí" in more
+    messages, shown = [HumanMessage("serum cấp ẩm cho da nhạy cảm")], []
+    for page in range(20):
+        out = filter_products.func(**criteria, limit=5, exclude_shown=True, runtime=SimpleNamespace(state={"messages": messages}))
+        rows = json.loads(out[out.index("["):])
+        names = [r["product"] for r in rows]
+        assert names and not set(names) & set(shown)
+        assert all("serum" in r["category"].lower() for r in rows)
+        if "khớp đủ tiêu chí" in out:
+            break
+        shown += names
+        messages += [AIMessage("", tool_calls=[{"name": "filter_products", "args": criteria, "id": str(page)}]),
+                     ToolMessage(out, tool_call_id=str(page)), AIMessage("Gợi ý cho bạn: " + "; ".join(names)),
+                     HumanMessage("5 sản phẩm khác")]
+    else:
+        pytest.fail("món khớp đủ tiêu chí không cạn sau 20 trang")
+    strict = int(re.search(r"\((\d+) món đầu khớp đủ tiêu chí", out).group(1))
+    assert len(rows) == 5 and 0 < strict < 5
 
 
 @pytest.mark.parametrize("typed, part_of_the_real_name", [
@@ -470,20 +479,19 @@ def test_the_customers_own_words_still_count_when_the_model_only_passes_the_broa
     assert rows and all(r["category"] == "Kem chống nắng" for r in rows)
 
 
-def test_filtered_products_carry_their_own_skin_types_and_highlights_and_a_usage_note_for_strong_actives():
-    """Toner không cồn cho da nhạy cảm: mỗi hàng có loại da và điểm nổi bật của chính sản phẩm; sản phẩm có BHA / AHA / PHA được nêu
-    trong dòng lưu ý đứng TRƯỚC JSON, và dòng đó không chứa dấu ngoặc làm hỏng việc tìm JSON."""
-    from chatbot.agent.tools._notes import STRONG_ACTIVES
+def test_filtered_products_carry_their_own_skin_types_and_highlights():
+    """Toner không cồn cho da nhạy cảm: mỗi hàng có loại da của chính sản phẩm; `highlights` thô được thay bằng
+    `benefit_highlights` (chỉ các ý khớp nhãn công dụng, có thể không có) đã cắt gọn. Mục "lưu ý khi dùng" do model tự soạn đã
+    bỏ: thông tin dưới tên sản phẩm do code điền từ dữ liệu (product_blocks)."""
+    from chatbot.agent.tools._notes import BENEFIT_WIDTH, MAX_BENEFIT_LINES
     from chatbot.agent.tools.products import filter_products
 
     out = filter_products.func(category="Toner", skin_type="Da nhạy cảm", without=["cồn"], runtime=_asked("Toner không chứa cồn cho da nhạy cảm"))
     rows = json.loads(out[out.index("["):])
-    assert rows and all(r["skin_types"] for r in rows) and sum("highlights" in r for r in rows) >= len(rows) - 1
-    assert all(len(r.get("highlights", [])) <= 2 and all(len(h) <= 161 for h in r.get("highlights", [])) for r in rows)
-    note = out[:out.index("[")]
-    assert "LƯU Ý KHI DÙNG" in note
-    with_actives = [r["product"] for r in rows if set(r["ingredients"]) & set(STRONG_ACTIVES)]
-    assert with_actives and all(name.split("[")[0].strip()[:40] in note for name in with_actives)
+    assert rows and all(r["skin_types"] for r in rows) and not any("highlights" in r for r in rows)
+    picked = [r.get("benefit_highlights", []) for r in rows]
+    assert all(len(p) <= MAX_BENEFIT_LINES and all(len(h) <= BENEFIT_WIDTH + 1 for h in p) for p in picked)
+    assert "LƯU Ý KHI DÙNG" not in out[:out.index("[")]
 
 
 def test_hair_and_body_products_with_acids_get_no_face_care_note():
@@ -494,14 +502,14 @@ def test_hair_and_body_products_with_acids_get_no_face_care_note():
     assert json.loads(out[out.index("["):])
 
 
-def test_semantic_search_adds_the_usage_note_without_breaking_the_result_blocks():
+def test_semantic_search_result_blocks_stay_well_formed():
     from chatbot.agent.middleware.evaluator import split_results
     from chatbot.agent.tools.products import search_products_semantic
 
     out = search_products_semantic.func(query="trị thâm mụn", runtime=_asked("có sp nào trị thâm mụn ko shop"))
     head, items = split_results(out)
     assert len(items) >= 2 and all(item.lstrip().startswith("[score=") for item in items)
-    assert "LƯU Ý KHI DÙNG" in head and "[" not in head
+    assert "LƯU Ý KHI DÙNG" not in head and "[" not in head
 
 
 def test_similar_products_pick_the_reference_the_customer_named_when_several_share_the_name():
