@@ -3,7 +3,7 @@
 - thanh toán: phương thức đang bật — `GET /shop` (nhóm `payment`);
 - khuyến mãi: voucher đang chạy — `GET {SHOP_API_URL}/vouchers` (công khai);
 - đổi trả: bài chính sách (loại POLICY) — `GET {SHOP_API_URL}/content/posts/chinh-sach-doi-tra` (HTML -> chữ thường);
-- liên hệ: hotline, email, giờ mở cửa, địa chỉ — `GET /shop`.
+- liên hệ: hotline, email, giờ mở cửa, địa chỉ — `GET /shop`; kèm dòng nút gọi / email / chỉ đường (`topic_actions`).
 
 Voucher và bài chính sách được giữ trong bộ nhớ như cài đặt cửa hàng (5 phút, lỗi thì dùng bản gần nhất, chưa từng đọc được thì
 không ghi nhớ lỗi). Chưa đọc được thì các hàm `*_text` trả None: người gọi nói "chưa có thông tin" / mời liên hệ CSKH, không bịa.
@@ -176,6 +176,50 @@ def payment_text(settings: ShopSettings | None) -> str | None:
     return f"{settings.shop.name} đang nhận thanh toán: " + "; ".join(names) + "."
 
 
+# ---------- nút hành động ----------
+# Dòng cuối của câu trả lời chỉ gồm liên kết Markdown "[Nhãn](href) [Nhãn](href)": giao diện chat vẽ thành hàng nút
+# (Chỉ đường / Gọi / Email / Đặt lịch) thay cho URL thô dài. Mỗi liên kết một nút, biểu tượng chọn theo kiểu href.
+BOOKING_PATH = "/appointments/new"
+LINK = r"\[([^\]\n]+)\]\(([^)\s]+)\)"
+ACTION_LINE = re.compile(r"(?:\n\n|^)((?:\[[^\]\n]+\]\([^)\s]+\)[ \t]*)+)$")
+
+
+def action_line(links: list[tuple[str, str]]) -> str:
+    """[(nhãn, href)] -> '[nhãn](href) [nhãn](href)'; trùng href thì giữ một."""
+    seen: dict[str, str] = {}
+    for label, href in links:
+        seen.setdefault(href, label)
+    return " ".join(f"[{label}]({href})" for href, label in seen.items())
+
+
+def split_actions(text: str) -> tuple[str, list[tuple[str, str]]]:
+    """Tách dòng nút ở cuối câu trả lời: (phần chữ, [(nhãn, href)])."""
+    m = ACTION_LINE.search(text)
+    if not m:
+        return text, []
+    return text[:m.start()].rstrip(), re.findall(LINK, m.group(1))
+
+
+def call_link(settings: ShopSettings) -> list[tuple[str, str]]:
+    digits = re.sub(r"[^\d+]", "", settings.shop.hotline)
+    return [(f"Gọi {settings.shop.hotline}", f"tel:{digits}")] if digits else []
+
+
+def directions_link(settings: ShopSettings) -> list[tuple[str, str]]:
+    return [("Chỉ đường", settings.shop.directions_url)] if settings.shop.address else []
+
+
+def booking_link(settings: ShopSettings) -> list[tuple[str, str]]:
+    """Nút đặt lịch: dịch vụ soi da đang nhận lịch thì mở sẵn dịch vụ đó; không có dịch vụ nào đang mở thì không có nút."""
+    active = settings.booking.active_services
+    if not active:
+        return []
+    soi_da = next((s for s in active if s.code == "soi_da"), None)
+    if soi_da:
+        return [("Đặt lịch soi da", f"{BOOKING_PATH}?service=soi_da")]
+    return [("Đặt lịch tư vấn", BOOKING_PATH)]
+
+
 def contact_text(settings: ShopSettings | None) -> str | None:
     if settings is None:
         return None
@@ -184,6 +228,19 @@ def contact_text(settings: ShopSettings | None) -> str | None:
              f"giờ mở cửa: {shop.opening_hours}" if shop.opening_hours else "", f"địa chỉ: {shop.address}" if shop.address else ""]
     parts = [p for p in parts if p]
     return f"Liên hệ {shop.name} — " + "; ".join(parts) + "." if parts else None
+
+
+def contact_actions(settings: ShopSettings | None) -> str:
+    """Dòng nút của câu trả lời liên hệ: gọi hotline, gửi email, chỉ đường; '' khi chưa đọc được cài đặt."""
+    if settings is None:
+        return ""
+    mail = [("Gửi email", f"mailto:{settings.shop.email}")] if settings.shop.email else []
+    return action_line(call_link(settings) + mail + directions_link(settings))
+
+
+def topic_actions(topic: str) -> str:
+    """Dòng nút đi kèm câu trả lời của chủ đề (chỉ chủ đề liên hệ có); '' khi không có."""
+    return contact_actions(shop_settings.current()) if topic == "lien_he" else ""
 
 
 def vouchers_text(items: tuple[Voucher, ...] | None, shop: str) -> str | None:

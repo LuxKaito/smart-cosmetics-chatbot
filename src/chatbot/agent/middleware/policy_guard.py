@@ -63,27 +63,33 @@ def order_note() -> str:
 
 
 def _address_reply() -> str:
-    """Địa chỉ từ cài đặt cửa hàng; chưa đọc được cài đặt thì không nêu địa chỉ nào, mời liên hệ CSKH."""
+    """Địa chỉ từ cài đặt cửa hàng, kèm dòng nút Chỉ đường / Gọi / Đặt lịch (giao diện chat vẽ thành nút, không hiện URL thô);
+    chưa đọc được cài đặt thì không nêu địa chỉ nào, mời liên hệ CSKH."""
     settings = shop_settings.current()
     if settings is None or not settings.shop.address:
         return ops_reply()
     shop = settings.shop
-    maps = f" Bản đồ: {shop.maps_url}" if shop.maps_url else ""
-    return (f"{shop.name} ở **{shop.address}**.{maps} Bạn muốn ghé soi da hoặc tư vấn trực tiếp thì đặt lịch trước giúp mình nhé "
-            "(đăng nhập rồi nhắn \"đặt lịch soi da\").")
+    actions = shop_content.action_line(shop_content.directions_link(settings) + shop_content.call_link(settings)
+                                       + shop_content.booking_link(settings))
+    text = f"{shop.name} ở **{shop.address}**. Bạn muốn ghé soi da hoặc tư vấn trực tiếp thì đặt lịch trước giúp mình nhé."
+    return f"{text}\n\n{actions}" if actions else text
 
 
 def _data_reply(topic: str, what: str, tail: bool = True) -> Callable[[], str]:
-    """Câu trả lời dựng từ dữ liệu thật của chủ đề (shop_content.topic_text); chưa đọc được thì nói chưa có thông tin."""
+    """Câu trả lời dựng từ dữ liệu thật của chủ đề (shop_content.topic_text), dòng nút của chủ đề (nếu có) đứng cuối;
+    chưa đọc được thì nói chưa có thông tin."""
     def reply() -> str:
         text = shop_content.topic_text(topic)
         if not text:
             return _with_shop(_NO_DATA.replace("{what}", what))
-        return text + (_TAIL if tail else "")
+        actions = shop_content.topic_actions(topic)
+        return text + (_TAIL if tail else "") + (f"\n\n{actions}" if actions else "")
     return reply
 
 
 DAMAGED = "hàng vỡ / lỗi / giao sai"
+ADDRESS = "địa chỉ cửa hàng"
+CONTACT = "liên hệ / giờ mở cửa"
 _BROKEN = r"(?:bi |da )?(?:vo|be|nut|mop|mop meo|hong|loi|ri|chay ra|gay|mat seal|bung nap)\b"
 DAMAGED_RE = re.compile(r"\b(?:hang|don|san pham|sp|hop|chai|lo|tuyp|binh|goi hang|kien hang)\b(?: \w+){0,3} " + _BROKEN +
                         r"|\bmua (?:ve|duoc)\b(?: \w+){0,3} " + _BROKEN +
@@ -106,7 +112,7 @@ def _damaged_reply(tail: bool = True) -> str:
 # (nhóm, mẫu trên câu đã chuẩn hoá bằng _norm, câu trả lời khi khách CHỈ hỏi chủ đề này, câu nối khi còn hỏi việc khác,
 #  mẫu cho biết câu trả lời của model đã nói điều đó rồi)
 TOPICS = [
-    ("địa chỉ cửa hàng",
+    (ADDRESS,
      re.compile(r"\b(shop|cua hang|store|tiem)\b.{0,25}\b(o dau|dia chi|cho nao|chi nhanh)\b|\b(dia chi|chi nhanh)\b.{0,25}\b(shop|cua hang|store)\b"),
      _address_reply, _address_reply, None),
     ("hỏi độ tin cậy shop",
@@ -141,7 +147,7 @@ TOPICS = [
      re.compile(r"thanh toan|chuyen khoan|\bcod\b|tra tien khi nhan"),
      _data_reply("thanh_toan", "phương thức thanh toán"), _data_reply("thanh_toan", "phương thức thanh toán", tail=False),
      re.compile(r"\bcod\b|chuyen khoan|thanh toan khi nhan")),
-    ("liên hệ / giờ mở cửa",
+    (CONTACT,
      re.compile(r"hotline|so dien thoai (cua )?(shop|cua hang)|sdt (cua )?(shop|cua hang)|gio mo cua|may gio (mo|dong) cua|"
                 r"mo cua (luc )?may gio|lam viec (luc )?may gio"),
      _data_reply("lien_he", "liên hệ"), _data_reply("lien_he", "liên hệ", tail=False),
@@ -172,7 +178,7 @@ def policy_topics(text: str, logged_in: bool) -> list[tuple]:
 
 # Chủ đề có dữ liệu thật trong Cài đặt / nội dung cửa hàng (TOPICS -> chủ đề của shop_content.topic_text)
 DATA_TOPICS = {"giao hàng": "giao_hang", "khuyến mãi / voucher": "khuyen_mai", "đổi trả": "doi_tra", "thanh toán": "thanh_toan",
-               "liên hệ / giờ mở cửa": "lien_he"}
+               CONTACT: "lien_he"}
 # "chưa có thông tin / dữ liệu", "hệ thống chưa có", "mình chưa nắm"... trên câu đã chuẩn hoá bằng _norm
 NO_DATA_CLAIM = re.compile(r"(chua|khong) (co |duoc )?(thong tin|du lieu|cap nhat)|he thong (hien )?(chua|khong) co|"
                            r"(chua|khong) nam (duoc |ro )?|chua ro")
@@ -214,6 +220,19 @@ def hotline_note(digits: str) -> str:
     return f"Hotline của {shop_settings.shop_name()}: **{shop_settings.current().shop.hotline}**."
 
 
+def combine_replies(topics: list[tuple]) -> str:
+    """Ghép câu trả lời soạn sẵn của các chủ đề khách hỏi cùng lúc: câu mời hỏi tiếp chỉ để một lần, các nút gộp thành một dòng ở
+    cuối. Hỏi cả địa chỉ lẫn liên hệ thì bỏ câu địa chỉ (câu liên hệ đã nêu địa chỉ) nhưng giữ nút của nó (Đặt lịch)."""
+    names = {t[0] for t in topics}
+    drop_address = ADDRESS in names and CONTACT in names and bool(shop_content.topic_text("lien_he"))
+    parts = [(name, *shop_content.split_actions(reply())) for name, _, reply, *_ in topics]
+    texts = list(dict.fromkeys(text for name, text, _ in parts if not (drop_address and name == ADDRESS)))
+    if len(texts) > 1:
+        texts = [t.removesuffix(_TAIL) for t in texts[:-1]] + texts[-1:]
+    links = [link for _, _, found in parts for link in found]
+    return "\n\n".join(texts + ([shop_content.action_line(links)] if links else []))
+
+
 def _human_text(state: AgentState) -> str:
     human = next((m for m in reversed(state.get("messages") or []) if m.type == "human"), None)
     return (human.text if hasattr(human, "text") else str(human.content)) if human is not None else ""
@@ -239,10 +258,7 @@ class PolicyGuard(AgentMiddleware):
             topics, asks_product = [t for t in topics if t[0] != "đổi trả"], False
         if topics and short and not asks_product and not ORDER_INTENT.search(text):
             emit({"type": "guard", "tier": 2, "group": topics[0][0]})
-            replies = list(dict.fromkeys(reply() for _, _, reply, *_ in topics))
-            if len(replies) > 1:                     # nhiều chủ đề: câu mời hỏi tiếp chỉ để một lần, ở cuối
-                replies = [r.removesuffix(_TAIL) for r in replies[:-1]] + replies[-1:]
-            return {"messages": [AIMessage("\n\n".join(replies))], "jump_to": "end"}
+            return {"messages": [AIMessage(combine_replies(topics))], "jump_to": "end"}
         return None
 
     def after_agent(self, state: AgentState, runtime: Runtime) -> dict[str, Any] | None:

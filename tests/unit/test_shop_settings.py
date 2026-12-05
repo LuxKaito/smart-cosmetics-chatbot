@@ -208,3 +208,44 @@ def test_every_canned_policy_reply_has_the_shop_name_filled_in(monkeypatch, avai
     name = "LuxBerry Beauty" if available else "cửa hàng"
     assert all("{shop}" not in t for t in texts)
     assert name in policy_guard.ops_reply() and name in policy_guard.order_note()
+
+
+def test_address_reply_ends_with_a_button_line_instead_of_a_raw_map_url():
+    from chatbot.agent.middleware.policy_guard import _address_reply
+    from chatbot.core import shop_content
+
+    text, links = shop_content.split_actions(_address_reply())
+    assert "225 Đường Phạm Văn Chiêu" in text and "http" not in text and "đăng nhập rồi nhắn" not in text
+    labels = [label for label, _ in links]
+    assert labels == ["Chỉ đường", "Gọi 19006750", "Đặt lịch soi da"]
+    assert links[1][1] == "tel:19006750" and links[2][1] == "/appointments/new?service=soi_da"
+
+
+def test_contact_reply_carries_call_email_and_directions_buttons_after_the_follow_up_question():
+    from chatbot.agent.middleware.policy_guard import _TAIL, CONTACT, TOPICS
+
+    reply = next(t for t in TOPICS if t[0] == CONTACT)[2]()
+    text, _, buttons = reply.rpartition("\n\n")
+    assert text.endswith(_TAIL) and buttons.startswith("[Gọi 19006750](tel:19006750) [Gửi email](mailto:")
+    assert "[Chỉ đường](" in buttons
+
+
+def test_asking_address_and_contact_together_says_the_address_once_and_merges_the_buttons():
+    from chatbot.agent.middleware.policy_guard import _TAIL, combine_replies, policy_topics
+    from chatbot.core import shop_content
+
+    answer = combine_replies(policy_topics("dia chi cua hang va hotline", logged_in=False))
+    text, links = shop_content.split_actions(answer)
+    assert text.count("225 Đường Phạm Văn Chiêu") == 1 and text.count(_TAIL.strip()) == 1
+    hrefs = [href for _, href in links]
+    assert len(hrefs) == len(set(hrefs)) and "/appointments/new?service=soi_da" in hrefs and "tel:19006750" in hrefs
+
+
+def test_no_booking_button_when_no_service_is_open(monkeypatch):
+    import dataclasses
+
+    from chatbot.core import shop_content
+
+    s = shop_settings.current()
+    closed = dataclasses.replace(s, booking=dataclasses.replace(s.booking, services=()))
+    assert shop_content.booking_link(closed) == []
