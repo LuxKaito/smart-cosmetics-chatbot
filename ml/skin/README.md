@@ -162,6 +162,32 @@ Phóng to tìm thêm được nốt nhưng báo nhầm nhiều hơn và chấm n
 mô hình tách loại ở trên vì không chấm được mức theo QĐ 75. Các script còn giữ vì ngưỡng độ nét `classify.DETAIL_OK` và số đo
 của bộ lọc ảnh nhạy cảm / bộ lọc màu da dùng ảnh ACNE04.
 
+### Thử bản 2: học thêm ảnh chụp thường (ACNE04) — KHÔNG thay mô hình
+Kiểm thử 100 ảnh ACNE04 (`test_phan_tich_da_100.py`) cho thấy mô hình đang dùng đếm thiếu ở mụn nặng (chuyên gia đếm 24–58 nốt
+viêm, hệ thống 9–11). Bản 2 học tiếp từ bản đang dùng trên AcneSCU train + ACNE04 có nhãn Acne04-v2 (Gazeau et al., MICCAI 2024,
+`github.com/AIpourlapeau/acne04v2`, 32.443 nốt, một lớp; học thuật):
+- `prepare_acne04_types.py`: loại tổn thương của mỗi nốt chuyên gia lấy từ mô hình đang dùng (dự đoán mụn có tâm trong vòng tròn);
+  không khớp thì gán sẩn viêm (50 % số nốt). Thêm nốt mụn mô hình thấy chắc (≥ 0,40) ngoài vòng tròn vì chuyên gia ACNE04 không đếm
+  nhân mụn và ở ảnh nặng chỉ khoanh một phần. Loại ảnh test / dev theo tên và ảnh gần trùng (dHash); chuyển 12 ảnh mức 3 có nhãn
+  v2 từ test sang học. Số ô ACNE04 = số ô AcneSCU (1.326 train / 162 val).
+- `train_acne.py --model …/best.pt --data acne_mix.yaml --lr0 0.002`: SGD, 60 vòng (lỗi CUDA ở vòng 31, chạy tiếp batch 2), bản tốt
+  nhất vòng 30. `CONF` chọn trên AcneSCU val theo quy tắc cũ: 0,05.
+- Điều kiện ghi trước khi huấn luyện, đo bằng `so_sanh_mo_hinh.py` qua đúng đường chạy của API:
+
+| Phép đo | Bản đang dùng | Bản 2 | |
+|---|---|---|---|
+| AcneSCU test: mức QĐ 75 đúng / chấm nhẹ hơn bác sĩ | 74,1 % / 14,8 % | 70,4 % / 3,7 % | đạt |
+| AcneSCU test: F1 trung bình 7 lớp (cho giảm tối đa 0,03) | 0,479 | 0,439 | **trượt** |
+| ACNE04 88 ảnh: Spearman viêm + nang với chuyên gia (≥ 0,60; bootstrap P(mới > cũ) ≥ 0,9) | 0,525 | 0,66 (P = 0,995) | đạt |
+| ACNE04: lệch ≤ 1 bậc Hayashi / trung vị viêm + nang ở ảnh mức 2–3 (≥ 14) | 81,6 % / 9 | 93,1 % / 35 | đạt |
+| ACNE04 ảnh mức 0: chấm "vừa" trở lên (≤ 5) / trung vị viêm + nang (≤ 2) | 5 / 1 | 6 / 8 | **trượt** |
+| 1.000 mặt FFHQ: chấm "vừa" trở lên | 2,7 % | 0,7 % | đạt |
+| 120 ảnh cận dính cánh mũi: còn sẹo sát rãnh | 38 | 0 | đạt |
+
+Bản 2 hết đếm thiếu ở mụn nặng nhưng ĐẾM DƯ nốt viêm ở người mụn nhẹ (trung vị 8 so với 2 của chuyên gia) — gần như chắc do gán
+"sẩn viêm" mặc định cho nửa số nốt chuyên gia. Khách mụn nhẹ sẽ bị báo nặng hơn, nên giữ bản đang dùng. Hướng tiếp: gán loại cho nốt
+không khớp bằng cách khác (bỏ hẳn, hoặc chỉ dùng khung chuyên gia khi mô hình thấy có tổn thương), và chọn `CONF` trên tập dev ACNE04.
+
 ## 2. Nếp nhăn
 
 ### Dữ liệu
