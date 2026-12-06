@@ -25,6 +25,7 @@ from chatbot.skin.classify import (
     questions_needed,
 )
 from chatbot.skin.marks import detect_marks
+from chatbot.skin.parsing import on_skin, skin_area
 from chatbot.skin.quality import (
     MAX_PITCH,
     MAX_YAW,
@@ -122,25 +123,37 @@ def _kinds(detections: list[dict]) -> dict[str, int]:
     return out
 
 
-def _marks(img: Image.Image, xy: np.ndarray | None, detections: list[dict]) -> list[dict]:
-    """Vết thâm đỏ / thâm đen (thử nghiệm) trên một ảnh, bỏ chỗ đã khoanh là nốt mụn."""
+_PARSE = object()                         # chưa phân vùng: tự chạy face parsing
+
+
+def _marks(img: Image.Image, xy: np.ndarray | None, detections: list[dict], area=_PARSE) -> list[dict]:
+    """Vết thâm đỏ / thâm đen (thử nghiệm) trên một ảnh, bỏ chỗ đã khoanh là nốt mụn. Ảnh cận (không điểm mốc): chỉ giữ
+    vết có tâm nằm trên vùng da theo face parsing."""
     W, H = img.size
     boxes = [(x1 * W, y1 * H, x2 * W, y2 * H) for x1, y1, x2, y2 in (d["box"] for d in detections)]
-    return detect_marks(img, xy, boxes)
+    marks = detect_marks(img, xy, boxes)
+    if xy is not None:
+        return marks
+    if area is _PARSE:
+        area = skin_area(img)
+    return [m for m in marks if on_skin(area, *np.asarray(m["outline"], dtype=float).mean(axis=0))]
 
 
 Photo = tuple[bytes, list | None]          # (ảnh, 478 điểm mốc khuôn mặt — None khi là ảnh cận da)
 CLOSEUP_NAMES = ("close-1", "close-2", "close-3")
 
 
-def _closeup(img: Image.Image) -> dict:
+def _closeup(img: Image.Image, area=_PARSE) -> dict:
     """Ảnh cận da: tìm mụn trên CẢ ảnh (mô hình chạy cả ảnh và chia ô như với khung mặt), chỉ giữ nốt nằm
-    trên vùng da. Không có điểm mốc nên không biết vùng nào trên mặt: `region` = "closeup"."""
+    trên vùng da. Không có điểm mốc nên không biết vùng nào trên mặt: `region` = "closeup".
+    Vùng da = mask màu da, trừ mày, mắt, tai, miệng, môi theo face parsing (không có mô hình thì chỉ mask màu da)."""
     from chatbot.skin.models import get_detector
 
     quality = measure_closeup(img)
     W, H = img.size
-    mask = skin_mask(img)
+    if area is _PARSE:
+        area = skin_area(img)
+    mask = skin_mask(img) if area is None else skin_mask(img) & area
     detector = get_detector()
     detections = []
     for x1, y1, x2, y2, score, cls in detector.detect(img):
@@ -252,9 +265,10 @@ def analyze_photos(photos: list[Photo]) -> dict:
         measures["closeups"] = []
         for n, (img, index) in enumerate(closeups):
             with _photo(index):
-                close = _closeup(img)
+                area = skin_area(img)
+                close = _closeup(img, area)
             measures["closeups"].append(close)
-            marks[CLOSEUP_NAMES[n]] = _marks(img, None, close["detections"])
+            marks[CLOSEUP_NAMES[n]] = _marks(img, None, close["detections"], area)
         quality = quality or measures["closeups"][0]["quality"]
     measures["marks"] = marks
     lesions = {"front": _kinds(detections)} if front else {}

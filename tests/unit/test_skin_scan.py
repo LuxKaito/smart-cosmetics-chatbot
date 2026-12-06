@@ -174,6 +174,7 @@ class _Scars:
 
 def test_only_confident_scars_count_towards_the_scar_advice(monkeypatch):
     monkeypatch.setattr(M, "get_detector", lambda: _Scars())
+    monkeypatch.setattr(A, "skin_area", lambda img: None)          # ảnh giả không phải mặt: chỉ xét luật sẹo
     measures = A.analyze_photos([(jpeg(), None)])["measures"]
     assert measures["lesions"]["close-1"] == {"atrophic_scar": 6} and measures["sure_scars"] == 5   # khung 0,12 dưới SCAR_MIN
 

@@ -213,6 +213,7 @@ def test_closeup_keeps_only_sure_normal_sized_scars(monkeypatch):
                     (1200, 1200, 1230, 1230, 0.12, 2)]  # sẩn viêm điểm thấp vẫn giữ
 
     monkeypatch.setattr(models, "get_detector", lambda: Fake())
+    monkeypatch.setattr(analysis, "skin_area", lambda img: None)          # chỉ xét luật sẹo ở test này
     skin = Image.new("RGB", (2250, 3000), (224, 172, 150))
     r = analysis._closeup(skin)
     assert sorted(d["kind"] for d in r["detections"]) == ["atrophic_scar", "papule"]
@@ -229,3 +230,37 @@ def test_unsure_or_oversized_nodules_are_dropped():
     assert not keep_detection("nodule", 0.18, 0.05)
     assert not keep_detection("nodule", 0.45, 0.20)
     assert keep_detection("nodule", 0.25, 0.06)
+
+
+def test_lesions_and_marks_off_the_skin_are_dropped_on_close_ups(monkeypatch):
+    """Ảnh cận không có điểm mốc: môi, mắt, tóc, mũ từng bị khoanh thành mụn / sẹo / thâm. Chỉ giữ tâm nằm trên vùng da."""
+    from chatbot.skin import analysis, models
+
+    class Fake:
+        names = ["closed_comedo", "open_comedo", "papule", "pustule", "nodule", "atrophic_scar", "hypertrophic_scar"]
+
+        def detect(self, img):
+            return [(100, 100, 130, 130, 0.60, 3),      # mụn mủ trên da
+                    (100, 2000, 130, 2030, 0.60, 3)]    # "mụn mủ" trên môi
+
+    area = np.zeros((3000, 2250), dtype=bool)
+    area[:1500] = True                                  # nửa trên là da, nửa dưới là môi
+    monkeypatch.setattr(models, "get_detector", lambda: Fake())
+    monkeypatch.setattr(analysis, "skin_area", lambda img: area)
+    img = Image.new("RGB", (2250, 3000), (224, 172, 150))
+    r = analysis._closeup(img)
+    assert [d["box"][1] for d in r["detections"]] == [round(100 / 3000, 4)] and r["count"] == 1
+    marks = [{"kind": "red", "outline": [[0.1, 0.1], [0.12, 0.1], [0.11, 0.12]], "area": 0.001, "strength": 7.0},
+             {"kind": "red", "outline": [[0.1, 0.8], [0.12, 0.8], [0.11, 0.82]], "area": 0.001, "strength": 8.0}]
+    monkeypatch.setattr(analysis, "detect_marks", lambda img, xy, boxes: marks)
+    kept = analysis._marks(img, None, r["detections"])
+    assert [m["outline"][0][1] for m in kept] == [0.1]
+
+
+def test_face_parser_labels_the_bundled_model_output_size():
+    from chatbot.skin.parsing import get_parser
+
+    parser = get_parser()
+    assert parser is not None
+    labels = parser.labels(Image.new("RGB", (300, 400), (224, 172, 150)))
+    assert labels.shape == (400, 300) and labels.max() <= 18

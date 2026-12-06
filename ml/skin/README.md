@@ -119,6 +119,25 @@ hiện 12 vùng đậm nhất (danh sách vốn xếp đậm trước). Đây l�
 Màu không tách được sẹo lõm với thâm đỏ: 54 % sẹo lõm có nhãn bác sĩ đỏ hơn da quanh nó (Δa* ≥ 3). Sẹo lồi thì ngược lại: sáng
 hơn và không đỏ (Δa* trung vị −1,1, ΔL* +3,1; chỉ 4 % đỏ rõ).
 
+### Ảnh cận: bỏ nốt và vết thâm nằm trên môi, mắt, mày (`chatbot/skin/parsing.py`)
+Ảnh cận không có điểm mốc, nên trước đây chỉ lọc bằng màu da: môi, mí mắt, chân mày lọt qua và bị khoanh thành mụn / sẹo / thâm.
+Nay mỗi ảnh cận được chạy qua mô hình phân vùng khuôn mặt **BiSeNet ResNet18** (`github.com/yakhyo/face-parsing`, mã MIT, trọng số
+huấn luyện trên CelebAMask-HQ, chỉ dùng phi thương mại; tệp `models/skin/face_parsing_bisenet_r18.onnx`, khoảng 180 ms / ảnh trên CPU).
+Nốt và vết thâm bị bỏ khi tâm nằm trên mày, mắt, kính, tai, khuyên tai, miệng, môi hoặc vòng cổ. Bộ lọc màu da vẫn giữ.
+
+Nền, tóc, mũ, áo **không** dùng để lọc: bản thử đầu tiên chỉ giữ lớp "da" và làm mất mụn thật, vì trên ảnh chụp sát da mô hình gọi
+nhầm trán / má trần là "mũ" (370 nốt có nhãn bác sĩ) hay "nền" (212 nốt). Đo trên 216 ảnh cận dựng từ ảnh VAL có nhãn bác sĩ:
+
+| | Chỉ màu da | Giữ lớp "da" (bỏ) | Bỏ môi / mắt / mày (dùng) |
+|---|---|---|---|
+| Recall mụn | 0,458 | 0,401 | 0,453 |
+| Recall sẹo | 0,407 | 0,316 | 0,407 |
+| Recall nang (16 nốt) | 3 / 16 | 2 / 16 | 3 / 16 |
+
+Soi lỗi trên ảnh cận cắt từ 129 mặt thật (FFHQ + ACNE04), số lần khoanh rơi vào môi: mũi + má 285 -> 102, mắt + má 47 -> 0,
+quai hàm 127 -> 17; rơi vào mày ở ảnh mắt + má 41 -> 13. Ảnh có lỗi: mũi + má 106 -> 73 / 128, quai hàm 77 -> 54 / 101.
+Chưa xử lý: mũ và tóc trên ảnh cận vùng trán (ảnh có lỗi 86 -> 83 / 102); bộ râu được mô hình coi là da.
+
 ### Giới hạn đã biết
 - Test chỉ 27 ảnh: mỗi tỉ lệ có sai số khoảng ±17 điểm phần trăm.
 - Ảnh huấn luyện là ảnh máy soi da VISIA (ánh sáng chuẩn, độ phân giải cao). Chưa đo trên ảnh selfie của khách thật; trên ảnh
