@@ -224,6 +224,9 @@ def routine_brief(routine: dict | None) -> list[str]:
 
 
 def sync_graph(graph, customer_id: str, row: dict) -> None:
+    from chatbot.knowledge import customer_sync
+
+    customer_sync.ensure_customer(customer_id, graph=graph)         # khách đăng ký sau build-kg: chưa có node Customer
     result = row.get("result") or {}
     graph.query(UPSERT_SKIN_ANALYSIS, params={
         "customer_id": customer_id, "analysis_id": row["analysis_id"], "created_at": row["created_at"],

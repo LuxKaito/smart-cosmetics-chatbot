@@ -19,3 +19,21 @@ class KgProductSyncResult(BaseModel):
     updated: int                  # sản phẩm đang kinh doanh đã ghi lại vào đồ thị
     deactivated: int              # sản phẩm is_active = false: ghi lại với in_stock = false, không còn được gợi ý
     missing: list[str]            # mã không có trong PostgreSQL: không đụng tới đồ thị
+
+
+# Mã khách lấy từ customer_sync (cùng mẫu với ai-bridge: KH + từ 4 chữ số); [0-9] thay vì \d như ở trên.
+from chatbot.knowledge.customer_sync import CUSTOMER_ID_PATTERN, MAX_CUSTOMERS  # noqa: E402
+
+CustomerId = Annotated[str, StringConstraints(pattern=CUSTOMER_ID_PATTERN)]
+
+
+class KgCustomerSync(BaseModel):
+    """Các mã khách vừa đổi bên cửa hàng (đăng ký, đổi hạng, đơn mới / đổi trạng thái)."""
+    customer_ids: list[CustomerId] = Field(min_length=1, max_length=MAX_CUSTOMERS)
+
+
+class KgCustomerSyncResult(BaseModel):
+    customers: int                # khách đã ghi lại vào đồ thị
+    orders: int                   # đơn của các khách đó đã ghi lại
+    missing: list[str]            # mã khách không có trong PostgreSQL: không đụng tới đồ thị
+    missing_products: list[str]   # sản phẩm của dòng hàng chưa có node Product: dòng đó bị bỏ

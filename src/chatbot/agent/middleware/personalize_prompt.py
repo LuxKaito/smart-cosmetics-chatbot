@@ -83,6 +83,9 @@ def personalize_prompt(request: ModelRequest) -> str:
                "Khách hỏi về lịch sử mua, đơn hàng hay gợi ý riêng cho mình thì nói rõ là khách CHƯA ĐĂNG NHẬP và mời đăng nhập; "
                "không nói \"tài khoản của bạn chưa có lịch sử\" vì khách chưa có tài khoản nào trong phiên này.")
     else:
+        from chatbot.knowledge import customer_sync
+
+        customer_sync.ensure_customer(cid)                          # đơn / hạng mới bên cửa hàng: cập nhật node trước khi đọc
         row = get_graph().query("""MATCH (c:Customer {id: $cid}) OPTIONAL MATCH (c)-[:HAS_TIER]->(t)
                              RETURN c.name AS name, t.id AS tier, size([(c)-[:PURCHASED]->() | 1]) AS n""", params={"cid": cid})
         if row and row[0]["n"]:

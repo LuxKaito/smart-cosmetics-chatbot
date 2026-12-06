@@ -14,6 +14,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from chatbot.core.config import get_settings
+from chatbot.knowledge import customer_sync
 from chatbot.knowledge.client import get_embeddings, get_graph
 from chatbot.knowledge.entity_resolution import resolve_entities
 from chatbot.llm.factory import advisor_models, rotation_enabled, structured
@@ -128,6 +129,7 @@ def write_memory(customer_id: str, user_text: str) -> int:
             fresh.append(f)
     if not fresh:
         return 0
+    customer_sync.ensure_customer(customer_id, graph=graph)         # MEM_EPISODE chỉ MATCH node Customer: thiếu node thì không ghi được gì
     now = datetime.now(timezone.utc).isoformat()
     eid = f"EP-{uuid.uuid4().hex[:12]}"
     graph.query(MEM_EPISODE, params={"customer_id": customer_id, "eid": eid, "at": now, "user_text": user_text})

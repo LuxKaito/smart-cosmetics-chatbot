@@ -216,6 +216,38 @@ def sync_kg(
     print(json.dumps(result, ensure_ascii=False))
 
 
+@app.command("sync-kg-customers")
+def sync_kg_customers(
+    codes: Annotated[str | None, typer.Option("--codes", help="các mã khách cách nhau bằng dấu phẩy, ví dụ KH0470,KH0472")] = None,
+    all_customers: Annotated[bool, typer.Option("--all", help="mọi khách trong PostgreSQL, rồi nạp lại hồ sơ soi da")] = False,
+) -> None:
+    """Cập nhật khách hàng + đơn hàng (PURCHASED, BOUGHT_TOGETHER) trong knowledge graph từ PostgreSQL — KHÔNG xoá đồ thị, giữ
+    nguyên trí nhớ dài hạn. `--all` dùng để bù cho khách đăng ký / đặt hàng sau lần build-kg gần nhất."""
+    import re
+
+    from chatbot.knowledge import customer_sync
+
+    if all_customers:
+        ids = customer_sync.all_customer_ids()
+    else:
+        ids = [c.strip() for c in (codes or "").split(",") if c.strip()]
+        bad = [c for c in ids if not re.fullmatch(customer_sync.CUSTOMER_ID_PATTERN, c)]
+        if not ids or bad:
+            sys.exit(f"Mã không hợp lệ: {', '.join(bad)}" if bad else "Cần --codes KH0001,... hoặc --all.")
+    total = {"customers": 0, "orders": 0, "missing": [], "missing_products": []}
+    for i in range(0, len(ids), customer_sync.MAX_CUSTOMERS):
+        part = customer_sync.sync_customers(ids[i:i + customer_sync.MAX_CUSTOMERS])
+        for key in total:
+            total[key] += part[key]
+    if all_customers:
+        from chatbot.knowledge.client import get_graph
+        from chatbot.skin.store import resync_graph
+
+        total["skin_analyses"] = resync_graph(get_graph(), get_settings().postgres_uri)
+    total["missing_products"] = sorted(set(total["missing_products"]))
+    print(json.dumps(total, ensure_ascii=False))
+
+
 @app.command("sync-min-price")
 def sync_min_price() -> None:
     """Ghi giá "từ" (giá thấp nhất của các phân loại đang bán) lên mọi sản phẩm trong knowledge graph từ PostgreSQL. Chạy một lần

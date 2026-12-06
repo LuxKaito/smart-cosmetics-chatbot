@@ -145,3 +145,43 @@ def test_current_identity_keeps_its_401_codes_and_identity(settings):
         assert (err.value.code, err.value.status_code) == (code, 401)
     assert current_identity(bearer(sub="KH0412")) == Identity(subject="KH0412", customer_id="KH0412")
     assert current_identity(bearer(sub="guest:3f2a9c")) == Identity(subject="guest:3f2a9c", customer_id=None)
+
+
+# POST /api/v1/internal/kg/customers: cùng cách xác thực, đồng bộ khách + đơn hàng
+CUSTOMERS_URL = "/api/v1/internal/kg/customers"
+
+
+@pytest.fixture()
+def customer_calls(monkeypatch):
+    from chatbot.knowledge import customer_sync
+
+    seen = []
+
+    def fake_sync(customer_ids):
+        seen.append(list(customer_ids))
+        return {"customers": len(customer_ids), "orders": 3, "missing": [], "missing_products": ["SP999999"]}
+
+    monkeypatch.setattr(customer_sync, "sync_customers", fake_sync)
+    return seen
+
+
+def test_service_token_syncs_the_given_customers(client, customer_calls):
+    r = client.post(CUSTOMERS_URL, json={"customer_ids": ["KH0470", "KH10001"]}, headers=token(**SERVICE))
+    assert r.status_code == 200, r.text
+    assert r.json() == {"customers": 2, "orders": 3, "missing": [], "missing_products": ["SP999999"]}
+    assert customer_calls == [["KH0470", "KH10001"]]
+
+
+def test_customer_tokens_cannot_sync_customers(client, customer_calls):
+    r = client.post(CUSTOMERS_URL, json={"customer_ids": ["KH0470"]}, headers=token(sub="KH0470"))
+    assert r.status_code == 403 and customer_calls == []
+
+
+@pytest.mark.parametrize("body", [
+    {"customer_ids": ["KH047"]}, {"customer_ids": ["kh0470"]}, {"customer_ids": ["SP000001"]},
+    {"customer_ids": ["KH٠٤٧٠"]}, {"customer_ids": []}, {"customer_ids": [f"KH{n:04d}" for n in range(501)]}, {},
+], ids=["short", "lowercase", "product", "unicode-digits", "empty", "too-many", "no-field"])
+def test_bad_customer_ids_are_422(client, customer_calls, body):
+    r = client.post(CUSTOMERS_URL, json=body, headers=token(**SERVICE))
+    assert r.status_code == 422, r.text
+    assert customer_calls == []
