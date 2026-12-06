@@ -127,7 +127,7 @@ CLOSEUP_NAMES = ("close-1", "close-2", "close-3")
 
 
 def _closeup(img: Image.Image) -> dict:
-    """Ảnh cận da: tìm mụn trên CẢ ảnh (đúng kiểu ảnh chụp cận / nghiêng 3/4 của ACNE04 mà mô hình đã học), chỉ giữ nốt nằm
+    """Ảnh cận da: tìm mụn trên CẢ ảnh (mô hình chạy cả ảnh và chia ô như với khung mặt), chỉ giữ nốt nằm
     trên vùng da. Không có điểm mốc nên không biết vùng nào trên mặt: `region` = "closeup"."""
     from chatbot.skin.models import get_detector
 
