@@ -72,6 +72,10 @@ NODULE_SURE = 0.30
 # Lời khuyên về sẹo chỉ bật khi một ảnh có từ SCAR_ADVICE_FROM khung sẹo điểm từ SCAR_SURE: trên ảnh có nhãn bác sĩ, quy tắc này
 # bật ở 82 % ảnh có từ 10 sẹo và 22 % ảnh có 3–9 sẹo; trên mặt bình thường dưới 5 % (`ml/skin/README.md`).
 SCAR_SURE, SCAR_ADVICE_FROM = 0.30, 5
+# Khung sẹo chỉ được khoanh và đếm khi điểm từ SCAR_MIN VÀ cạnh dài không quá SCAR_MAX_SIZE cạnh dài ảnh: khung sẹo điểm thấp
+# hoặc to hơn sẹo thật (99 % sẹo có nhãn bác sĩ nhỏ hơn 5,1 % cạnh ảnh) phần lớn là rãnh cánh mũi, bóng đổ trên ảnh cận.
+# Mụn giữ ngưỡng chung của mô hình nên mức độ trứng cá không đổi (`ml/skin/README.md`).
+SCAR_MIN, SCAR_MAX_SIZE = 0.20, 0.05
 LEGACY_LEVELS = {"ít": "nhẹ", "nhiều": "nặng", "rất nhiều": "nặng"}     # lần phân tích làm trước khi đổi thang
 
 

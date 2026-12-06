@@ -83,6 +83,27 @@ khung sẹo điểm từ 0,30:
 
 Cột FFHQ đo ở ảnh 1024 px, một lượt; chưa có bộ mặt bình thường độ phân giải cao (chế độ chia ô như ảnh khách gửi) để đo lại.
 
+### Sẹo: khung nào được khoanh và đếm (`classify.SCAR_MIN`, `SCAR_MAX_SIZE`)
+Ảnh cận khách chụp sát má có dính cánh mũi: mô hình khoanh rãnh cánh mũi / bóng đổ thành "sẹo" với khung TO và điểm THẤP (một lần
+phân tích thật: bốn khung rộng 5–9 % cạnh ảnh, điểm 0,13–0,18; frontend vẽ thành vòng xanh to). Mụn vẫn giữ ngưỡng chung 0,10; khung
+sẹo chỉ được giữ khi **điểm ≥ 0,20 VÀ cạnh dài ≤ 5 % cạnh dài ảnh** (99 % sẹo có nhãn bác sĩ nhỏ hơn 5,1 % cạnh ảnh).
+
+Đo trên 120 ảnh cận dính cánh mũi dựng từ mặt FFHQ bình thường (phóng lên 2250 x 3000 như ảnh khách) và 216 ảnh cận dựng từ 27 ảnh
+val có nhãn bác sĩ (phóng x1 / x2, làm mịn như ảnh điện thoại), qua đúng `_closeup`:
+
+| Luật | Ảnh còn khung sẹo to (≥ 6 %) | Recall sẹo x1 / x2 | Precision x1 / x2 |
+|---|---|---|---|
+| điểm ≥ 0,10 (cũ) | 102 / 120 | 0,51 / 0,58 | 0,59 / 0,46 |
+| điểm ≥ 0,20 | 73 / 120 | 0,41 / 0,51 | 0,71 / 0,56 |
+| điểm ≥ 0,30 | 51 / 120 | 0,32 / 0,43 | 0,77 / 0,62 |
+| **điểm ≥ 0,20 và cỡ ≤ 5 % (đang dùng)** | **0 / 120** | 0,40 / 0,45 | 0,71 / 0,55 |
+
+Chỉ nâng ngưỡng điểm không đủ: khung to còn ở nhiều ảnh; giới hạn cỡ bỏ hết (điều này đúng theo cách đặt luật, nên số đáng xem
+là các số sau). Trên 120 ảnh cận dính cánh mũi: ảnh còn khung sẹo SÁT rãnh mũi 65 -> 38, số khung sẹo trung bình mỗi ảnh 37,7 ->
+13,7 — vẫn còn vòng sẹo NHỎ gần mũi ở khoảng một phần ba số ảnh. Cái giá: bỏ sót thêm khoảng 10 % sẹo mờ (ảnh cả mặt val: recall
+0,57 -> khoảng 0,46). Vết thâm (`marks.py`) vốn đã hay khoanh rãnh mũi: 85 / 120 ảnh trước khi đổi, 90 / 120 sau khi đổi
+(khung sẹo bị bỏ không còn che chỗ đó) — chưa xử lý.
+
 Màu không tách được sẹo lõm với thâm đỏ: 54 % sẹo lõm có nhãn bác sĩ đỏ hơn da quanh nó (Δa* ≥ 3). Sẹo lồi thì ngược lại: sáng
 hơn và không đỏ (Δa* trung vị −1,1, ΔL* +3,1; chỉ 4 % đỏ rõ).
 

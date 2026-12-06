@@ -175,7 +175,7 @@ class _Scars:
 def test_only_confident_scars_count_towards_the_scar_advice(monkeypatch):
     monkeypatch.setattr(M, "get_detector", lambda: _Scars())
     measures = A.analyze_photos([(jpeg(), None)])["measures"]
-    assert measures["lesions"]["close-1"] == {"atrophic_scar": 7} and measures["sure_scars"] == 5
+    assert measures["lesions"]["close-1"] == {"atrophic_scar": 6} and measures["sure_scars"] == 5   # khung 0,12 dưới SCAR_MIN
 
 
 def test_overall_level_takes_the_photo_with_most_spots_face_or_close_up():

@@ -184,3 +184,36 @@ def test_a_photo_with_little_detail_never_claims_there_is_no_acne():
     assert "Mô hình không thấy dấu hiệu mụn rõ trên ảnh." in good["summary"]
     many = finalize(_zones(), answers, {"chin": 20}, quality={"sharpness": 40.0}, photos=["front", "left", "right"])
     assert "số nốt thật có thể nhiều hơn" in many["summary"]
+
+
+# Sẹo: chỉ giữ khung đủ chắc và không to hơn sẹo thật (rãnh cánh mũi trên ảnh cận hay bị khoanh nhầm thành sẹo to, điểm thấp)
+def test_unsure_or_oversized_scars_are_dropped_but_acne_and_real_scars_stay():
+    from chatbot.skin.analysis import keep_detection
+    from chatbot.skin.classify import SCAR_MAX_SIZE, SCAR_MIN
+
+    assert (SCAR_MIN, SCAR_MAX_SIZE) == (0.20, 0.05)
+    assert not keep_detection("hypertrophic_scar", 0.18, 0.02)     # điểm thấp
+    assert not keep_detection("hypertrophic_scar", 0.62, 0.09)     # to hơn mọi sẹo thật
+    assert keep_detection("atrophic_scar", 0.20, 0.05)
+    assert keep_detection("hypertrophic_scar", 0.62, 0.01)
+    assert keep_detection("papule", 0.11, 0.09)                    # mụn giữ ngưỡng chung của model, không giới hạn cỡ
+    assert keep_detection("nodule", 0.10, 0.08)
+
+
+def test_closeup_keeps_only_sure_normal_sized_scars(monkeypatch):
+    from chatbot.skin import analysis, models
+
+    class Fake:
+        names = ["closed_comedo", "open_comedo", "papule", "pustule", "nodule", "atrophic_scar", "hypertrophic_scar"]
+
+        def detect(self, img):
+            return [(100, 100, 370, 370, 0.18, 6),     # khung sẹo to, điểm thấp (kiểu rãnh cánh mũi)
+                    (500, 500, 800, 800, 0.70, 6),     # sẹo to dù điểm cao
+                    (900, 900, 940, 940, 0.60, 5),     # sẹo bình thường
+                    (1200, 1200, 1230, 1230, 0.12, 2)]  # sẩn viêm điểm thấp vẫn giữ
+
+    monkeypatch.setattr(models, "get_detector", lambda: Fake())
+    skin = Image.new("RGB", (2250, 3000), (224, 172, 150))
+    r = analysis._closeup(skin)
+    assert sorted(d["kind"] for d in r["detections"]) == ["atrophic_scar", "papule"]
+    assert r["count"] == 1

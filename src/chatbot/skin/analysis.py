@@ -12,7 +12,16 @@ import numpy as np
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from chatbot.skin import wrinkles
-from chatbot.skin.classify import NODULAR, NODULE_SURE, SCAR_SURE, SCARS, infer_zones, questions_needed
+from chatbot.skin.classify import (
+    NODULAR,
+    NODULE_SURE,
+    SCAR_MAX_SIZE,
+    SCAR_MIN,
+    SCAR_SURE,
+    SCARS,
+    infer_zones,
+    questions_needed,
+)
 from chatbot.skin.marks import detect_marks
 from chatbot.skin.quality import (
     MAX_PITCH,
@@ -67,6 +76,11 @@ def shine_by_region(img: Image.Image, masks: dict[str, np.ndarray]) -> dict[str,
     return {name: round(float(glare[m].mean()), 4) if m.any() else 0.0 for name, m in masks.items()}
 
 
+def keep_detection(kind: str, score: float, size: float) -> bool:
+    """Mụn: mọi khung mô hình trả về. Sẹo: chỉ khi đủ chắc và không to hơn sẹo thật (`size` = cạnh dài khung / cạnh dài ảnh)."""
+    return kind not in SCARS or (score >= SCAR_MIN and size <= SCAR_MAX_SIZE)
+
+
 def _acne_in_frame(img: Image.Image, xy: np.ndarray) -> tuple[list[dict], dict[str, int], dict[str, float]]:
     """Mụn trên MỘT khung hình: chạy trên vùng mặt ở độ phân giải gốc (không thu nhỏ) để giữ chi tiết nốt nhỏ.
     Trả (các nốt nằm trong vùng da, số nốt mỗi vùng, diện tích mỗi vùng so với khung mặt — vùng nào hiện rõ hơn thì lớn hơn)."""
@@ -80,6 +94,8 @@ def _acne_in_frame(img: Image.Image, xy: np.ndarray) -> tuple[list[dict], dict[s
     detector = get_detector()
     detections = []
     for bx1, by1, bx2, by2, score, cls in detector.detect(crop):
+        if not keep_detection(detector.names[cls], score, max(bx2 - bx1, by2 - by1) / max(W, H)):
+            continue
         region = region_of((bx1 + bx2) / 2 / crop.width, (by1 + by2) / 2 / crop.height, masks)
         if region is None:                            # ngoài vùng da (môi, mắt, tóc, nền) -> bỏ
             continue
@@ -121,6 +137,8 @@ def _closeup(img: Image.Image) -> dict:
     detector = get_detector()
     detections = []
     for x1, y1, x2, y2, score, cls in detector.detect(img):
+        if not keep_detection(detector.names[cls], score, max(x2 - x1, y2 - y1) / max(W, H)):
+            continue
         cx, cy = int((x1 + x2) / 2), int((y1 + y2) / 2)
         if not mask[min(cy, H - 1), min(cx, W - 1)]:
             continue
