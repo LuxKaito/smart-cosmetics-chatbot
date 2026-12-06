@@ -21,7 +21,7 @@ from chatbot.skin.classify import finalize, result_level
 from chatbot.skin.photo_store import get_photo_store, photo_key
 from chatbot.skin.routine import build_skin_routine, routine_concerns
 
-MODEL_VERSION = "mediapipe-face-landmarker+luxberry-acne-types-yolo11n-1280-v1+luxberry-wrinkle-unet-r34-v1+redness-lab-v1+rules-v4"
+MODEL_VERSION = "mediapipe-face-landmarker+luxberry-acne-types-yolo11n-1280-v1+luxberry-wrinkle-unet-r34-v1+redness-lab-v1+rules-v5"
 JSON_COLS = ("quality", "regions", "detections", "acne_by_region", "shine", "zones", "questions", "answers", "result",
              "routine", "outline")
 SUMMARY_COLS = "analysis_id, created_at, status, source, photos, photo_consent, result, acne_by_region, measures"
