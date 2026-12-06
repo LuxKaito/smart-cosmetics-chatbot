@@ -197,7 +197,7 @@ def test_unsure_or_oversized_scars_are_dropped_but_acne_and_real_scars_stay():
     assert keep_detection("atrophic_scar", 0.20, 0.05)
     assert keep_detection("hypertrophic_scar", 0.62, 0.01)
     assert keep_detection("papule", 0.11, 0.09)                    # mụn giữ ngưỡng chung của model, không giới hạn cỡ
-    assert keep_detection("nodule", 0.10, 0.08)
+    assert keep_detection("pustule", 0.10, 0.08)
 
 
 def test_closeup_keeps_only_sure_normal_sized_scars(monkeypatch):
@@ -217,3 +217,15 @@ def test_closeup_keeps_only_sure_normal_sized_scars(monkeypatch):
     r = analysis._closeup(skin)
     assert sorted(d["kind"] for d in r["detections"]) == ["atrophic_scar", "papule"]
     assert r["count"] == 1
+
+
+def test_unsure_or_oversized_nodules_are_dropped():
+    """Môi trên ảnh cận từng bị khoanh thành nang / cục (điểm 0,168, cạnh 21 % ảnh)."""
+    from chatbot.skin.analysis import keep_detection
+    from chatbot.skin.classify import NODULE_MAX_SIZE, NODULE_MIN
+
+    assert (NODULE_MIN, NODULE_MAX_SIZE) == (0.20, 0.15)
+    assert not keep_detection("nodule", 0.168, 0.213)
+    assert not keep_detection("nodule", 0.18, 0.05)
+    assert not keep_detection("nodule", 0.45, 0.20)
+    assert keep_detection("nodule", 0.25, 0.06)

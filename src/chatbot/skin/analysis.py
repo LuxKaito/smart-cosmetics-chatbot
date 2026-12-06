@@ -14,6 +14,8 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from chatbot.skin import wrinkles
 from chatbot.skin.classify import (
     NODULAR,
+    NODULE_MAX_SIZE,
+    NODULE_MIN,
     NODULE_SURE,
     SCAR_MAX_SIZE,
     SCAR_MIN,
@@ -77,8 +79,13 @@ def shine_by_region(img: Image.Image, masks: dict[str, np.ndarray]) -> dict[str,
 
 
 def keep_detection(kind: str, score: float, size: float) -> bool:
-    """Mụn: mọi khung mô hình trả về. Sẹo: chỉ khi đủ chắc và không to hơn sẹo thật (`size` = cạnh dài khung / cạnh dài ảnh)."""
-    return kind not in SCARS or (score >= SCAR_MIN and size <= SCAR_MAX_SIZE)
+    """Nhân mụn, sẩn, mủ: mọi khung mô hình trả về. Sẹo, nang / cục: chỉ khi đủ chắc và không to hơn tổn thương thật
+    (`size` = cạnh dài khung / cạnh dài ảnh)."""
+    if kind in SCARS:
+        return score >= SCAR_MIN and size <= SCAR_MAX_SIZE
+    if kind in NODULAR:
+        return score >= NODULE_MIN and size <= NODULE_MAX_SIZE
+    return True
 
 
 def _acne_in_frame(img: Image.Image, xy: np.ndarray) -> tuple[list[dict], dict[str, int], dict[str, float]]:

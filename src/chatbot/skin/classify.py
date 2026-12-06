@@ -76,6 +76,9 @@ SCAR_SURE, SCAR_ADVICE_FROM = 0.30, 5
 # hoặc to hơn sẹo thật (99 % sẹo có nhãn bác sĩ nhỏ hơn 5,1 % cạnh ảnh) phần lớn là rãnh cánh mũi, bóng đổ trên ảnh cận.
 # Mụn giữ ngưỡng chung của mô hình nên mức độ trứng cá không đổi (`ml/skin/README.md`).
 SCAR_MIN, SCAR_MAX_SIZE = 0.20, 0.05
+# Nang / cục cùng kiểu: môi trên ảnh cận (không có điểm mốc để loại) từng bị khoanh thành nang điểm thấp, cạnh ~ 21 % ảnh.
+# Nang thật lớn nhất có nhãn bác sĩ ~ 6 % cạnh ảnh cả mặt (ảnh cận phóng ~ 2 lần) -> giới hạn 15 % (`ml/skin/README.md`).
+NODULE_MIN, NODULE_MAX_SIZE = 0.20, 0.15
 LEGACY_LEVELS = {"ít": "nhẹ", "nhiều": "nặng", "rất nhiều": "nặng"}     # lần phân tích làm trước khi đổi thang
 
 
