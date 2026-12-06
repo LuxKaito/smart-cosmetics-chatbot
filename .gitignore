@@ -24,3 +24,6 @@ ml/vision/runs/
 # Tệp crawl của bên thứ ba và bản sao lưu dữ liệu (có thông tin khách gốc): chỉ giữ trên máy trong data/, KHÔNG commit.
 # Bộ dữ liệu thử sample-data/ thì có trong git (backend sinh ra).
 /data/
+
+# Tài liệu Word và ảnh chụp demo làm trên máy: không commit.
+docs/tai-lieu-rieng/
