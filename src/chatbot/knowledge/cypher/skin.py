@@ -9,6 +9,7 @@ MATCH (p:Product)-[:HAS_CATEGORY]->(c:Category), (p)-[:IN_GROUP]->(:CategoryGrou
 WHERE c.id IN $categories AND coalesce(p.in_stock, true) AND p.sale_price IS NOT NULL
   AND ($max_price IS NULL OR p.sale_price <= $max_price)
   AND NOT EXISTS { MATCH (p)-[:CONTAINS_INGREDIENT]->(x:Ingredient) WHERE x.id IN $avoid }
+  AND NOT any(rx IN $avoid_names WHERE p.id =~ rx)
   AND (NOT $require_known OR EXISTS { (p)-[:CONTAINS_INGREDIENT]->(:Ingredient) })
   AND NOT p.product_id IN $exclude
 WITH p, c,

@@ -52,6 +52,25 @@ ACID_STEPS = {"cleanse", "remove", "treat_pm", "exfoliate"}
 # AHA và retinoid làm da nhạy nắng hơn (FDA; AAD); BHA: FDA khuyên chống nắng để phòng ngừa. Vitamin C không thuộc nhóm này
 # (các nguồn da liễu mô tả nó hỗ trợ bảo vệ da trước tia UV).
 PHOTOSENSITIZING = {"Retinol", "AHA", "Salicylic Acid (BHA)"}
+# Sản phẩm thiếu node thành phần vẫn lọt bộ lọc theo thành phần, nên hoạt chất mạnh còn bị loại theo TÊN sản phẩm. Từ viết tắt
+# AHA / BHA / PHA chỉ khớp chữ in hoa nguyên từ ("Pha" tiếng Việt không bị tính).
+NAME_WORDS = {"Retinol": ["retinol", "retinal", "retinoid", "retinyl"], "Salicylic Acid (BHA)": ["salicylic"],
+              "AHA": ["glycolic", "lactic", "mandelic"], "PHA": ["gluconolactone", "lactobionic"]}
+NAME_ACRONYMS = {"Salicylic Acid (BHA)": "BHA", "AHA": "AHA", "PHA": "PHA"}
+
+
+def avoid_name_patterns(avoid: list[str] | tuple | set) -> list[str]:
+    """Biểu thức chính quy (khớp cả tên) cho các hoạt chất trong `avoid` có từ khoá nhận ra được trong tên sản phẩm."""
+    words = [w for a in avoid for w in NAME_WORDS.get(a, [])]
+    acronyms = [NAME_ACRONYMS[a] for a in avoid if a in NAME_ACRONYMS]
+    out = []
+    if words:
+        out.append(f"(?is).*\\b({'|'.join(words)})\\b.*")
+    if acronyms:
+        out.append(f"(?s).*\\b({'|'.join(acronyms)})\\b.*")
+    return out
+
+
 CONFLICTS = [({"Retinol"}, {"AHA", "Salicylic Acid (BHA)"},
               "Retinol và AHA/BHA dễ gây kích ứng khi dùng cùng buổi — dùng xen kẽ mỗi tối một loại."),
              ({"Retinol"}, {"Vitamin C"}, "Vitamin C dùng buổi sáng, Retinol dùng buổi tối.")]
@@ -101,6 +120,7 @@ def build_skin_routine(graph, skin_types: list[str], concerns: list[str], max_pr
             step_avoid = sorted({*(avoid if step in ACID_STEPS else {*avoid, *STRONG_ACTIVES}), *allergies})
             params = {"categories": categories, "skin_types": skin_types, "bonus": extra,
                       "actives": [a for a in actives if a not in step_avoid], "benefits": benefits, "avoid": step_avoid,
+                      "avoid_names": avoid_name_patterns(step_avoid),
                       "max_price": max_price, "require_known": sensitive or bool(allergies), "limit": 6,
                       "exclude": [*exclude_products, *(used if step.startswith("treat") else [])]}
             rows = graph.query(SKIN_STEP_CANDIDATES, params=params)
