@@ -60,7 +60,8 @@ MEM_RECALL = """
 MATCH (:Customer {id: $customer_id})-[:HAS_EPISODE]->(:Episode)-[:MENTIONS]->(node:UserFact)
 WHERE node.valid_to IS NULL
 WITH node, vector.similarity.cosine(node.embedding, $qvec) AS score
-RETURN node.text AS text, node.kind AS kind, toString(date(node.valid_from)) AS since, round(score, 3) AS score,
+RETURN node.text AS text, node.kind AS kind,
+       toString(date(datetime({datetime: node.valid_from, timezone: 'Asia/Ho_Chi_Minh'}))) AS since, round(score, 3) AS score,
        [(node)-[:ABOUT]->(t) | labels(t)[0] + ': ' + t.id] AS about
 ORDER BY score DESC LIMIT $k
 """
@@ -90,11 +91,12 @@ def open_facts(customer_id: str | None, limit: int = 20) -> list[str]:
     rows = get_graph().query(MEM_OPEN, params={"cid": customer_id, "limit": limit})
     return [f"[{MEM_KIND_LABELS.get(r['kind'], r['kind'])}] {r['text']}" for r in rows]
 
-# Danh sách ghi nhớ CÒN HIỆU LỰC của một khách, cho mục "Ghi nhớ của bạn" (mới nhất trước)
+# Danh sách ghi nhớ CÒN HIỆU LỰC của một khách, cho mục "Ghi nhớ của bạn" (mới nhất trước). `since` là thời điểm đầy đủ (UTC):
+# trang web tự đổi sang giờ Việt Nam; cắt date() theo UTC làm ghi nhớ sau nửa đêm hiện thành ngày hôm trước.
 MEM_LIST = """
 MATCH (:Customer {id: $customer_id})-[:HAS_EPISODE]->(:Episode)-[:MENTIONS]->(f:UserFact)
 WHERE f.valid_to IS NULL
-RETURN f.id AS id, f.kind AS kind, f.text AS text, toString(date(f.valid_from)) AS since,
+RETURN f.id AS id, f.kind AS kind, f.text AS text, toString(f.valid_from) AS since,
        [(f)-[:ABOUT]->(t) | t.id] AS about
 ORDER BY f.valid_from DESC
 """

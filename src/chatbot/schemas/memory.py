@@ -6,7 +6,7 @@ class MemoryItem(BaseModel):
     id: str
     kind: str                     # allergy | skin_state | preference | goal | feedback
     text: str
-    since: str                    # YYYY-MM-DD
+    since: str                    # thời điểm ISO 8601 (UTC), ví dụ 2026-12-06T17:38:58.810736Z
     about: list[str] = []
 
 
