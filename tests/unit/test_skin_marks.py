@@ -46,3 +46,10 @@ def test_a_red_patch_already_circled_as_acne_is_not_outlined_again():
 def test_a_small_brown_spot_is_a_dark_mark():
     marks = detect_marks(with_spot((150, 112, 85), (390, 390, 412, 412), blur=1))
     assert [m["kind"] for m in marks] == ["dark"]
+
+
+def test_only_the_strongest_marks_are_shown():
+    """Ảnh cận từng hiện 34 vết thâm (nhiều chỗ chỉ là bóng đổ cạnh mũi): chỉ giữ các vết đậm nhất."""
+    from chatbot.skin.marks import MAX_MARKS
+
+    assert MAX_MARKS == 12

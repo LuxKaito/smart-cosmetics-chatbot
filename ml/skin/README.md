@@ -104,6 +104,18 @@ là các số sau). Trên 120 ảnh cận dính cánh mũi: ảnh còn khung s�
 0,57 -> khoảng 0,46). Vết thâm (`marks.py`) vốn đã hay khoanh rãnh mũi: 85 / 120 ảnh trước khi đổi, 90 / 120 sau khi đổi
 (khung sẹo bị bỏ không còn che chỗ đó) — chưa xử lý.
 
+### Nang / cục: cùng kiểu với sẹo (`classify.NODULE_MIN`, `NODULE_MAX_SIZE`)
+Ảnh cận không có điểm mốc nên môi không bị loại, và màu môi lọt qua bộ lọc màu da: một lần phân tích trên production khoanh cả môi
+thành "nang / cục" (điểm 0,168, cạnh 21 % ảnh). Nang thật có nhãn bác sĩ lớn nhất khoảng 6 % cạnh ảnh cả mặt (ảnh cận phóng khoảng
+2 lần). Khung nang chỉ được giữ khi **điểm ≥ 0,20 VÀ cạnh dài ≤ 15 % cạnh ảnh**. Đo trên 120 ảnh cận má + môi dựng từ mặt FFHQ bình
+thường: ảnh có khung nang trên môi 11 -> 4, có khung nang to (≥ 8 %) 13 -> 2. Cái giá trên ảnh có nhãn bác sĩ (chỉ 13 nang trong val,
+số đo dao động lớn): recall nang cả mặt 0,31 -> 0,23, ảnh cận x1 0,62 -> 0,33, x2 giữ 0,50. Lời khuyên gặp bác sĩ vẫn chỉ dựa trên nang
+điểm từ `NODULE_SURE` (0,30).
+
+### Vết thâm: chỉ hiện 12 vùng đậm nhất (`marks.MAX_MARKS`)
+Vết thâm đo bằng màu, không có dữ liệu nhãn để chỉnh ngưỡng. Ảnh cận từng hiện 34 vùng, nhiều vùng nhạt là bóng đổ cạnh mũi; nay chỉ
+hiện 12 vùng đậm nhất (danh sách vốn xếp đậm trước). Đây là giới hạn hiển thị, không phải cải thiện độ chính xác.
+
 Màu không tách được sẹo lõm với thâm đỏ: 54 % sẹo lõm có nhãn bác sĩ đỏ hơn da quanh nó (Δa* ≥ 3). Sẹo lồi thì ngược lại: sáng
 hơn và không đỏ (Δa* trung vị −1,1, ΔL* +3,1; chỉ 4 % đỏ rõ).
 

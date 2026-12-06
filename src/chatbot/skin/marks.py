@@ -23,7 +23,7 @@ RED_SIGMA, DARK_SIGMA = 0.10, 0.03           # bề rộng "nền", theo cạnh 
 RED_MIN, RED_MAX = 5.5, 10.0                 # đơn vị a*
 DARK_MIN, DARK_MIN_DB = 9.0, 0.5             # đơn vị L*, b*
 MIN_AREA, MAX_RED, MAX_DARK = 0.00006, 0.012, 0.0015      # diện tích mảng / diện tích ảnh
-MAX_MARKS = 40                               # mỗi ảnh giữ tối đa chừng này vùng (đậm nhất trước)
+MAX_MARKS = 12                               # mỗi ảnh chỉ hiện chừng này vùng đậm nhất: nhiều vùng nhạt là bóng đổ, nếp da
 EDGE_MIN = 0.035                             # ảnh cận da: tâm vùng phải cách rìa vùng da ít nhất chừng này (theo cạnh dài)
 FACE_REGIONS = ("forehead", "left_cheek", "right_cheek", "chin")
 
