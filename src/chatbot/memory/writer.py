@@ -8,6 +8,7 @@ import logging
 import re
 import uuid
 from datetime import datetime, timezone
+from difflib import get_close_matches
 from functools import lru_cache
 from typing import Literal
 
@@ -16,7 +17,7 @@ from pydantic import BaseModel, Field
 from chatbot.core.config import get_settings
 from chatbot.knowledge import customer_sync
 from chatbot.knowledge.client import get_embeddings, get_graph
-from chatbot.knowledge.entity_resolution import resolve_entities
+from chatbot.knowledge.entity_resolution import _words, resolve_entities
 from chatbot.llm.factory import advisor_models, rotation_enabled, structured
 from chatbot.llm.key_pool import is_key_error, is_overload_error
 from chatbot.memory.queries import MEM_ABOUT, MEM_CLOSE_CONFLICT, MEM_EPISODE, MEM_FACT, MEM_OPEN, ensure_memory_schema
@@ -73,23 +74,49 @@ def _extract(messages: list):
 
 
 def _ground_abouts(names: list[str]) -> list[str]:
-    """Khớp CHÍNH XÁC (không phân biệt hoa thường) trước, fuzzy sau — DB có cả node gõ sai chính tả
-    ('Niacianamide') nên fuzzy top-1 có thể trượt sang node lỗi. Nhóm thành phần hay tránh ("cồn", "hương liệu"...) không gắn
+    """Khớp CHÍNH XÁC (không phân biệt hoa thường, cả từng vế của tên ghép "Da dầu/Hỗn hợp dầu") trước, fuzzy sau — DB có cả
+    node gõ sai chính tả ('Niacianamide'); fuzzy lấy ứng viên đầu tiên cùng từ ngữ với tên (`_same_words`). Nhóm thành phần hay tránh ("cồn", "hương liệu"...) không gắn
     vào node nào: fuzzy trượt sang "Không chứa cồn", và cả nhóm được lọc theo bảng thành phần (`skin/allergies.py`)."""
     ids = []
     for name in names[:4]:
         if avoidable_for_query(name):
             continue
         exact = get_graph().query(
-            "MATCH (t) WHERE toLower(t.id) = toLower($n) AND (t:Ingredient OR t:SkinType OR t:Category "
+            "MATCH (t) WHERE any(part IN [t.id] + split(t.id, '/') WHERE toLower(trim(part)) = toLower($n)) "
+            "AND (t:Ingredient OR t:SkinType OR t:Category "
             "OR t:Brand OR t:Benefit OR t:Product) RETURN t.id AS id LIMIT 1", params={"n": name.strip()})
         if exact:
             ids.append(exact[0]["id"])
             continue
-        hit = resolve_entities(name, MEM_ABOUT_LABELS, 1)
-        if hit and hit[0]["score"] > 1.0:
-            ids.append(hit[0]["value"])
+        hits = resolve_entities(name, MEM_ABOUT_LABELS, 10)
+        match = next((h["value"] for h in hits if h["score"] > 1.0 and _same_words(name, h["value"])), None)
+        if match:
+            ids.append(match)
     return ids
+
+
+def _same_words(name: str, node_id: str) -> bool:
+    """Fuzzy chỉ được sửa lỗi gõ, không được đổi nghĩa: mọi từ của tên phải có trong node (từ >= 6 chữ được sai một hai chữ)
+    và tên phải phủ quá nửa số từ của node. Tên node ghép ("Toner / Nước cân bằng", "Parfum (Hương liệu)") xét từng vế.
+    Không vậy thì "serum" khớp "Sebum-Clear Powder", "má" khớp "Má hồng"."""
+    asked = [w for w in _words(name) if len(w) > 1]
+    parts = [node_id, *re.split(r"[/()]", node_id)]
+    return bool(asked) and any(_covers(asked, _words(part)) for part in parts)
+
+
+def _covers(asked: list[str], have: list[str]) -> bool:
+    if not have:
+        return False
+    hit = set()
+    for w in asked:
+        if w in have:
+            hit.add(w)
+            continue
+        near = get_close_matches(w, have, n=1, cutoff=0.8) if len(w) >= 6 else []
+        if not near:
+            return False
+        hit.add(near[0])
+    return len(hit) * 2 > len(set(have))
 
 
 def _same(text: str) -> str:
