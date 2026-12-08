@@ -226,6 +226,9 @@ def booking_rules(now: datetime | None = None) -> str:
   gửi tới email tài khoản của bạn", không nói "đã gửi", không đọc địa chỉ email); no_email_on_file = tài khoản chưa có email nên
   không có thư: nói lịch hẹn đã được ghi nhận và khách xem lại lịch trong trang Lịch hẹn của tài khoản. Nhắc khách phần
   "Chuẩn bị" của dịch vụ (nếu có).
+- book_consultation trả `appointment.already_booked: true` (notification.email = not_sent): khách ĐÃ CÓ đúng lịch này từ trước,
+  không có lịch mới và không có thư mới. Nói "Bạn đã có lịch hẹn này rồi" kèm mã lịch hẹn và thời gian; KHÔNG nói "đặt thành công",
+  không nói sẽ gửi thư.
 - Huỷ: khách có nêu lý do thì điền `reason`; không cần hỏi thêm (để trống thì hệ thống ghi "Khách huỷ qua trợ lý AI").
 - Tool báo KHÔNG THỰC HIỆN ĐƯỢC: nói lại lý do cho khách và làm theo hướng dẫn trong thông báo (thường là tìm giờ khác).
 - Không tự nghĩ ra khung giờ, mã lịch hẹn hay địa chỉ email. Không hỏi email / số điện thoại của khách."""

@@ -95,7 +95,8 @@ def find_consultation_slots(service_code: str, date: str, part_of_day: str = "",
 @server.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True))
 def book_consultation(customer_token: str, service_code: str, start: str, note: str = "") -> str:
     """Đặt một lịch tư vấn tại cửa hàng cho khách đã đăng nhập; thư xác nhận do cửa hàng gửi tới email tài khoản (nếu có).
-    Gọi lại với cùng khách + dịch vụ + giờ sẽ trả về lịch đã có (cửa hàng không tạo trùng, không gửi thư lần hai).
+    Gọi lại với cùng khách + dịch vụ + giờ sẽ trả về lịch đã có với `already_booked: true` (cửa hàng không tạo trùng,
+    không gửi thư lần hai).
 
     Args:
         customer_token: token khách đang đăng nhập (do hệ thống truyền, không hỏi khách).
@@ -106,7 +107,7 @@ def book_consultation(customer_token: str, service_code: str, start: str, note: 
     def go():
         token, starts_at = _require(customer_token), views.normalize_start(start)
         dto = _client().create(token, (service_code or "").strip(), starts_at, (note or "").strip()[:views.NOTE_MAX])
-        return views.result(dto, shop_settings.current())
+        return views.booked(dto, shop_settings.current())
     return _run(go, write=True)
 
 

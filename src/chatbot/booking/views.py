@@ -153,6 +153,14 @@ def result(dto: dict, settings: ShopSettings | None, **extra) -> dict:
     return {"appointment": {**appointment_view(dto, settings), **extra}, "notification": {"email": email_notice(dto)}}
 
 
+def booked(dto: dict, settings: ShopSettings | None) -> dict:
+    """Kết quả của book_consultation. Khách gửi lại đúng dịch vụ + giờ của một lịch đang có: BFF trả lại lịch cũ với
+    `alreadyBooked: true`, không tạo lịch mới, không gửi thư -> `already_booked: true` và `notification.email` = not_sent."""
+    if dto.get("alreadyBooked") is not True:
+        return result(dto, settings)
+    return {"appointment": {**appointment_view(dto, settings), "already_booked": True}, "notification": {"email": "not_sent"}}
+
+
 def upcoming(items: list[dict], settings: ShopSettings | None, limit: int = 20) -> list[dict]:
     """Các lịch SẮP TỚI còn hiệu lực của khách (đã xác nhận, chưa kết thúc), theo thứ tự thời gian."""
     moment = now()

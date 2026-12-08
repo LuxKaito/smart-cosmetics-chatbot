@@ -121,6 +121,16 @@ def test_booking_forwards_the_token_and_hides_the_customers_contact_data(use):
     assert json.loads(server.book_consultation(TOKEN, "soi_da", f"{DAY.isoformat()}T11:00"))["notification"]["email"] == "no_email_on_file"
 
 
+def test_booking_the_same_service_and_time_again_says_it_already_exists(use):
+    use(create={**dto(), "alreadyBooked": True})
+    out = json.loads(server.book_consultation(TOKEN, "soi_da", f"{DAY.isoformat()}T11:00+07:00"))
+    assert out["appointment"]["appointment_id"] == CODE and out["appointment"]["already_booked"] is True
+    assert out["notification"] == {"email": "not_sent"}
+    use(create={**dto(), "alreadyBooked": False})
+    fresh = json.loads(server.book_consultation(TOKEN, "soi_da", f"{DAY.isoformat()}T11:00+07:00"))
+    assert "already_booked" not in fresh["appointment"] and fresh["notification"] == {"email": "queued"}
+
+
 def test_a_start_without_a_zone_is_read_as_vietnam_time(use):
     fake = use(create=dto())
     server.book_consultation(TOKEN, "soi_da", f"{DAY.isoformat()}T11:00")
