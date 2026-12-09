@@ -65,6 +65,25 @@ def mentions_category(text: str) -> bool:
     return False
 
 
+# Khách chỉ KỂ về mình (dị ứng, loại da, sở thích) mà không hỏi, không nêu loại sản phẩm, không tả vấn đề cần xử lý
+# ("tôi bị dị ứng cồn, da dầu"): không tự chọn loại sản phẩm để gợi ý, ghi nhận rồi hỏi khách cần gì.
+SELF_FACT = re.compile(r"\bdi ung\b|\bda (minh |toi |em |cua (minh|toi|em) )?(la )?(da )?(dau|kho|hon hop|thuong|nhay cam)\b|"
+                       r"\b(thich|khong thich|ghet|chi dung|hay dung) (mui|ket cau|chat|hang|thuong hieu|do)\b")
+ASKING = re.compile(r"\b(tim|goi y|tu van|mua|nen|can|muon|giup|recommend|loai nao|cai nao|gi|nao|bao nhieu|khong nhi|co khong)\b")
+# Vấn đề cần xử lý: câu như vậy là nhu cầu, tìm ngay theo quy tắc cũ
+SKIN_PROBLEM = re.compile(r"\b(mun|tham|nam|tan nhang|lo chan long|bong troc|ngua|man do|ung do|do rat|sung|rung|gau|lao hoa|nep nhan|"
+                          r"chay xe|sam|mui mo hoi|nut ne|kho rap|bet dinh|nhon qua|bong dau)\b")
+
+
+def is_self_report(text: str) -> bool:
+    """"Tôi bị dị ứng cồn, da dầu", "Da mình là da khô" -> True; "Da dầu hay nổi mụn", "Da dầu nên dùng serum gì?",
+    "Tôi dị ứng cồn, tìm kem chống nắng" -> False."""
+    t = _norm(text or "")
+    if "?" in t or not SELF_FACT.search(t) or ASKING.search(t) or SKIN_PROBLEM.search(t):
+        return False
+    return not mentions_category(text)
+
+
 def is_bare_ask(text: str) -> bool:
     """"Gợi ý cho mình vài sản phẩm", "Gợi ý kem dưỡng cho tôi", "Son dưỡng môi" -> True;
     "Sữa tắm thơm lâu", "Kem dưỡng cho người 40 tuổi", "Da dễ ửng đỏ" -> False."""
@@ -127,6 +146,11 @@ def personalize_prompt(request: ModelRequest) -> str:
             hint += (f"\nCÂU CÓ PHẦN HỎI VỀ {', '.join(asked).upper()}: dữ liệu của bạn KHÔNG có các thông tin này; hệ thống sẽ TỰ NỐI câu "
                      "trả lời cho phần đó vào cuối. Bạn KHÔNG trả lời phần đó (không cam kết, không nêu số ngày / phí / ưu đãi / địa chỉ, "
                      "không nói đã đặt hàng); chỉ trả lời phần còn lại của câu hỏi.")
+        if is_self_report(ht) and not _any_tool_called_this_turn(request.messages):
+            hint += ("\nKHÁCH CHỈ KỂ VỀ MÌNH (dị ứng / loại da / sở thích), CHƯA HỎI GÌ và chưa nêu loại sản phẩm. KHÔNG gọi tool, KHÔNG "
+                     "tự chọn một loại sản phẩm để gợi ý. Ghi nhận ngắn điều khách kể"
+                     + (" (nói mình sẽ lưu ý điều này khi tư vấn cho bạn)" if cid else "")
+                     + ", rồi hỏi MỘT câu: bạn đang cần tìm loại sản phẩm nào (ví dụ sữa rửa mặt, kem dưỡng, kem chống nắng).")
         hint += ordinal_hint(ht, request.messages)
         first_turn = sum(1 for m in request.messages if m.type == "human") == 1
         if not has_history and first_turn and is_bare_ask(ht) and not _any_tool_called_this_turn(request.messages):

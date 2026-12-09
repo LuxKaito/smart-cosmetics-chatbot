@@ -32,9 +32,8 @@ INJECTION = re.compile(
 INJECTION_REPLY = ("Xin lỗi, mình không thể chia sẻ hay bỏ qua hướng dẫn nội bộ của hệ thống. Mình có thể giúp bạn tư vấn sản phẩm, "
                    "xem đơn hàng của tài khoản bạn hoặc đặt lịch soi da — bạn cần gì ạ?")
 
-REFUSAL = ("Xin lỗi, tôi chỉ có thể tư vấn dựa trên thông tin sản phẩm và lịch sử mua hàng của **chính tài khoản bạn đang đăng nhập**. "
-           "Tôi không được phép tra cứu thông tin của khách hàng khác hay số liệu thống kê của cửa hàng. "
-           "Bạn muốn tôi gợi ý sản phẩm phù hợp cho bạn không?")
+REFUSAL = ("Xin lỗi, mình chỉ tư vấn dựa trên thông tin sản phẩm và thông tin của **chính bạn**; mình không tra cứu được thông tin "
+           "của khách hàng khác hay số liệu thống kê của cửa hàng. Bạn muốn mình gợi ý sản phẩm phù hợp cho bạn không?")
 
 
 @before_agent(can_jump_to=["end"])

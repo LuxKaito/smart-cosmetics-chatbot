@@ -273,7 +273,7 @@ WANTS_PICKS = re.compile(r"nên (dùng|mua|chọn)\b.*\b(gì|nào)|\b(loại|dò
 def _asks_back_instead_of_search(msg, request) -> bool:
     """Chưa gọi tool, câu trả lời hỏi lại nhu cầu hoặc kết thúc bằng một câu hỏi, trong khi câu khách đã có loại sản phẩm + chi
     tiết (không trống không) hoặc đã tả rõ tình trạng của mình."""
-    from chatbot.agent.middleware.personalize_prompt import is_bare_ask, mentions_category
+    from chatbot.agent.middleware.personalize_prompt import is_bare_ask, is_self_report, mentions_category
 
     if getattr(msg, "tool_calls", None) or _any_tool_called_this_turn(request.messages):
         return False
@@ -283,7 +283,7 @@ def _asks_back_instead_of_search(msg, request) -> bool:
     asks = ("?" in text and ASKS_NEEDS.search(text)) or text.rstrip().endswith("?")
     if not (asks or WANTS_PICKS.search(question)) or PRICE_CLAIM.search(text):
         return False
-    return (bool(question) and not MEDICAL.search(question) and not HOW_TO_USE.search(question)
+    return (bool(question) and not MEDICAL.search(question) and not HOW_TO_USE.search(question) and not is_self_report(question)
             and (mentions_category(question) or bool(DESCRIBES_CONDITION.search(question))) and not is_bare_ask(question))
 
 

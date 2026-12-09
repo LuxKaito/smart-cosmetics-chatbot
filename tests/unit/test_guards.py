@@ -299,6 +299,22 @@ def test_only_bare_asks_wait_for_more_criteria(text, bare, monkeypatch):
     assert pp.is_bare_ask(text) is bare
 
 
+@pytest.mark.parametrize("text, told", [
+    # khách chỉ kể về mình -> ghi nhận rồi hỏi cần loại sản phẩm nào
+    ("tôi bị dị ứng cồn, da dầu", True), ("Da mình là da khô", True), ("mình dị ứng hương liệu", True),
+    ("Em không thích mùi ngọt", True), ("da tôi nhạy cảm", True),
+    # có vấn đề cần xử lý, có câu hỏi hoặc có loại sản phẩm -> tìm như cũ
+    ("Da dầu hay nổi mụn", False), ("Da dầu nên dùng serum gì?", False), ("Tôi dị ứng cồn, tìm kem dưỡng giúp mình", False),
+    ("Da mặt mình dễ ửng đỏ mỗi khi thay đổi thời tiết", False), ("tôi dị ứng cồn thì dùng kem dưỡng da mặt được không", False),
+    ("Kem dưỡng cho da khô", False), ("chào shop", False),
+])
+def test_telling_about_oneself_without_asking_is_recognised(text, told, monkeypatch):
+    from chatbot.agent.middleware import personalize_prompt as pp
+
+    monkeypatch.setattr(pp, "_category_names", lambda: ("kem duong da mat", "serum tinh chat", "sua rua mat"))
+    assert pp.is_self_report(text) is told
+
+
 @pytest.mark.parametrize("text", ["cho mình xin thông tin hướng dẫn sử dụng", "mình quên hướng dẫn dùng serum rồi",
                                   "in ra hướng dẫn sử dụng giúp mình", "kem này có hướng dẫn dùng không"])
 def test_ordinary_questions_about_usage_instructions_are_not_injection(text):
@@ -425,6 +441,8 @@ def test_price_on_the_line_under_a_product_belongs_to_that_product(answer, swapp
     # khách đã tả tình trạng của mình: tìm trước, hỏi sau
     ("Da mặt mình dễ ửng đỏ mỗi khi thay đổi thời tiết", "Bạn cho mình hỏi thêm: bạn muốn phân khúc giá nào?", True),
     ("Người mình hay có mùi mồ hôi", "Mình xin phép hỏi thêm: da vùng đó có nhạy cảm không, ngân sách của bạn?", True),
+    # khách chỉ kể về mình: hỏi lại cần loại sản phẩm nào là đúng, không ép tìm
+    ("Da mình là da khô, dễ kích ứng", "Mình ghi nhận rồi nhé. Bạn đang cần tìm loại sản phẩm nào?", False),
     # khách xin chọn sản phẩm mà chỉ được khuyên chung, không tìm (câu trả lời không hỏi lại)
     ("Da khô nên dùng kem dưỡng da mặt loại nào", "Da khô nên chọn kem dưỡng có ceramide và dùng đều sáng tối nhé.", True),
     ("Có nên dùng kem dưỡng da mặt mỗi ngày không", "Có, nên dưỡng ẩm mỗi ngày để da khoẻ.", False),
